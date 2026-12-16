@@ -1,0 +1,8 @@
+/pipeline/data/raw/
+/pipeline/data/*.parquet
+__pycache__/
+*.pyc
+*.egg-info/
+node_modules/
+/web/dist/
+/.superpowers/
