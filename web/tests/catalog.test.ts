@@ -43,3 +43,14 @@ describe("catalogue", () => {
     expect(() => parseBand(new ArrayBuffer(10), manifest, entry)).toThrow(/size/);
   });
 });
+
+describe("base64 band files", () => {
+  it("decodes a band shipped as base64 JSON", async () => {
+    const { decodeBase64Band } = await import("../src/data/catalog");
+    const entry = manifest.bands[1];
+    const raw = readFileSync(new URL(entry.file, dir));
+    const decoded = decodeBase64Band({ data: raw.toString("base64") });
+    const c = parseBand(decoded, manifest, entry);
+    expect(Array.from(c.ids)).toContain(6917528997577384320n);
+  });
+});

@@ -80,6 +80,14 @@ export function parseBand(buf: ArrayBuffer, manifest: Manifest, band: BandEntry)
   return out as unknown as Catalog;
 }
 
+/** Some static hosts only serve text; a band may then ship as {"data": "<base64>"}. */
+export function decodeBase64Band(json: { data: string }): ArrayBuffer {
+  const bin = atob(json.data);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+
 export async function loadCatalog(base: string, gmax = 8): Promise<Catalog> {
   const res = await fetch(`${base}/manifest.json`);
   if (!res.ok) throw new Error(`No star data found at ${base}/manifest.json (HTTP ${res.status}).`);
@@ -88,7 +96,8 @@ export async function loadCatalog(base: string, gmax = 8): Promise<Catalog> {
     ?? manifest.bands.reduce((best, b) => (Math.abs(b.gmax - gmax) < Math.abs(best.gmax - gmax) ? b : best));
   const bin = await fetch(`${base}/${band.file}`);
   if (!bin.ok) throw new Error(`Could not load ${band.file} (HTTP ${bin.status}).`);
-  return parseBand(await bin.arrayBuffer(), manifest, band);
+  const buf = band.file.endsWith(".json") ? decodeBase64Band(await bin.json()) : await bin.arrayBuffer();
+  return parseBand(buf, manifest, band);
 }
 
 export function isPreview(release: string): boolean {
