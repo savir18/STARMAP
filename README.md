@@ -3,7 +3,7 @@
 An interactive star map website built from ESA's Gaia DR4 catalogue, with Hipparcos filling in the brightest stars. Made for SEDS-VIT.
 
 - `pipeline/` — Python: pulls Gaia data, applies quality rules, exports web-ready binary files.
-- `web/` — the website (coming in milestone M2).
+- `web/` — the website: TypeScript + WebGL2, built with Vite, no UI framework.
 - `docs/` — design and plan.
 
 ## Run the tests
@@ -28,3 +28,29 @@ starmap-data validate              # Pleiades, Sirius/Canopus/Vega/Betelgeuse, g
 
 If a pull stops halfway, run the same command again: finished chunks are skipped.
 The file format the website reads is in `docs/data-format.md`.
+
+## Run the website
+
+```bash
+cd web
+npm install
+npm run dev        # http://localhost:5173
+npm test           # unit tests (Vitest)
+npm run build      # static site in web/dist
+node scripts/shots.mjs http://localhost:4173 shots   # browser check after `npx vite preview`
+```
+
+What it does: an all-sky map, a planetarium, tonight's sky for a place and time (with "What's up tonight?"),
+a 3D view of every star within 50 parsecs, star and planet search, star details, time travel along
+proper motion (±100,000 years), the Sun, Moon and planets, a Milky Way glow from star density,
+and a red night-vision mode. Keyboard: `/` search, `1`–`4` views, `c` `n` `g` `r` toggles, `space` play.
+
+Until the real Gaia pull is exported, `web/public/data/` holds **preview data** from the HYG catalogue
+(see `web/public/data/ATTRIBUTION.md`); the site shows a banner while it is in use.
+`starmap-data export` overwrites it with Gaia DR4.
+
+The site deploys to GitHub Pages from `main` (`.github/workflows/pages.yml`). Turn on Pages with
+"GitHub Actions" as the source in the repo settings.
+
+Credits: HYG database (CC BY-SA 4.0), d3-celestial constellation lines (BSD-3-Clause, Olaf Frohn),
+astronomy-engine (MIT, Don Cross).
