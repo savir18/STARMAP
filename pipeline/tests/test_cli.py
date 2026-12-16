@@ -21,3 +21,38 @@ def test_probe_command_writes_json(tmp_path, monkeypatch, capsys):
     assert rc == 0
     assert out["ref_epoch"] == 2017.5
     assert "Schema report for gaiadr4" in capsys.readouterr().out
+
+
+class CountTap:
+    def __init__(self):
+        self.queries = []
+
+    def sync(self, adql):
+        self.queries.append(adql)
+        return pd.DataFrame({"n": [51234]})
+
+    def run_async(self, adql):
+        self.queries.append(adql)
+        return pd.DataFrame({"source_id": [1, 2]})
+
+
+def test_count_command(monkeypatch, capsys, tmp_path):
+    tap = CountTap()
+    monkeypatch.setattr(cli, "make_tap", lambda url: tap)
+    assert cli.main(["--data-dir", str(tmp_path), "count", "bright"]) == 0
+    assert "51,234" in capsys.readouterr().out
+    assert "gaiadr4.gaia_source" in tap.queries[0]
+
+
+def test_starter_pulls_all_starter_slices(monkeypatch, tmp_path):
+    tap = CountTap()
+    monkeypatch.setattr(cli, "make_tap", lambda url: tap)
+    assert cli.main(["--data-dir", str(tmp_path), "starter", "--release", "gaiadr3"]) == 0
+    for name in ("naked_eye", "bright", "pleiades", "hipparcos", "gaia_hip_xmatch"):
+        assert (tmp_path / f"{name}_gaiadr3.parquet").exists()
+
+
+def test_unknown_slice_is_an_error(monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr(cli, "make_tap", lambda url: CountTap())
+    assert cli.main(["--data-dir", str(tmp_path), "pull", "nope"]) == 2
+    assert "unknown slice" in capsys.readouterr().err
