@@ -8,7 +8,12 @@ from pathlib import Path
 
 import sys
 
+import pandas as pd
+
+from .export import export_bands
+from .hipparcos import merge_hipparcos
 from .probe import probe_schema
+from .select import select_sky
 from .pull import pull_slice
 from .slices import SLICES, STARTER, build_query
 from .tap import TAP_URL, TapClient
@@ -68,6 +73,34 @@ def cmd_starter(args) -> int:
     return _pull(STARTER, args)
 
 
+RELEASE_EPOCH = {"gaiadr3": 2016.0, "gaiadr4": 2017.5}
+SKY_SOURCES = ("deep", "bright", "naked_eye")  # deepest pulled slice wins
+
+
+def cmd_export(args) -> int:
+    d, rel = args.data_dir, args.release
+    sky = next((d / f"{n}_{rel}.parquet" for n in SKY_SOURCES
+                if (d / f"{n}_{rel}.parquet").exists()), None)
+    needed = [d / f"hipparcos_{rel}.parquet", d / f"gaia_hip_xmatch_{rel}.parquet"]
+    if sky is None or not all(p.exists() for p in needed):
+        print(f"no pulled data for {rel} in {d}. Run `starmap-data starter --release {rel}` first.",
+              file=sys.stderr)
+        return 2
+    gaia = pd.read_parquet(sky)
+    epoch = float(gaia["ref_epoch"].dropna().iloc[0]) if "ref_epoch" in gaia and \
+        gaia["ref_epoch"].notna().any() else RELEASE_EPOCH.get(rel, 2017.5)
+    print(f"Sky source: {sky.name}  (reference epoch J{epoch})")
+    selected, rep = select_sky(gaia)
+    merged, rep2 = merge_hipparcos(selected, pd.read_parquet(needed[0]),
+                                   pd.read_parquet(needed[1]), ref_epoch=epoch)
+    print(rep)
+    print(rep2)
+    m = export_bands(merged, args.out, rel, epoch)
+    for b in m["bands"]:
+        print(f"  {b['file']:<18} {b['count']:>9,} stars {b['bytes'] / 1e6:8.2f} MB")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="starmap-data", description="StarMap data pipeline")
     p.add_argument("--data-dir", type=Path, default=Path("data"))
@@ -86,6 +119,10 @@ def build_parser() -> argparse.ArgumentParser:
     st = sub.add_parser("starter", help="pull the starter set")
     st.add_argument("--release", default="gaiadr4")
     st.set_defaults(func=cmd_starter)
+    ex = sub.add_parser("export", help="apply quality rules and write the website's star files")
+    ex.add_argument("--release", default="gaiadr4")
+    ex.add_argument("--out", type=Path, default=Path("../web/public/data"))
+    ex.set_defaults(func=cmd_export)
     return p
 
 

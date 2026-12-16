@@ -56,3 +56,44 @@ def test_unknown_slice_is_an_error(monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(cli, "make_tap", lambda url: CountTap())
     assert cli.main(["--data-dir", str(tmp_path), "pull", "nope"]) == 2
     assert "unknown slice" in capsys.readouterr().err
+
+
+def write_pulled(tmp_path, release="gaiadr4", with_epoch=True):
+    g = pd.DataFrame({
+        "source_id": [10, 11, 12], "ra": [1.0, 2.0, 3.0], "dec": [0.0, 1.0, 2.0],
+        "phot_g_mean_mag": [2.0, 6.0, 7.5], "bp_rp": [0.5, 0.8, 1.0],
+        "phot_bp_rp_excess_factor": [1.2, 1.2, 1.25], "duplicated_source": [False, False, True],
+        "parallax": [100.0, 5.0, 1.0], "parallax_over_error": [100, 20, 5],
+        "pmra": [0.0, 0.0, 0.0], "pmdec": [0.0, 0.0, 0.0], "radial_velocity": [None, 1.0, None],
+    })
+    if with_epoch:
+        g["ref_epoch"] = 2017.5
+    g.to_parquet(tmp_path / f"bright_{release}.parquet")
+    pd.DataFrame({"hip": [1, 2], "ra": [1.0, 90.0], "dec": [0.0, 10.0], "hp_mag": [0.5, 3.0],
+                  "b_v": [0.0, 1.0], "pm_ra": [0.0, 0.0], "pm_de": [0.0, 0.0], "plx": [100.0, 10.0]}
+                 ).to_parquet(tmp_path / f"hipparcos_{release}.parquet")
+    pd.DataFrame({"source_id": [10], "original_ext_source_id": [1]}
+                 ).to_parquet(tmp_path / f"gaia_hip_xmatch_{release}.parquet")
+
+
+def test_export_command(tmp_path, capsys):
+    write_pulled(tmp_path)
+    out = tmp_path / "web"
+    assert cli.main(["--data-dir", str(tmp_path), "export", "--out", str(out)]) == 0
+    m = json.loads((out / "manifest.json").read_text())
+    text = capsys.readouterr().out
+    assert m["ref_epoch"] == 2017.5
+    assert m["bands"][-1]["count"] == 3  # 2 Gaia kept + 1 Hipparcos-only
+    assert "not a duplicated source" in text and "Hipparcos-only stars added" in text
+
+
+def test_export_falls_back_to_release_epoch(tmp_path):
+    write_pulled(tmp_path, "gaiadr3", with_epoch=False)
+    out = tmp_path / "web"
+    cli.main(["--data-dir", str(tmp_path), "export", "--release", "gaiadr3", "--out", str(out)])
+    assert json.loads((out / "manifest.json").read_text())["ref_epoch"] == 2016.0
+
+
+def test_export_without_pull_explains(tmp_path, capsys):
+    assert cli.main(["--data-dir", str(tmp_path), "export"]) == 2
+    assert "starmap-data starter" in capsys.readouterr().err
