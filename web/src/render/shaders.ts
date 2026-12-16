@@ -79,3 +79,51 @@ void main() {
   o = vec4(col, (core + halo) * v_alpha * u_dim);
 }
 `;
+
+export const SKY_VS = `#version 300 es
+void main() {
+  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}
+`;
+
+export const SKY_FS = `#version 300 es
+precision highp float;
+uniform mat3 u_minv;     // view -> sky
+uniform int u_mode;
+uniform float u_k;
+uniform vec2 u_res;
+uniform float u_dpr;
+uniform float u_offY;
+uniform float u_dim;
+uniform int u_red;
+uniform sampler2D u_tex;
+out vec4 o;
+const float SQRT2 = 1.4142135623730951;
+const float PI = 3.141592653589793;
+void main() {
+  vec2 css = gl_FragCoord.xy / u_dpr;
+  vec2 q = vec2((0.5 * u_res.x - css.x) / u_k, (css.y - 0.5 * u_res.y) / u_k);
+  vec3 w;
+  if (u_mode == 0) {
+    float y = q.y + u_offY;
+    if (q.x * q.x / 8.0 + y * y / 2.0 > 1.0) discard;
+    float t = asin(clamp(y / SQRT2, -1.0, 1.0));
+    float lat = asin(clamp((2.0 * t + sin(2.0 * t)) / PI, -1.0, 1.0));
+    float c = cos(t);
+    float lon = c < 1e-6 ? 0.0 : PI * q.x / (2.0 * SQRT2 * c);
+    w = vec3(cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat));
+  } else {
+    float r2 = dot(q, q);
+    w = vec3(2.0 * q, 1.0 - r2) / (1.0 + r2);
+  }
+  vec3 s = u_minv * w;
+  float ra = atan(s.y, s.x);
+  float u = fract(ra / (2.0 * PI) + 1.0);
+  float v = (0.5 * PI - asin(clamp(s.z, -1.0, 1.0))) / PI;
+  float g = texture(u_tex, vec2(u, v)).r;
+  float a = pow(g, 1.8) * 0.22 * u_dim;
+  vec3 col = u_red == 1 ? vec3(0.8, 0.1, 0.1) : vec3(0.72, 0.8, 1.0);
+  o = vec4(col, a);
+}
+`;

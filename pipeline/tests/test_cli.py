@@ -85,6 +85,7 @@ def test_export_command(tmp_path, capsys):
     assert m["ref_epoch"] == 2017.5
     assert m["bands"][-1]["count"] == 3  # 2 Gaia kept + 1 Hipparcos-only
     assert "not a duplicated source" in text and "Hipparcos-only stars added" in text
+    assert json.loads((out / "milkyway.json").read_text())["width"] == 360
 
 
 def test_export_falls_back_to_release_epoch(tmp_path):
@@ -123,3 +124,4 @@ def test_preview_command(tmp_path):
     m = json.loads((out / "manifest.json").read_text())
     assert m["release"] == "hyg-preview" and m["ref_epoch"] == 2000.0
     assert json.loads((out / "names.json").read_text())[0]["name"] == "Sirius"
+    assert (out / "milkyway.json").exists()
