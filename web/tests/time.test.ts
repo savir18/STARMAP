@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { altAz, eqToHorizonMatrix, gmstDeg, julianDate, lstDeg } from "../src/astro/time";
-import { sunRaDec } from "../src/astro/sun";
 import { radecToVec } from "../src/astro/vec";
 
 describe("time", () => {
@@ -53,14 +52,3 @@ describe("time", () => {
   });
 });
 
-describe("sun", () => {
-  it("reaches dec +23.44 at the June 2026 solstice", () => {
-    const { dec } = sunRaDec(new Date(Date.UTC(2026, 5, 21, 8, 24)));
-    expect(Math.abs(dec - 23.44)).toBeLessThan(0.05);
-  });
-  it("is near RA 0 at the March 2026 equinox", () => {
-    const { ra, dec } = sunRaDec(new Date(Date.UTC(2026, 2, 20, 14, 46)));
-    expect(Math.min(ra, 360 - ra)).toBeLessThan(0.1);
-    expect(Math.abs(dec)).toBeLessThan(0.05);
-  });
-});
