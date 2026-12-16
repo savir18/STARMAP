@@ -1,0 +1,45 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { parseBand, parseManifest } from "../src/data/catalog";
+
+const dir = new URL("./fixtures/", import.meta.url);
+const manifest = parseManifest(JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8")));
+function band(gmax: number) {
+  const entry = manifest.bands.find((b) => b.gmax === gmax)!;
+  const buf = readFileSync(new URL(entry.file, dir));
+  return parseBand(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), manifest, entry);
+}
+
+describe("catalogue", () => {
+  it("reads the manifest", () => {
+    expect(manifest.refEpoch).toBe(2017.5);
+    expect(manifest.release).toBe("gaiadr4");
+    expect(manifest.bands.map((b) => b.gmax)).toEqual([6.5, 8]);
+  });
+  it("keeps a 64-bit Gaia id exact", () => {
+    expect(Array.from(band(8).ids)).toContain(6917528997577384320n);
+  });
+  it("reads columns brightest first", () => {
+    const c = band(8);
+    expect(c.count).toBe(6);
+    expect(c.ids[0]).toBe(-32349n);
+    expect(c.ra[0]).toBeCloseTo(101.287155, 9);
+    expect(c.g[0]).toBeCloseTo(-1.46, 5);
+    expect(c.hip[0]).toBe(32349);
+  });
+  it("keeps NaN as NaN", () => {
+    const c = band(8);
+    const i = Array.from(c.ids).indexOf(3n);
+    expect(Number.isNaN(c.bpRp[i])).toBe(true);
+    expect(c.flags[i] & 1).toBe(0);
+    expect(c.rgb[i]).toBe(0xffffff);
+  });
+  it("only loads stars inside the band", () => {
+    const c = band(6.5);
+    expect(Math.max(...c.g)).toBeLessThan(6.5);
+  });
+  it("rejects a file of the wrong size", () => {
+    const entry = manifest.bands[0];
+    expect(() => parseBand(new ArrayBuffer(10), manifest, entry)).toThrow(/size/);
+  });
+});
