@@ -264,9 +264,14 @@ function pick(px: number, py: number): void {
   const limit = limitingMag(cam.effectiveFieldDeg(), cat.gmax);
   // With time travel, stars have moved; search the catalogue-epoch position too.
   let best = -1, bestD = Infinity;
-  for (const i of index.query(ra, dec, radius + (Math.abs(yearsOffset()) > 100 ? 3 : 0))) {
+  // After a long time-travel jump stars may have moved far from their catalogue spot: check them all.
+  const candidates: Iterable<number> = Math.abs(yearsOffset()) > 100
+    ? Array.from({ length: cat.count }, (_, i) => i)
+    : index.query(ra, dec, radius);
+  for (const i of candidates) {
     if (cat.g[i] > limit) continue;
-    const p = cam.project(radecToVec(starNow(i).ra, starNow(i).dec));
+    const now = starNow(i);
+    const p = cam.project(radecToVec(now.ra, now.dec));
     if (!p) continue;
     const d = Math.hypot(p.x - px, p.y - py) - Math.max(0, limit - cat.g[i]) * 1.5;
     if (d < bestD && Math.hypot(p.x - px, p.y - py) < 22) { bestD = d; best = i; }
@@ -573,6 +578,12 @@ async function start(): Promise<void> {
     cam, select, search: (q: string) => search(q, cat!, names),
     get selected() { return selected; }, get gmax() { return cat?.gmax; },
     redraw() { dirty = true; },
+    starScreen(name: string) {
+      const hit = search(name, cat!, names)[0];
+      if (!hit) return null;
+      const p = starNow(hit.index);
+      return cam.project(radecToVec(p.ra, p.dec));
+    },
     spaceCam, get nearSelected() { return nearSelected; }, get nearCount() { return near?.count ?? 0; },
   };
   dirty = true;
