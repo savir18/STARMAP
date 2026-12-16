@@ -9,16 +9,21 @@ import { Camera, type ViewMode } from "./render/camera";
 import { StarRenderer } from "./render/gl";
 import { limitingMag } from "./render/limits";
 import { Overlay, type ConstellationFigure } from "./render/overlay";
-import { bodyHtml, detailsHtml } from "./ui/panel";
+import { SpaceCamera, SpaceRenderer, parseNear, type NearStars } from "./render/space";
+import { drawSpaceOverlay, pickNear } from "./render/space-overlay";
+import { bodyHtml, detailsHtml, nearHtml } from "./ui/panel";
 
 const DATA = "./data";
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
-interface Settings { view: ViewMode; showLines: boolean; showNames: boolean; showGrid: boolean; galactic: boolean; red: boolean; city: string }
+type View = ViewMode | "space";
+interface Settings { view: View; showLines: boolean; showNames: boolean; showGrid: boolean; galactic: boolean; red: boolean; city: string }
 const DEFAULTS: Settings = { view: "map", showLines: true, showNames: true, showGrid: false, galactic: false, red: false, city: "12.9165,79.1325" };
 
 function loadSettings(): Settings {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("starmap.settings") ?? "{}") }; } catch { return { ...DEFAULTS }; }
+  // On a phone the all-sky map is tiny, so start in the planetarium.
+  const base = { ...DEFAULTS, view: (innerWidth < 720 ? "planetarium" : "map") as View };
+  try { return { ...base, ...JSON.parse(localStorage.getItem("starmap.settings") ?? "{}") }; } catch { return base; }
 }
 function saveSettings(s: Settings): void {
   try { localStorage.setItem("starmap.settings", JSON.stringify(s)); } catch { /* private mode: ignore */ }
@@ -32,9 +37,15 @@ const status = $<HTMLDivElement>("#status");
 const [lat0, lon0] = settings.city.split(",").map(Number);
 const cam = new Camera(innerWidth, innerHeight, { latDeg: lat0 || 12.9165, lonDeg: lon0 || 79.1325, date: new Date() });
 let renderer!: StarRenderer;
+let space!: SpaceRenderer;
+const spaceCam = new SpaceCamera(innerWidth, innerHeight);
+let near: NearStars | null = null;
+let nearLoading = false;
+let nearSelected = -1;
 let hasGl = true;
 try {
   renderer = new StarRenderer(glCanvas);
+  space = new SpaceRenderer(renderer.gl);
 } catch {
   hasGl = false;
   status.textContent = "Your browser doesn't support WebGL2, which StarMap needs to draw the stars. Try a recent Chrome, Edge, Firefox or Safari.";
@@ -80,6 +91,7 @@ function resize(): void {
     c.height = Math.round(innerHeight * dpr);
   }
   cam.resize(innerWidth, innerHeight);
+  spaceCam.resize(innerWidth, innerHeight);
   dirty = true;
 }
 
@@ -128,10 +140,16 @@ function frame(): void {
     const now = new Date();
     if (Math.abs(now.getTime() - cam.observer.date.getTime()) > 30000) { cam.observer.date = now; syncWhen(); dirty = true; }
   }
-  if (dirty && cat) {
+  if (dirty && settings.view === "space") {
+    const dpr = glCanvas.width / Math.max(1, innerWidth);
+    space.draw(spaceCam, dpr, settings.red);
+    const ctx = ovCanvas.getContext("2d")!;
+    drawSpaceOverlay(ctx, spaceCam, near, (i) => (settings.showNames ? nearName(i) : null), nearSelected, settings.red, dpr);
+    dirty = false;
+  } else if (dirty && cat) {
     maybeLoadDeeper();
     updateBodies();
-    const limit = limitingMag(cam.fieldDeg(), cat.gmax);
+    const limit = limitingMag(cam.effectiveFieldDeg(), cat.gmax);
     const tw = twilight();
     renderer.draw(cam, { limitMag: limit, years: yearsOffset(), dim: tw.dim, red: settings.red, background: tw.bg });
     overlay.draw(cam, {
@@ -151,8 +169,36 @@ function starNow(i: number): { ra: number; dec: number } {
   return propagate(cat!.ra[i], cat!.dec[i], cat!.pmra[i], cat!.pmdec[i], NaN, NaN, yearsOffset());
 }
 
+function nearName(i: number): string | null {
+  if (!near) return null;
+  const hip = near.hip[i];
+  if (hip > 0) {
+    const e = (namesJson as { hip: number; name: string }[]).find?.((n) => n.hip === hip);
+    if (e?.name) return e.name;
+  }
+  return null;
+}
+
+async function ensureNear(): Promise<void> {
+  if (near || nearLoading) return;
+  nearLoading = true;
+  try {
+    const r = await fetch(`${DATA}/near.json`);
+    if (r.ok) { near = parseNear(await r.json()); space.setStars(near); dirty = true; }
+  } catch { /* the 3D view stays empty */ }
+  nearLoading = false;
+}
+
 function renderDetails(): void {
   const panel = $<HTMLElement>("#details");
+  if (settings.view === "space") {
+    if (!near || nearSelected < 0) { panel.hidden = true; return; }
+    const hip = near.hip[nearSelected];
+    const label = nearName(nearSelected) ?? (hip > 0 ? `HIP ${hip}` : `Star ${near.ids[nearSelected]}`);
+    $<HTMLElement>("#details-body").innerHTML = nearHtml(nearSelected, near, label);
+    panel.hidden = false;
+    return;
+  }
   const body = bodies.find((b) => b.name === selectedBody);
   if (body && travel === 0) {
     const aa = cam.mode === "horizon" ? altAz(radecToVec(body.ra, body.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
@@ -188,6 +234,12 @@ function select(i: number, centre = false): void {
 }
 
 function pick(px: number, py: number): void {
+  if (settings.view === "space") {
+    nearSelected = near ? pickNear(spaceCam, near, px, py) : -1;
+    dirty = true;
+    renderDetails();
+    return;
+  }
   if (!cat || !index) return;
   const v = cam.unproject(px, py);
   if (!v) { select(-1); return; }
@@ -201,7 +253,7 @@ function pick(px: number, py: number): void {
   const { ra, dec } = vecToRadec(v);
   const k = cam.scale();
   const radius = Math.min(5, (16 / k) * (cam.mode === "map" ? 1.2 : 2) * (180 / Math.PI));
-  const limit = limitingMag(cam.fieldDeg(), cat.gmax);
+  const limit = limitingMag(cam.effectiveFieldDeg(), cat.gmax);
   // With time travel, stars have moved; search the catalogue-epoch position too.
   let best = -1, bestD = Infinity;
   for (const i of index.query(ra, dec, radius + (Math.abs(yearsOffset()) > 100 ? 3 : 0))) {
@@ -231,12 +283,16 @@ glCanvas.addEventListener("pointermove", (e) => {
   const cur = { x: e.clientX, y: e.clientY };
   pointers.set(e.pointerId, cur);
   if (pointers.size === 1) {
-    cam.pan(cur.x - prev.x, cur.y - prev.y);
+    if (settings.view === "space") spaceCam.orbit(cur.x - prev.x, cur.y - prev.y);
+    else cam.pan(cur.x - prev.x, cur.y - prev.y);
     dirty = true;
   } else if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinchDist > 0) cam.zoom(d / pinchDist, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    if (pinchDist > 0) {
+      if (settings.view === "space") spaceCam.zoom(d / pinchDist);
+      else cam.zoom(d / pinchDist, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    }
     pinchDist = d;
     dirty = true;
   }
@@ -253,13 +309,24 @@ glCanvas.addEventListener("pointerup", endPointer);
 glCanvas.addEventListener("pointercancel", endPointer);
 glCanvas.addEventListener("wheel", (e) => {
   e.preventDefault();
-  cam.zoom(Math.exp(-e.deltaY * 0.0015), { x: e.clientX, y: e.clientY });
+  if (settings.view === "space") spaceCam.zoom(Math.exp(-e.deltaY * 0.0015));
+  else cam.zoom(Math.exp(-e.deltaY * 0.0015), { x: e.clientX, y: e.clientY });
   dirty = true;
 }, { passive: false });
 
 // ---------------------------------------------------------------- UI wiring
-function setView(v: ViewMode): void {
+function setView(v: View): void {
   settings.view = v;
+  document.body.classList.toggle("mode-space", v === "space");
+  document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  if (v === "space") {
+    document.body.classList.remove("mode-horizon");
+    void ensureNear();
+    saveSettings(settings);
+    dirty = true;
+    renderDetails();
+    return;
+  }
   cam.setMode(v);
   cam.frame = settings.galactic && v !== "horizon" ? "galactic" : "equatorial";
   if (v === "planetarium") cam.lookAtRaDec(83.8, 0); // Orion
@@ -267,13 +334,14 @@ function setView(v: ViewMode): void {
   document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === v)));
   saveSettings(settings);
   dirty = true;
+  renderDetails();
 }
-document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view as ViewMode)));
+document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view as View)));
 
 type ToggleKey = "showLines" | "showNames" | "showGrid" | "galactic" | "red";
 function toggle(key: ToggleKey, value = !settings[key]): void {
   settings[key] = value;
-  if (key === "galactic" && cam.mode !== "horizon") {
+  if (key === "galactic" && cam.mode !== "horizon" && settings.view !== "space") {
     const c = cam.centreVec();
     cam.frame = value ? "galactic" : "equatorial";
     const { ra, dec } = vecToRadec(c);
@@ -346,6 +414,7 @@ function bodyHits(q: string): SolarBody[] {
   return t.length >= 2 ? bodies.filter((b) => b.name.toLowerCase().startsWith(t)) : [];
 }
 function chooseBody(b: SolarBody): void {
+  if (settings.view === "space") setView("planetarium");
   results.hidden = true;
   searchBox.blur();
   select(-1);
@@ -389,6 +458,12 @@ function showResults(): void {
 function choose(i: number): void {
   results.hidden = true;
   searchBox.blur();
+  if (settings.view === "space" && near && cat) {
+    const id = cat.ids[i];
+    const j = near.ids.indexOf(id);
+    if (j >= 0) { nearSelected = j; dirty = true; renderDetails(); return; }
+    setView("planetarium");
+  }
   select(i, true);
 }
 searchBox.addEventListener("input", () => { active = 0; showResults(); });
@@ -406,7 +481,7 @@ searchBox.addEventListener("keydown", (e) => {
 });
 searchBox.addEventListener("blur", () => setTimeout(() => (results.hidden = true), 100));
 
-$<HTMLButtonElement>("#close-details").addEventListener("click", () => select(-1));
+$<HTMLButtonElement>("#close-details").addEventListener("click", () => { select(-1); nearSelected = -1; renderDetails(); });
 
 addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -415,14 +490,19 @@ addEventListener("keydown", (e) => {
   else if (k === "1") setView("map");
   else if (k === "2") setView("planetarium");
   else if (k === "3") setView("horizon");
+  else if (k === "4") setView("space");
   else if (k === "c") toggle("showLines");
   else if (k === "n") toggle("showNames");
   else if (k === "g") toggle("showGrid");
   else if (k === "r") toggle("red");
   else if (k === " ") { playing = !playing; syncTravelUi(); e.preventDefault(); }
-  else if (k === "Escape") select(-1);
-  else if (k === "+" || k === "=") { cam.zoom(1.25); dirty = true; }
-  else if (k === "-") { cam.zoom(0.8); dirty = true; }
+  else if (k === "Escape") { select(-1); nearSelected = -1; renderDetails(); }
+  else if (k === "+" || k === "=") { if (settings.view === "space") spaceCam.zoom(1.25); else cam.zoom(1.25); dirty = true; }
+  else if (k === "-") { if (settings.view === "space") spaceCam.zoom(0.8); else cam.zoom(0.8); dirty = true; }
+  else if (k.startsWith("Arrow") && settings.view === "space") {
+    spaceCam.orbit(k === "ArrowLeft" ? 20 : k === "ArrowRight" ? -20 : 0, k === "ArrowUp" ? 20 : k === "ArrowDown" ? -20 : 0);
+    dirty = true; e.preventDefault();
+  }
   else if (k.startsWith("Arrow")) {
     const s = 40;
     cam.pan(k === "ArrowLeft" ? s : k === "ArrowRight" ? -s : 0, k === "ArrowUp" ? s : k === "ArrowDown" ? -s : 0);
@@ -474,6 +554,7 @@ async function start(): Promise<void> {
     cam, select, search: (q: string) => search(q, cat!, names),
     get selected() { return selected; }, get gmax() { return cat?.gmax; },
     redraw() { dirty = true; },
+    spaceCam, get nearSelected() { return nearSelected; }, get nearCount() { return near?.count ?? 0; },
   };
   dirty = true;
 }

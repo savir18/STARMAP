@@ -67,7 +67,7 @@ export class StarRenderer {
     const prog = link(gl, STAR_VS, STAR_FS);
     this.prog = prog;
     for (const n of ["u_m", "u_mode", "u_k", "u_res", "u_offY", "u_years", "u_limit", "u_dpr", "u_zenith",
-      "u_clipHorizon", "u_dim", "u_red"]) this.u[n] = gl.getUniformLocation(prog, n);
+      "u_clipHorizon", "u_dim", "u_red", "u_sizeScale"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.vao = gl.createVertexArray()!;
     this.skyProg = link(gl, SKY_VS, SKY_FS);
     for (const n of ["u_minv", "u_mode", "u_k", "u_res", "u_dpr", "u_offY", "u_dim", "u_red", "u_tex"]) {
@@ -150,6 +150,7 @@ export class StarRenderer {
     gl.uniform1i(this.u.u_clipHorizon, cam.mode === "horizon" ? 1 : 0);
     gl.uniform1f(this.u.u_dim, o.dim);
     gl.uniform1i(this.u.u_red, o.red ? 1 : 0);
+    gl.uniform1f(this.u.u_sizeScale, Math.max(0.6, Math.min(1, Math.min(cam.width, cam.height) / 700)));
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.POINTS, 0, this.count);
     gl.bindVertexArray(null);

@@ -54,3 +54,18 @@ describe("solar system panel", () => {
     expect(html).toContain("40 light-minutes");
   });
 });
+
+describe("nearby star panel", () => {
+  it("gives distance, brightness and luminosity", async () => {
+    const { nearHtml } = await import("../src/ui/panel");
+    const { parseNear } = await import("../src/render/space");
+    const near = parseNear({ count: 1, id: ["-32349"], hip: [32349], x: [-1.2], y: [-2.3], z: [-0.4],
+      g: [-1.44], absmag: [1.45], rgb: [0xccd9ff] });
+    const html = nearHtml(0, near, "Sirius");
+    expect(html).toContain("<h2>Sirius</h2>");
+    expect(html).toContain("light-years");
+    expect(html).toContain("1.45");
+    expect(html).toMatch(/about 2\d times the Sun/);
+    expect(html).not.toContain("NaN");
+  });
+});

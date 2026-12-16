@@ -92,6 +92,22 @@ async function run(width, height, prefix) {
   const still = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
   check(`${prefix}: zooming in loads fainter stars and keeps the selection`, gmax > 8 && still === "Sirius", `gmax ${gmax}, ${still}`);
   await page.screenshot({ path: `${out}/${prefix}-7-deep.png` });
+
+  await page.click('[data-view="space"]');
+  await page.waitForFunction(() => window.starmap.nearCount > 0, { timeout: 15000 }).catch(() => {});
+  await wait(500);
+  const nearCount = await page.evaluate(() => window.starmap.nearCount);
+  check(`${prefix}: 3D view loads nearby stars`, nearCount > 1000, `${nearCount}`);
+  await page.screenshot({ path: `${out}/${prefix}-8-space.png` });
+  await page.click("#search", { clickCount: 3 });
+  await page.type("#search", "sirius");
+  await wait(200);
+  await page.keyboard.press("Enter");
+  await wait(400);
+  const nearTitle = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: search selects Sirius in 3D`, nearTitle === "Sirius", nearTitle);
+  await page.screenshot({ path: `${out}/${prefix}-9-space-sirius.png` });
+  await page.click('[data-view="map"]');
 }
 
 await run(1280, 800, "desktop");

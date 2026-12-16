@@ -11,6 +11,8 @@ import sys
 import pandas as pd
 
 from .density import density_json
+from .near import near_json
+from .select import select_3d
 from .export import export_bands
 from .hipparcos import merge_hipparcos
 from .probe import probe_schema
@@ -115,6 +117,9 @@ def cmd_export(args) -> int:
     merged, epoch = built
     m = export_bands(merged, args.out, args.release, epoch)
     _write_milkyway(merged, args.out)
+    near_src = args.data_dir / f"near50pc_{args.release}.parquet"
+    near = select_3d(pd.read_parquet(near_src))[0] if near_src.exists() else merged
+    (Path(args.out) / "near.json").write_text(json.dumps(near_json(near), separators=(",", ":")))
     for b in m["bands"]:
         print(f"  {b['file']:<18} {b['count']:>9,} stars {b['bytes'] / 1e6:8.2f} MB")
     return 0
@@ -143,6 +148,7 @@ def cmd_preview(args) -> int:
     frame = hyg_to_frame(hyg)
     m = export_bands(frame, args.out, "hyg-preview", HYG_EPOCH)
     _write_milkyway(frame, args.out)
+    (Path(args.out) / "near.json").write_text(json.dumps(near_json(frame), separators=(",", ":")))
     (Path(args.out) / "names.json").write_text(json.dumps(build_names(hyg)))
     for b in m["bands"]:
         print(f"  {b['file']:<18} {b['count']:>9,} stars {b['bytes'] / 1e6:8.2f} MB")

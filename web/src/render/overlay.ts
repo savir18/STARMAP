@@ -77,7 +77,7 @@ export class Overlay {
       this.circle(proj, cam, (t) => mat3MulVec(g2e, [Math.cos(t), Math.sin(t), 0]), this.colour("gal"), [2, 4]);
     }
     if (s.showLines && s.cat) this.constellationLines(cam, proj, s);
-    if (s.showConstNames) this.constellationNames(cam, projLabel, s);
+    if (s.showConstNames && cam.effectiveFieldDeg() < 250) this.constellationNames(cam, projLabel, s);
     this.solarSystem(cam, proj, projLabel, s);
     if (cam.mode === "horizon") this.horizon(cam, proj);
     if (s.showNames && s.cat) this.starLabels(cam, projLabel, s);
@@ -264,7 +264,8 @@ export class Overlay {
     ctx.font = "12px 'Inter', system-ui, sans-serif";
     ctx.fillStyle = this.colour("label");
     const placed: [number, number, number, number][] = [];
-    const cutoff = Math.min(s.limitMag - 1.5, cam.fieldDeg() > 120 ? 1.6 : cam.fieldDeg() > 60 ? 2.6 : 4.5);
+    const f = cam.effectiveFieldDeg();
+    const cutoff = Math.min(s.limitMag - 1.5, f > 250 ? 0.6 : f > 120 ? 1.6 : f > 60 ? 2.6 : 4.5);
     const sorted = s.names.filter((n) => n.name && c.g[n.index] <= cutoff).sort((a, b) => c.g[a.index] - c.g[b.index]);
     for (const n of sorted) {
       const p = proj(this.starPos(n.index, s));
