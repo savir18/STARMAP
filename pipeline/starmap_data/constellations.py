@@ -31,3 +31,24 @@ def convert(lines_geojson: dict, names_geojson: dict) -> dict:
             "lines": [[[_ra(p[0]), p[1]] for p in seg] for seg in segs],
         })
     return {"attribution": ATTRIBUTION, "constellations": out}
+
+
+KINDS = {
+    "gc": "globular cluster", "oc": "open cluster", "pn": "planetary nebula", "snr": "supernova remnant",
+    "en": "emission nebula", "rn": "reflection nebula", "bn": "nebula", "dn": "dark nebula", "*": "star",
+    "**": "double star", "ast": "asterism", "s": "galaxy", "s0": "galaxy", "sd": "galaxy",
+    "e": "galaxy", "i": "galaxy", "sfr": "nebula (star-forming region)", "pos": "asterism", "sb": "galaxy", "g": "galaxy", "gx": "galaxy", "oc+en": "cluster with nebula",
+}
+
+
+def convert_messier(geojson: dict) -> dict:
+    """Messier objects from d3-celestial's messier.json."""
+    out = []
+    for f in geojson.get("features", []):
+        p = f.get("properties", {})
+        lon, lat = f["geometry"]["coordinates"][:2]
+        kind = KINDS.get(str(p.get("type", "")).lower(), "deep-sky object")
+        out.append({"id": f["id"], "name": p.get("alt") or f["id"], "ngc": p.get("desig", ""),
+                    "kind": kind, "mag": p.get("mag"), "size": p.get("dim", ""),
+                    "ra": _ra(lon), "dec": lat})
+    return {"attribution": ATTRIBUTION.replace("Constellation lines and names", "Messier catalogue data"), "objects": out}

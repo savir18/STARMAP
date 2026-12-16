@@ -163,6 +163,12 @@ def cmd_constellations(args) -> int:
     Path(args.out).mkdir(parents=True, exist_ok=True)
     (Path(args.out) / "constellations.json").write_text(json.dumps(out, separators=(",", ":")))
     print(f"  {len(out['constellations'])} constellation figures written")
+    messier = src / "messier.json"
+    if messier.exists():
+        from .constellations import convert_messier
+        m = convert_messier(json.loads(messier.read_text()))
+        (Path(args.out) / "messier.json").write_text(json.dumps(m, separators=(",", ":")))
+        print(f"  {len(m['objects'])} Messier objects written")
     return 0
 
 

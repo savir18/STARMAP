@@ -11,15 +11,16 @@ import { limitingMag } from "./render/limits";
 import { Overlay, type ConstellationFigure } from "./render/overlay";
 import { SpaceCamera, SpaceRenderer, parseNear, type NearStars } from "./render/space";
 import { drawSpaceOverlay, pickNear } from "./render/space-overlay";
-import { bodyHtml, detailsHtml, nearHtml, tonightHtml } from "./ui/panel";
+import { bodyHtml, detailsHtml, dsoHtml, nearHtml, tonightHtml } from "./ui/panel";
+import { parseDso, searchDso, type DeepSky } from "./data/dso";
 import { tonight } from "./astro/tonight";
 
 const DATA = "./data";
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
 type View = ViewMode | "space";
-interface Settings { view: View; showLines: boolean; showNames: boolean; showGrid: boolean; galactic: boolean; red: boolean; city: string }
-const DEFAULTS: Settings = { view: "map", showLines: true, showNames: true, showGrid: false, galactic: false, red: false, city: "12.9165,79.1325" };
+interface Settings { view: View; showDso: boolean; showLines: boolean; showNames: boolean; showGrid: boolean; galactic: boolean; red: boolean; city: string }
+const DEFAULTS: Settings = { view: "map", showDso: true, showLines: true, showNames: true, showGrid: false, galactic: false, red: false, city: "12.9165,79.1325" };
 
 function loadSettings(): Settings {
   // On a phone the all-sky map is tiny, so start in the planetarium.
@@ -68,7 +69,9 @@ let dirty = true;
 let bodies: SolarBody[] = [];
 let bodiesFor = "";
 let selectedBody = "";   // name of a selected Sun/Moon/planet
-let tonightShown = "";   // HTML of the "What's up tonight?" panel while it is open
+let tonightShown = "";
+let dso: DeepSky[] = [];
+let selectedDso = "";   // HTML of the "What's up tonight?" panel while it is open
 
 function updateBodies(): void {
   const key = `${cam.observer.date.getTime()}|${cam.observer.latDeg}|${cam.observer.lonDeg}`;
@@ -158,10 +161,10 @@ function frame(): void {
       cat, names, constellations, years: yearsOffset(), selected, limitMag: limit,
       showGrid: settings.showGrid, showLines: settings.showLines, showNames: settings.showNames,
       showConstNames: settings.showLines && cam.fieldDeg() > 25, red: settings.red,
-      bodies: travel === 0 ? bodies : [], selectedBody,
+      bodies: travel === 0 ? bodies : [], selectedBody, dso, showDso: settings.showDso, selectedDso,
     });
     dirty = false;
-    if (selected >= 0 || selectedBody || tonightShown) renderDetails();
+    if (selected >= 0 || selectedBody || tonightShown || selectedDso) renderDetails();
   }
   requestAnimationFrame(frame);
 }
@@ -198,6 +201,13 @@ function renderDetails(): void {
     panel.hidden = false;
     return;
   }
+  const d = dso.find((x) => x.id === selectedDso);
+  if (d && settings.view !== "space") {
+    const aa = cam.mode === "horizon" ? altAz(radecToVec(d.ra, d.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
+    $<HTMLElement>("#details-body").innerHTML = dsoHtml(d, aa);
+    panel.hidden = false;
+    return;
+  }
   if (settings.view === "space") {
     if (!near || nearSelected < 0) { panel.hidden = true; return; }
     const hip = near.hip[nearSelected];
@@ -226,6 +236,7 @@ function renderDetails(): void {
 function select(i: number, centre = false): void {
   selected = i;
   selectedBody = "";
+  selectedDso = "";
   tonightShown = "";
   if (i >= 0 && centre) {
     const p = starNow(i);
@@ -256,14 +267,15 @@ function pick(px: number, py: number): void {
       const p = cam.project(radecToVec(b.ra, b.dec));
       return p && Math.hypot(p.x - px, p.y - py) < 14;
     });
-    if (hit) { selected = -1; selectedBody = hit.name; tonightShown = ""; dirty = true; renderDetails(); return; }
+    if (hit) { selected = -1; selectedDso = ""; selectedBody = hit.name; tonightShown = ""; dirty = true; renderDetails(); return; }
   }
+
   const { ra, dec } = vecToRadec(v);
   const k = cam.scale();
   const radius = Math.min(5, (16 / k) * (cam.mode === "map" ? 1.2 : 2) * (180 / Math.PI));
   const limit = limitingMag(cam.effectiveFieldDeg(), cat.gmax);
   // With time travel, stars have moved; search the catalogue-epoch position too.
-  let best = -1, bestD = Infinity;
+  let best = -1, bestD = Infinity, bestPx = Infinity;
   // After a long time-travel jump stars may have moved far from their catalogue spot: check them all.
   const candidates: Iterable<number> = Math.abs(yearsOffset()) > 100
     ? Array.from({ length: cat.count }, (_, i) => i)
@@ -274,7 +286,17 @@ function pick(px: number, py: number): void {
     const p = cam.project(radecToVec(now.ra, now.dec));
     if (!p) continue;
     const d = Math.hypot(p.x - px, p.y - py) - Math.max(0, limit - cat.g[i]) * 1.5;
-    if (d < bestD && Math.hypot(p.x - px, p.y - py) < 22) { bestD = d; best = i; }
+    if (d < bestD && Math.hypot(p.x - px, p.y - py) < 22) { bestD = d; best = i; bestPx = Math.hypot(p.x - px, p.y - py); }
+  }
+  // A deep-sky marker wins only when it is clearly nearer the click than the best star.
+  if (settings.showDso && travel === 0) {
+    let hitDso: DeepSky | null = null, dsoPx = 10;
+    for (const d of dso) {
+      const p = cam.project(radecToVec(d.ra, d.dec));
+      const dist = p ? Math.hypot(p.x - px, p.y - py) : Infinity;
+      if (dist < dsoPx) { dsoPx = dist; hitDso = d; }
+    }
+    if (hitDso && (best < 0 || dsoPx + 3 < bestPx)) { select(-1); selectedDso = hitDso.id; dirty = true; renderDetails(); return; }
   }
   select(best);
 }
@@ -351,7 +373,7 @@ function setView(v: View): void {
 }
 document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view as View)));
 
-type ToggleKey = "showLines" | "showNames" | "showGrid" | "galactic" | "red";
+type ToggleKey = "showLines" | "showNames" | "showGrid" | "galactic" | "red" | "showDso";
 function toggle(key: ToggleKey, value = !settings[key]): void {
   settings[key] = value;
   if (key === "galactic" && cam.mode !== "horizon" && settings.view !== "space") {
@@ -450,10 +472,28 @@ function chooseBody(b: SolarBody): void {
   dirty = true;
   renderDetails();
 }
+function chooseDso(d: DeepSky): void {
+  if (settings.view === "space") setView("planetarium");
+  results.hidden = true;
+  searchBox.blur();
+  select(-1);
+  selectedDso = d.id;
+  if (!settings.showDso) toggle("showDso", true);
+  if (cam.mode === "horizon") {
+    const aa = altAz(radecToVec(d.ra, d.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date);
+    cam.lookAtAltAz(Math.max(aa.alt, 10), aa.az);
+  } else {
+    cam.lookAtRaDec(d.ra, d.dec);
+    if (cam.mode === "planetarium" && cam.fovDeg > 40) cam.fovDeg = 40;
+  }
+  dirty = true;
+  renderDetails();
+}
 function showResults(): void {
   if (!cat) return;
   updateBodies();
   const planetHits = bodyHits(searchBox.value);
+  const dsoHits = searchDso(searchBox.value, dso).slice(0, 4);
   const hits = search(searchBox.value, cat, names);
   results.innerHTML = "";
   planetHits.forEach((b) => {
@@ -462,6 +502,15 @@ function showResults(): void {
     li.innerHTML = `<span></span><span class="mag">${b.name === "Sun" || b.name === "Moon" ? "" : "planet"}</span>`;
     (li.firstChild as HTMLElement).textContent = b.name;
     li.addEventListener("mousedown", (e) => { e.preventDefault(); chooseBody(b); });
+    results.appendChild(li);
+  });
+  dsoHits.forEach((d) => {
+    const li = document.createElement("li");
+    li.setAttribute("role", "option");
+    li.innerHTML = `<span></span><span class="mag"></span>`;
+    (li.firstChild as HTMLElement).textContent = d.name === d.id ? d.id : `${d.name} (${d.id})`;
+    (li.lastChild as HTMLElement).textContent = d.kind;
+    li.addEventListener("mousedown", (e) => { e.preventDefault(); chooseDso(d); });
     results.appendChild(li);
   });
   hits.forEach((h, k) => {
@@ -473,8 +522,8 @@ function showResults(): void {
     li.addEventListener("mousedown", (e) => { e.preventDefault(); choose(h.index); });
     results.appendChild(li);
   });
-  results.hidden = hits.length + planetHits.length === 0;
-  if (searchBox.value.trim() && !hits.length && !planetHits.length) {
+  results.hidden = hits.length + planetHits.length + dsoHits.length === 0;
+  if (searchBox.value.trim() && !hits.length && !planetHits.length && !dsoHits.length) {
     results.innerHTML = `<li class="none">No match</li>`;
     results.hidden = false;
   }
@@ -498,6 +547,8 @@ searchBox.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && cat) {
     const ph = bodyHits(searchBox.value);
     if (ph.length && active === 0) { chooseBody(ph[0]); return; }
+    const dh = searchDso(searchBox.value, dso);
+    if (dh.length && active === 0) { chooseDso(dh[0]); return; }
     const hits = search(searchBox.value, cat, names);
     if (hits[active]) choose(hits[active].index);
   }
@@ -516,6 +567,7 @@ addEventListener("keydown", (e) => {
   else if (k === "3") setView("horizon");
   else if (k === "4") setView("space");
   else if (k === "c") toggle("showLines");
+  else if (k === "m") toggle("showDso");
   else if (k === "n") toggle("showNames");
   else if (k === "g") toggle("showGrid");
   else if (k === "r") toggle("red");
@@ -562,6 +614,9 @@ async function start(): Promise<void> {
   fetch(`${DATA}/milkyway.json`).then((r) => (r.ok ? r.json() : null))
     .then((d) => { if (d) { renderer.setMilkyWay(d); dirty = true; } })
     .catch(() => { /* the glow is optional */ });
+  fetch(`${DATA}/messier.json`).then((r) => (r.ok ? r.json() : null))
+    .then((j) => { dso = parseDso(j); dirty = true; })
+    .catch(() => { /* deep-sky layer is optional */ });
   const [n, c] = await Promise.allSettled([
     fetch(`${DATA}/names.json`).then((r) => (r.ok ? r.json() : [])),
     fetch(`${DATA}/constellations.json`).then((r) => (r.ok ? r.json() : { constellations: [] })),

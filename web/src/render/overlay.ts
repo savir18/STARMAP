@@ -1,6 +1,7 @@
 import type { Catalog } from "../data/catalog";
 import type { NameEntry } from "../data/search";
 import type { SolarBody } from "../astro/planets";
+import type { DeepSky } from "../data/dso";
 import { mat3MulVec, mat3Transpose, EQ_TO_GAL, type Mat3 } from "../astro/galactic";
 import { propagate } from "../astro/motion";
 import { DEG, angSepDeg, normalize, radecToVec, type Vec3 } from "../astro/vec";
@@ -29,6 +30,9 @@ export interface OverlayState {
   red: boolean;
   bodies: SolarBody[];
   selectedBody: string;
+  dso: DeepSky[];
+  showDso: boolean;
+  selectedDso: string;
 }
 
 const PLANET_COLOURS: Record<string, string> = {
@@ -78,6 +82,7 @@ export class Overlay {
     }
     if (s.showLines && s.cat) this.constellationLines(cam, proj, s);
     if (s.showConstNames && cam.effectiveFieldDeg() < 250) this.constellationNames(cam, projLabel, s);
+    if (s.showDso) this.deepSky(cam, projLabel, s);
     this.solarSystem(cam, proj, projLabel, s);
     if (cam.mode === "horizon") this.horizon(cam, proj);
     if (s.showNames && s.cat) this.starLabels(cam, projLabel, s);
@@ -239,6 +244,33 @@ export class Overlay {
         ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, 2 * Math.PI); ctx.stroke();
       }
       ctx.globalAlpha = 1;
+    }
+  }
+
+  private deepSky(cam: Camera, projLabel: (v: Vec3) => Pt, s: OverlayState): void {
+    const ctx = this.ctx;
+    const colour = this.redMode ? "rgba(220,60,60,.8)" : "rgba(120,220,190,.75)";
+    const showLabels = cam.effectiveFieldDeg() < 200;
+    ctx.strokeStyle = colour;
+    ctx.fillStyle = colour;
+    ctx.lineWidth = 1.2;
+    ctx.font = "10px 'Inter', system-ui, sans-serif";
+    for (const d of s.dso) {
+      const p = projLabel(radecToVec(d.ra, d.dec));
+      if (!p || p.x < -10 || p.y < -10 || p.x > cam.width + 10 || p.y > cam.height + 10) continue;
+      ctx.beginPath();
+      if (d.kind === "galaxy") ctx.ellipse(p.x, p.y, 6, 3, -0.5, 0, 2 * Math.PI);
+      else if (d.kind.startsWith("nebula") || d.kind.includes("nebula") || d.kind.includes("remnant")) ctx.rect(p.x - 4, p.y - 4, 8, 8);
+      else if (d.kind === "globular cluster") { ctx.arc(p.x, p.y, 4.5, 0, 2 * Math.PI); ctx.moveTo(p.x - 4.5, p.y); ctx.lineTo(p.x + 4.5, p.y); ctx.moveTo(p.x, p.y - 4.5); ctx.lineTo(p.x, p.y + 4.5); }
+      else { ctx.setLineDash([2, 2]); ctx.arc(p.x, p.y, 5, 0, 2 * Math.PI); }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (showLabels || (d.mag !== null && d.mag < 5)) ctx.fillText(d.id, p.x + 7, p.y + 10);
+      if (d.id === s.selectedDso) {
+        ctx.strokeStyle = this.colour("sel");
+        ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, 2 * Math.PI); ctx.stroke();
+        ctx.strokeStyle = colour;
+      }
     }
   }
 
