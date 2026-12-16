@@ -69,3 +69,19 @@ describe("nearby star panel", () => {
     expect(html).not.toContain("NaN");
   });
 });
+
+describe("tonight panel", () => {
+  it("lists sunset, darkness, the Moon and visible planets", async () => {
+    const { tonightHtml } = await import("../src/ui/panel");
+    const { tonight } = await import("../src/astro/tonight");
+    const t = tonight(12.9165, 79.1325, new Date("2026-12-16T12:00:00+05:30"));
+    const fmt = (d: Date) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(11, 16);
+    const html = tonightHtml(t, "Vellore", fmt);
+    expect(html).toContain("Sunset");
+    expect(html).toContain("Dark sky");
+    expect(html).toContain(t.moon.phaseName);
+    for (const p of t.planets.filter((x) => x.visible)) expect(html).toContain(p.name);
+    expect(html).not.toContain("NaN");
+    expect(html).not.toContain("null");
+  });
+});
