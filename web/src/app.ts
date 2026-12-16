@@ -1,0 +1,387 @@
+import { isPreview, loadCatalog, type Catalog } from "./data/catalog";
+import { SkyIndex } from "./data/index";
+import { parseNames, search, type NameEntry } from "./data/search";
+import { altAz } from "./astro/time";
+import { sunRaDec } from "./astro/sun";
+import { propagate } from "./astro/motion";
+import { radecToVec, vecToRadec } from "./astro/vec";
+import { Camera, type ViewMode } from "./render/camera";
+import { StarRenderer } from "./render/gl";
+import { limitingMag } from "./render/limits";
+import { Overlay, type ConstellationFigure } from "./render/overlay";
+import { detailsHtml } from "./ui/panel";
+
+const DATA = "./data";
+const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+
+interface Settings { view: ViewMode; showLines: boolean; showNames: boolean; showGrid: boolean; galactic: boolean; red: boolean; city: string }
+const DEFAULTS: Settings = { view: "map", showLines: true, showNames: true, showGrid: false, galactic: false, red: false, city: "12.9165,79.1325" };
+
+function loadSettings(): Settings {
+  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("starmap.settings") ?? "{}") }; } catch { return { ...DEFAULTS }; }
+}
+function saveSettings(s: Settings): void {
+  try { localStorage.setItem("starmap.settings", JSON.stringify(s)); } catch { /* private mode: ignore */ }
+}
+
+const settings = loadSettings();
+const glCanvas = $<HTMLCanvasElement>("#gl");
+const ovCanvas = $<HTMLCanvasElement>("#overlay");
+const status = $<HTMLDivElement>("#status");
+
+const [lat0, lon0] = settings.city.split(",").map(Number);
+const cam = new Camera(innerWidth, innerHeight, { latDeg: lat0 || 12.9165, lonDeg: lon0 || 79.1325, date: new Date() });
+let renderer: StarRenderer;
+try {
+  renderer = new StarRenderer(glCanvas);
+} catch {
+  status.textContent = "Your browser doesn't support WebGL2, which StarMap needs to draw the stars. Try a recent Chrome, Edge, Firefox or Safari.";
+  throw new Error("no webgl2");
+}
+const overlay = new Overlay(ovCanvas);
+
+let cat: Catalog | null = null;
+let index: SkyIndex | null = null;
+let names: NameEntry[] = [];
+let constellations: ConstellationFigure[] = [];
+let selected = -1;
+let travel = 0;           // extra years from the time-travel slider
+let playing = false;
+let followNow = true;     // horizon clock follows real time
+let dirty = true;
+
+function currentYear(d: Date): number {
+  const start = Date.UTC(d.getUTCFullYear(), 0, 1), end = Date.UTC(d.getUTCFullYear() + 1, 0, 1);
+  return d.getUTCFullYear() + (d.getTime() - start) / (end - start);
+}
+/** Years from the catalogue epoch to what is on screen. */
+const yearsOffset = () => (cat ? currentYear(cam.observer.date) - cat.refEpoch : 0) + travel;
+
+function sliderToYears(v: number): number {
+  return Math.sign(v) * Math.round(Math.pow(Math.abs(v) / 100, 3) * 100000);
+}
+
+function resize(): void {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  for (const c of [glCanvas, ovCanvas]) {
+    c.width = Math.round(innerWidth * dpr);
+    c.height = Math.round(innerHeight * dpr);
+  }
+  cam.resize(innerWidth, innerHeight);
+  dirty = true;
+}
+
+function twilight(): { dim: number; bg: [number, number, number] } {
+  if (cam.mode !== "horizon") return { dim: 1, bg: settings.red ? [0.02, 0, 0] : [0.012, 0.016, 0.03] };
+  const s = sunRaDec(cam.observer.date);
+  const alt = altAz(radecToVec(s.ra, s.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date).alt;
+  const t = Math.max(0, Math.min(1, (alt + 18) / 18)); // 0 = full night, 1 = sunrise
+  const day = alt > 0 ? Math.min(1, alt / 10) : 0;
+  const night: [number, number, number] = settings.red ? [0.02, 0, 0] : [0.012, 0.016, 0.03];
+  const dusk: [number, number, number] = settings.red ? [0.12, 0, 0] : [0.09, 0.13, 0.26];
+  const sky: [number, number, number] = settings.red ? [0.25, 0.02, 0.02] : [0.25, 0.45, 0.72];
+  const mix = (a: number[], b: number[], k: number) => a.map((x, i) => x + (b[i] - x) * k) as [number, number, number];
+  const bg = alt > 0 ? mix(dusk, sky, day) : mix(night, dusk, t * t);
+  return { dim: alt > 0 ? Math.max(0.03, 0.25 * (1 - day)) : 1 - 0.75 * t * t, bg };
+}
+
+function frame(): void {
+  if (playing) { travel = Math.max(-100000, Math.min(100000, travel + 400)); syncTravelUi(); dirty = true; }
+  if (followNow && cam.mode === "horizon") {
+    const now = new Date();
+    if (Math.abs(now.getTime() - cam.observer.date.getTime()) > 30000) { cam.observer.date = now; syncWhen(); dirty = true; }
+  }
+  if (dirty && cat) {
+    const limit = limitingMag(cam.fieldDeg(), cat.gmax);
+    const tw = twilight();
+    renderer.draw(cam, { limitMag: limit, years: yearsOffset(), dim: tw.dim, red: settings.red, background: tw.bg });
+    const s = sunRaDec(cam.observer.date);
+    overlay.draw(cam, {
+      cat, names, constellations, years: yearsOffset(), selected, limitMag: limit,
+      showGrid: settings.showGrid, showLines: settings.showLines, showNames: settings.showNames,
+      showConstNames: settings.showLines && cam.fieldDeg() > 25, red: settings.red,
+      sun: cam.mode === "map" && travel === 0 ? radecToVec(s.ra, s.dec) : cam.mode !== "map" ? radecToVec(s.ra, s.dec) : null,
+    });
+    dirty = false;
+    if (selected >= 0) renderDetails();
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- selection and details
+function starNow(i: number): { ra: number; dec: number } {
+  return propagate(cat!.ra[i], cat!.dec[i], cat!.pmra[i], cat!.pmdec[i], NaN, NaN, yearsOffset());
+}
+
+function renderDetails(): void {
+  const panel = $<HTMLElement>("#details");
+  if (selected < 0 || !cat) { panel.hidden = true; return; }
+  const p = starNow(selected);
+  const aa = cam.mode === "horizon" ? altAz(radecToVec(p.ra, p.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
+  const yr = Math.round(currentYear(cam.observer.date) + travel);
+  $<HTMLElement>("#details-body").innerHTML = detailsHtml(selected, cat, names, {
+    altAz: aa, ra: p.ra, dec: p.dec, epochLabel: travel ? `year ${yr}` : "now",
+  });
+  panel.hidden = false;
+}
+
+function select(i: number, centre = false): void {
+  selected = i;
+  if (i >= 0 && centre) {
+    const p = starNow(i);
+    if (cam.mode === "horizon") {
+      const aa = altAz(radecToVec(p.ra, p.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date);
+      cam.lookAtAltAz(Math.max(aa.alt, 10), aa.az);
+    } else {
+      cam.lookAtRaDec(p.ra, p.dec);
+      if (cam.mode === "planetarium" && cam.fovDeg > 60) cam.fovDeg = 60;
+    }
+  }
+  dirty = true;
+  renderDetails();
+}
+
+function pick(px: number, py: number): void {
+  if (!cat || !index) return;
+  const v = cam.unproject(px, py);
+  if (!v) { select(-1); return; }
+  const { ra, dec } = vecToRadec(v);
+  const k = cam.scale();
+  const radius = Math.min(5, (16 / k) * (cam.mode === "map" ? 1.2 : 2) * (180 / Math.PI));
+  const limit = limitingMag(cam.fieldDeg(), cat.gmax);
+  // With time travel, stars have moved; search the catalogue-epoch position too.
+  let best = -1, bestD = Infinity;
+  for (const i of index.query(ra, dec, radius + (Math.abs(yearsOffset()) > 100 ? 3 : 0))) {
+    if (cat.g[i] > limit) continue;
+    const p = cam.project(radecToVec(starNow(i).ra, starNow(i).dec));
+    if (!p) continue;
+    const d = Math.hypot(p.x - px, p.y - py) - Math.max(0, limit - cat.g[i]) * 1.5;
+    if (d < bestD && Math.hypot(p.x - px, p.y - py) < 22) { bestD = d; best = i; }
+  }
+  select(best);
+}
+
+// ---------------------------------------------------------------- input
+const pointers = new Map<number, { x: number; y: number }>();
+let downAt: { x: number; y: number; t: number } | null = null;
+let pinchDist = 0;
+
+glCanvas.addEventListener("pointerdown", (e) => {
+  glCanvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
+  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinchDist = Math.hypot(a.x - b.x, a.y - b.y); downAt = null; }
+});
+glCanvas.addEventListener("pointermove", (e) => {
+  const prev = pointers.get(e.pointerId);
+  if (!prev) return;
+  const cur = { x: e.clientX, y: e.clientY };
+  pointers.set(e.pointerId, cur);
+  if (pointers.size === 1) {
+    cam.pan(cur.x - prev.x, cur.y - prev.y);
+    dirty = true;
+  } else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinchDist > 0) cam.zoom(d / pinchDist, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    pinchDist = d;
+    dirty = true;
+  }
+});
+const endPointer = (e: PointerEvent) => {
+  pointers.delete(e.pointerId);
+  if (downAt && pointers.size === 0 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 500) {
+    pick(e.clientX, e.clientY);
+  }
+  if (pointers.size < 2) pinchDist = 0;
+  downAt = null;
+};
+glCanvas.addEventListener("pointerup", endPointer);
+glCanvas.addEventListener("pointercancel", endPointer);
+glCanvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  cam.zoom(Math.exp(-e.deltaY * 0.0015), { x: e.clientX, y: e.clientY });
+  dirty = true;
+}, { passive: false });
+
+// ---------------------------------------------------------------- UI wiring
+function setView(v: ViewMode): void {
+  settings.view = v;
+  cam.setMode(v);
+  cam.frame = settings.galactic && v !== "horizon" ? "galactic" : "equatorial";
+  if (v === "planetarium") cam.lookAtRaDec(83.8, 0); // Orion
+  document.body.classList.toggle("mode-horizon", v === "horizon");
+  document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  saveSettings(settings);
+  dirty = true;
+}
+document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view as ViewMode)));
+
+type ToggleKey = "showLines" | "showNames" | "showGrid" | "galactic" | "red";
+function toggle(key: ToggleKey, value = !settings[key]): void {
+  settings[key] = value;
+  if (key === "galactic" && cam.mode !== "horizon") {
+    const c = cam.centreVec();
+    cam.frame = value ? "galactic" : "equatorial";
+    const { ra, dec } = vecToRadec(c);
+    cam.lookAtRaDec(ra, dec);
+  }
+  document.body.classList.toggle("red", settings.red);
+  syncToggles();
+  saveSettings(settings);
+  dirty = true;
+}
+function syncToggles(): void {
+  document.querySelectorAll<HTMLButtonElement>("[data-toggle]").forEach((b) => b.setAttribute("aria-pressed", String(settings[b.dataset.toggle as ToggleKey])));
+}
+document.querySelectorAll<HTMLButtonElement>("[data-toggle]").forEach((b) => b.addEventListener("click", () => toggle(b.dataset.toggle as ToggleKey)));
+
+// place and time
+const when = $<HTMLInputElement>("#when");
+function toLocalInput(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function syncWhen(): void { when.value = toLocalInput(cam.observer.date); }
+when.addEventListener("change", () => {
+  const d = new Date(when.value);
+  if (!Number.isNaN(d.getTime())) { cam.observer.date = d; followNow = false; dirty = true; }
+});
+$<HTMLButtonElement>("#now").addEventListener("click", () => { cam.observer.date = new Date(); followNow = true; syncWhen(); dirty = true; });
+$<HTMLButtonElement>("#tonight").addEventListener("click", () => {
+  const d = new Date(); d.setHours(21, 0, 0, 0);
+  cam.observer.date = d; followNow = false; syncWhen(); dirty = true;
+});
+const city = $<HTMLSelectElement>("#city");
+city.value = settings.city;
+city.addEventListener("change", () => {
+  if (city.value === "geo") {
+    navigator.geolocation?.getCurrentPosition(
+      (pos) => { cam.observer.latDeg = pos.coords.latitude; cam.observer.lonDeg = pos.coords.longitude; dirty = true; },
+      () => { status.textContent = ""; city.value = settings.city; },
+    );
+    return;
+  }
+  const [la, lo] = city.value.split(",").map(Number);
+  cam.observer.latDeg = la; cam.observer.lonDeg = lo;
+  settings.city = city.value; saveSettings(settings); dirty = true;
+});
+
+// time travel
+const travelInput = $<HTMLInputElement>("#travel");
+function syncTravelUi(): void {
+  const label = $<HTMLSpanElement>("#travel-label");
+  if (!travel) label.textContent = "Today";
+  else {
+    const yr = Math.round(currentYear(cam.observer.date) + travel);
+    label.textContent = `${travel > 0 ? "+" : "−"}${Math.abs(travel).toLocaleString("en")} yr · ${yr < 0 ? `${(-yr).toLocaleString("en")} BCE` : `${yr.toLocaleString("en")} CE`}`;
+  }
+  const v = Math.sign(travel) * Math.round(Math.cbrt(Math.abs(travel) / 100000) * 100);
+  if (Number(travelInput.value) !== v) travelInput.value = String(v);
+  $<HTMLButtonElement>("#play").textContent = playing ? "❚❚" : "▶";
+}
+travelInput.addEventListener("input", () => { travel = sliderToYears(Number(travelInput.value)); syncTravelUi(); dirty = true; });
+$<HTMLButtonElement>("#play").addEventListener("click", () => { playing = !playing; if (playing && travel >= 100000) travel = 0; syncTravelUi(); });
+$<HTMLButtonElement>("#travel-reset").addEventListener("click", () => { travel = 0; playing = false; syncTravelUi(); dirty = true; });
+
+// search
+const searchBox = $<HTMLInputElement>("#search");
+const results = $<HTMLUListElement>("#results");
+let active = 0;
+function showResults(): void {
+  if (!cat) return;
+  const hits = search(searchBox.value, cat, names);
+  results.innerHTML = "";
+  hits.forEach((h, k) => {
+    const li = document.createElement("li");
+    li.setAttribute("role", "option");
+    li.setAttribute("aria-selected", String(k === active));
+    li.innerHTML = `<span></span><span class="mag">mag ${cat!.g[h.index].toFixed(1)}</span>`;
+    (li.firstChild as HTMLElement).textContent = h.label;
+    li.addEventListener("mousedown", (e) => { e.preventDefault(); choose(h.index); });
+    results.appendChild(li);
+  });
+  results.hidden = hits.length === 0;
+  if (searchBox.value.trim() && !hits.length) {
+    results.innerHTML = `<li class="none">No match</li>`;
+    results.hidden = false;
+  }
+}
+function choose(i: number): void {
+  results.hidden = true;
+  searchBox.blur();
+  select(i, true);
+}
+searchBox.addEventListener("input", () => { active = 0; showResults(); });
+searchBox.addEventListener("keydown", (e) => {
+  const n = results.querySelectorAll("li[role=option]").length;
+  if (e.key === "ArrowDown") { active = Math.min(n - 1, active + 1); showResults(); e.preventDefault(); }
+  if (e.key === "ArrowUp") { active = Math.max(0, active - 1); showResults(); e.preventDefault(); }
+  if (e.key === "Enter" && cat) { const hits = search(searchBox.value, cat, names); if (hits[active]) choose(hits[active].index); }
+  if (e.key === "Escape") { results.hidden = true; searchBox.blur(); }
+});
+searchBox.addEventListener("blur", () => setTimeout(() => (results.hidden = true), 100));
+
+$<HTMLButtonElement>("#close-details").addEventListener("click", () => select(-1));
+
+addEventListener("keydown", (e) => {
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+  const k = e.key;
+  if (k === "/") { searchBox.focus(); e.preventDefault(); }
+  else if (k === "1") setView("map");
+  else if (k === "2") setView("planetarium");
+  else if (k === "3") setView("horizon");
+  else if (k === "c") toggle("showLines");
+  else if (k === "n") toggle("showNames");
+  else if (k === "g") toggle("showGrid");
+  else if (k === "r") toggle("red");
+  else if (k === " ") { playing = !playing; syncTravelUi(); e.preventDefault(); }
+  else if (k === "Escape") select(-1);
+  else if (k === "+" || k === "=") { cam.zoom(1.25); dirty = true; }
+  else if (k === "-") { cam.zoom(0.8); dirty = true; }
+  else if (k.startsWith("Arrow")) {
+    const s = 40;
+    cam.pan(k === "ArrowLeft" ? s : k === "ArrowRight" ? -s : 0, k === "ArrowUp" ? s : k === "ArrowDown" ? -s : 0);
+    dirty = true; e.preventDefault();
+  }
+});
+addEventListener("resize", resize);
+
+// ---------------------------------------------------------------- start
+async function start(): Promise<void> {
+  resize();
+  setView(settings.view);
+  syncToggles();
+  document.body.classList.toggle("red", settings.red);
+  syncWhen();
+  syncTravelUi();
+  requestAnimationFrame(frame);
+  try {
+    cat = await loadCatalog(DATA, 8);
+  } catch (err) {
+    status.textContent = `Couldn't load the star data. ${(err as Error).message}`;
+    return;
+  }
+  renderer.setCatalog(cat);
+  index = new SkyIndex(cat.ra, cat.dec);
+  status.textContent = "";
+  if (isPreview(cat.release)) {
+    const b = $<HTMLDivElement>("#banner");
+    b.innerHTML = `Preview data<span class="long"> (HYG catalogue: Hipparcos, Yale, Gliese)</span>, not Gaia.<span class="long"> Real Gaia DR4 data coming soon.</span>`;
+    b.hidden = false;
+  }
+  const [n, c] = await Promise.allSettled([
+    fetch(`${DATA}/names.json`).then((r) => (r.ok ? r.json() : [])),
+    fetch(`${DATA}/constellations.json`).then((r) => (r.ok ? r.json() : { constellations: [] })),
+  ]);
+  names = parseNames(n.status === "fulfilled" ? n.value : [], cat);
+  if (c.status === "fulfilled") {
+    constellations = (c.value.constellations ?? []) as ConstellationFigure[];
+    for (const f of constellations) {
+      f.stars = f.lines.map((seg) => seg.map(([ra, dec]) => index!.nearest(ra, dec, 0.3, (i) => cat!.g[i] < 7)));
+    }
+  }
+  (window as unknown as { starmap: unknown }).starmap = { cam, get selected() { return selected; }, select, search: (q: string) => search(q, cat!, names) };
+  dirty = true;
+}
+start();
