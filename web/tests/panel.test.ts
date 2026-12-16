@@ -85,3 +85,14 @@ describe("tonight panel", () => {
     expect(html).not.toContain("null");
   });
 });
+
+describe("deep-sky panel", () => {
+  it("describes a Messier object", async () => {
+    const { dsoHtml } = await import("../src/ui/panel");
+    const html = dsoHtml({ id: "M42", name: "Orion Nebula", ngc: "NGC 1976", kind: "nebula (star-forming region)", mag: 4, size: "66x60", sizeArcmin: 66, ra: 83.85, dec: -5.45 }, { alt: 50, az: 120 });
+    expect(html).toContain("<h2>Orion Nebula</h2>");
+    expect(html).toContain("M42 · NGC 1976");
+    expect(html).toContain("66x60′");
+    expect(html).toContain("50.0°");
+  });
+});

@@ -50,6 +50,15 @@ async function run(width, height, prefix) {
   check(`${prefix}: search finds Jupiter`, planet === "Jupiter", planet);
   await page.screenshot({ path: `${out}/${prefix}-3b-jupiter.png` });
 
+  await page.click("#search", { clickCount: 3 });
+  await page.type("#search", "M42");
+  await wait(200);
+  await page.keyboard.press("Enter");
+  await wait(400);
+  const neb = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: search finds the Orion Nebula (M42)`, neb === "Orion Nebula", neb);
+  await page.screenshot({ path: `${out}/${prefix}-3c-m42.png` });
+
   await page.click('[data-view="horizon"]');
   await page.click("#tonight");
   await wait(500);

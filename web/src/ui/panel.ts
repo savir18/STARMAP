@@ -4,6 +4,7 @@ import { formatDec, formatDistance, formatRa, temperatureFromBpRp } from "./form
 import type { SolarBody } from "../astro/planets";
 import type { NearStars } from "../render/space";
 import type { Tonight } from "../astro/tonight";
+import type { DeepSky } from "../data/dso";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -104,4 +105,20 @@ export function tonightHtml(t: Tonight, place: string, fmt: (d: Date) => string)
   return `<h2>Tonight from ${esc(place)}</h2><div class="sub">${esc(t.note || "Times in your device's time zone")}</div>
 <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
 <h3 class="tonight-h">Planets</h3>${planets}`;
+}
+
+export function dsoHtml(d: DeepSky, aa: { alt: number; az: number } | null): string {
+  const rows: [string, string][] = [["Type", esc(d.kind)]];
+  if (d.mag !== null) rows.push(["Magnitude", d.mag.toFixed(1)]);
+  if (d.size) rows.push(["Size", `${esc(d.size)}′`]);
+  if (aa) {
+    rows.push(["Altitude", `${aa.alt.toFixed(1)}°${aa.alt < 0 ? " (below the horizon)" : ""}`]);
+    rows.push(["Azimuth", `${aa.az.toFixed(1)}° (${compass(aa.az)})`]);
+  }
+  rows.push(["RA (J2000)", formatRa(d.ra)]);
+  rows.push(["Dec (J2000)", formatDec(d.dec)]);
+  const sub = [d.id !== d.name ? d.id : "", d.ngc].filter(Boolean).join(" · ");
+  return `<h2>${esc(d.name)}</h2><div class="sub">${esc(sub || "Messier catalogue")}</div>
+<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
+<div class="links"><a href="https://simbad.cds.unistra.fr/simbad/sim-id?Ident=${encodeURIComponent(d.id)}" target="_blank" rel="noopener">Look up in SIMBAD ↗</a></div>`;
 }
