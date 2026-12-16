@@ -31,12 +31,13 @@ const status = $<HTMLDivElement>("#status");
 
 const [lat0, lon0] = settings.city.split(",").map(Number);
 const cam = new Camera(innerWidth, innerHeight, { latDeg: lat0 || 12.9165, lonDeg: lon0 || 79.1325, date: new Date() });
-let renderer: StarRenderer;
+let renderer!: StarRenderer;
+let hasGl = true;
 try {
   renderer = new StarRenderer(glCanvas);
 } catch {
+  hasGl = false;
   status.textContent = "Your browser doesn't support WebGL2, which StarMap needs to draw the stars. Try a recent Chrome, Edge, Firefox or Safari.";
-  throw new Error("no webgl2");
 }
 const overlay = new Overlay(ovCanvas);
 
@@ -438,4 +439,4 @@ async function start(): Promise<void> {
   (window as unknown as { starmap: unknown }).starmap = { cam, get selected() { return selected; }, select, search: (q: string) => search(q, cat!, names) };
   dirty = true;
 }
-start();
+if (hasGl) start();
