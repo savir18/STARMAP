@@ -14,6 +14,7 @@ from .export import export_bands
 from .hipparcos import merge_hipparcos
 from .probe import probe_schema
 from .select import select_sky
+from .validate import validate
 from .pull import pull_slice
 from .slices import SLICES, STARTER, build_query
 from .tap import TAP_URL, TapClient
@@ -77,7 +78,8 @@ RELEASE_EPOCH = {"gaiadr3": 2016.0, "gaiadr4": 2017.5}
 SKY_SOURCES = ("deep", "bright", "naked_eye")  # deepest pulled slice wins
 
 
-def cmd_export(args) -> int:
+def _build_sky(args):
+    """Selected Gaia + Hipparcos frame from pulled slices, or None with a message."""
     d, rel = args.data_dir, args.release
     sky = next((d / f"{n}_{rel}.parquet" for n in SKY_SOURCES
                 if (d / f"{n}_{rel}.parquet").exists()), None)
@@ -85,7 +87,7 @@ def cmd_export(args) -> int:
     if sky is None or not all(p.exists() for p in needed):
         print(f"no pulled data for {rel} in {d}. Run `starmap-data starter --release {rel}` first.",
               file=sys.stderr)
-        return 2
+        return None
     gaia = pd.read_parquet(sky)
     epoch = float(gaia["ref_epoch"].dropna().iloc[0]) if "ref_epoch" in gaia and \
         gaia["ref_epoch"].notna().any() else RELEASE_EPOCH.get(rel, 2017.5)
@@ -95,10 +97,35 @@ def cmd_export(args) -> int:
                                    pd.read_parquet(needed[1]), ref_epoch=epoch)
     print(rep)
     print(rep2)
-    m = export_bands(merged, args.out, rel, epoch)
+    return merged, epoch
+
+
+def cmd_export(args) -> int:
+    built = _build_sky(args)
+    if built is None:
+        return 2
+    merged, epoch = built
+    m = export_bands(merged, args.out, args.release, epoch)
     for b in m["bands"]:
         print(f"  {b['file']:<18} {b['count']:>9,} stars {b['bytes'] / 1e6:8.2f} MB")
     return 0
+
+
+def cmd_validate(args) -> int:
+    ple = args.data_dir / f"pleiades_{args.release}.parquet"
+    if not ple.exists():
+        print(f"missing {ple.name}: run `starmap-data pull pleiades --release {args.release}`",
+              file=sys.stderr)
+        return 2
+    built = _build_sky(args)
+    if built is None:
+        return 2
+    merged, epoch = built
+    results = validate(merged, pd.read_parquet(ple), ref_epoch=epoch)
+    print()
+    for c in results:
+        print(c)
+    return 0 if all(c.passed for c in results) else 1
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -123,6 +150,9 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument("--release", default="gaiadr4")
     ex.add_argument("--out", type=Path, default=Path("../web/public/data"))
     ex.set_defaults(func=cmd_export)
+    va = sub.add_parser("validate", help="check real data against known stars and the Pleiades")
+    va.add_argument("--release", default="gaiadr4")
+    va.set_defaults(func=cmd_validate)
     return p
 
 

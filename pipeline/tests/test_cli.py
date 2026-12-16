@@ -97,3 +97,19 @@ def test_export_falls_back_to_release_epoch(tmp_path):
 def test_export_without_pull_explains(tmp_path, capsys):
     assert cli.main(["--data-dir", str(tmp_path), "export"]) == 2
     assert "starmap-data starter" in capsys.readouterr().err
+
+
+def test_validate_command_fails_on_toy_data(tmp_path, capsys):
+    write_pulled(tmp_path)
+    pd.DataFrame({"parallax": [7.3], "pmra": [20.0], "pmdec": [-45.5]}
+                 ).to_parquet(tmp_path / "pleiades_gaiadr4.parquet")
+    rc = cli.main(["--data-dir", str(tmp_path), "validate"])
+    text = capsys.readouterr().out
+    assert rc == 1  # toy data has no Sirius
+    assert "[PASS] Pleiades proper motion" in text and "[FAIL] Sirius present" in text
+
+
+def test_validate_needs_pleiades(tmp_path, capsys):
+    write_pulled(tmp_path)
+    assert cli.main(["--data-dir", str(tmp_path), "validate"]) == 2
+    assert "pleiades" in capsys.readouterr().err
