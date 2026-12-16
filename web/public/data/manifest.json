@@ -1,0 +1,84 @@
+{
+  "release": "hyg-preview",
+  "ref_epoch": 2000.0,
+  "created_utc": "2026-12-16T03:52:17+00:00",
+  "byte_order": "little",
+  "bands": [
+    {
+      "gmax": 6.5,
+      "file": "stars_g6.5.bin",
+      "count": 8834,
+      "bytes": 538874
+    },
+    {
+      "gmax": 8.0,
+      "file": "stars_g8.bin",
+      "count": 41148,
+      "bytes": 2510028
+    },
+    {
+      "gmax": 10.0,
+      "file": "stars_g10.bin",
+      "count": 107937,
+      "bytes": 6584157
+    }
+  ],
+  "columns": [
+    {
+      "name": "source_id",
+      "dtype": "<i8"
+    },
+    {
+      "name": "ra",
+      "dtype": "<f8"
+    },
+    {
+      "name": "dec",
+      "dtype": "<f8"
+    },
+    {
+      "name": "g",
+      "dtype": "<f4"
+    },
+    {
+      "name": "bp_rp",
+      "dtype": "<f4"
+    },
+    {
+      "name": "plx",
+      "dtype": "<f4"
+    },
+    {
+      "name": "plx_over_err",
+      "dtype": "<f4"
+    },
+    {
+      "name": "pmra",
+      "dtype": "<f4"
+    },
+    {
+      "name": "pmdec",
+      "dtype": "<f4"
+    },
+    {
+      "name": "rv",
+      "dtype": "<f4"
+    },
+    {
+      "name": "rgb",
+      "dtype": "<u4"
+    },
+    {
+      "name": "hip",
+      "dtype": "<i4"
+    },
+    {
+      "name": "flags",
+      "dtype": "u1"
+    }
+  ],
+  "flags": {
+    "colour_ok": 1,
+    "phot_from_hipparcos": 2
+  }
+}

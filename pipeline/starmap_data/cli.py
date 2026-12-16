@@ -128,6 +128,16 @@ def cmd_validate(args) -> int:
     return 0 if all(c.passed for c in results) else 1
 
 
+def cmd_preview(args) -> int:
+    from .preview import HYG_EPOCH, build_names, hyg_to_frame
+    hyg = pd.read_csv(args.hyg, low_memory=False)
+    m = export_bands(hyg_to_frame(hyg), args.out, "hyg-preview", HYG_EPOCH)
+    (Path(args.out) / "names.json").write_text(json.dumps(build_names(hyg)))
+    for b in m["bands"]:
+        print(f"  {b['file']:<18} {b['count']:>9,} stars {b['bytes'] / 1e6:8.2f} MB")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="starmap-data", description="StarMap data pipeline")
     p.add_argument("--data-dir", type=Path, default=Path("data"))
@@ -153,6 +163,10 @@ def build_parser() -> argparse.ArgumentParser:
     va = sub.add_parser("validate", help="check real data against known stars and the Pleiades")
     va.add_argument("--release", default="gaiadr4")
     va.set_defaults(func=cmd_validate)
+    pv = sub.add_parser("preview", help="build preview data from the HYG catalogue (not Gaia)")
+    pv.add_argument("--hyg", type=Path, required=True)
+    pv.add_argument("--out", type=Path, default=Path("../web/public/data"))
+    pv.set_defaults(func=cmd_preview)
     return p
 
 
