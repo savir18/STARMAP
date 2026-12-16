@@ -138,6 +138,17 @@ def cmd_preview(args) -> int:
     return 0
 
 
+def cmd_constellations(args) -> int:
+    from .constellations import convert
+    src = Path(args.src)
+    out = convert(json.loads((src / "constellations.lines.json").read_text()),
+                  json.loads((src / "constellations.json").read_text()))
+    Path(args.out).mkdir(parents=True, exist_ok=True)
+    (Path(args.out) / "constellations.json").write_text(json.dumps(out, separators=(",", ":")))
+    print(f"  {len(out['constellations'])} constellation figures written")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="starmap-data", description="StarMap data pipeline")
     p.add_argument("--data-dir", type=Path, default=Path("data"))
@@ -167,6 +178,10 @@ def build_parser() -> argparse.ArgumentParser:
     pv.add_argument("--hyg", type=Path, required=True)
     pv.add_argument("--out", type=Path, default=Path("../web/public/data"))
     pv.set_defaults(func=cmd_preview)
+    co = sub.add_parser("constellations", help="convert d3-celestial constellation lines")
+    co.add_argument("--src", type=Path, required=True, help="d3-celestial data/ folder")
+    co.add_argument("--out", type=Path, default=Path("../web/public/data"))
+    co.set_defaults(func=cmd_constellations)
     return p
 
 
