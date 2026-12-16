@@ -1,4 +1,4 @@
-import { isPreview, loadCatalog, type Catalog } from "./data/catalog";
+import { deeperBand, isPreview, loadCatalog, loadManifest, type Catalog, type Manifest } from "./data/catalog";
 import { SkyIndex } from "./data/index";
 import { parseNames, search, type NameEntry } from "./data/search";
 import { altAz } from "./astro/time";
@@ -42,6 +42,9 @@ try {
 const overlay = new Overlay(ovCanvas);
 
 let cat: Catalog | null = null;
+let manifest: Manifest | null = null;
+let namesJson: unknown = [];
+let upgrading = false;
 let index: SkyIndex | null = null;
 let names: NameEntry[] = [];
 let constellations: ConstellationFigure[] = [];
@@ -94,6 +97,31 @@ function twilight(): { dim: number; bg: [number, number, number] } {
   return { dim: alt > 0 ? Math.max(0.03, 0.25 * (1 - day)) : 1 - 0.75 * t * t, bg };
 }
 
+/** Swap in a deeper catalogue, keeping the selection and name links. */
+function useCatalog(next: Catalog): void {
+  const keepId = cat && selected >= 0 ? cat.ids[selected] : null;
+  cat = next;
+  renderer.setCatalog(cat);
+  index = new SkyIndex(cat.ra, cat.dec);
+  names = parseNames(namesJson, cat);
+  for (const f of constellations) {
+    f.stars = f.lines.map((seg) => seg.map(([ra, dec]) => index!.nearest(ra, dec, 0.3, (i) => cat!.g[i] < 7)));
+  }
+  if (keepId !== null) selected = cat.ids.indexOf(keepId);
+  dirty = true;
+}
+
+function maybeLoadDeeper(): void {
+  if (upgrading || !cat || !manifest || cam.fieldDeg() > 40) return;
+  const band = deeperBand(manifest, cat.gmax);
+  if (!band) return;
+  upgrading = true;
+  loadCatalog(DATA, band.gmax, manifest)
+    .then(useCatalog)
+    .catch(() => { /* stay on the current band */ })
+    .finally(() => { upgrading = false; });
+}
+
 function frame(): void {
   if (playing) { travel = Math.max(-100000, Math.min(100000, travel + 400)); syncTravelUi(); dirty = true; }
   if (followNow && cam.mode === "horizon") {
@@ -101,6 +129,7 @@ function frame(): void {
     if (Math.abs(now.getTime() - cam.observer.date.getTime()) > 30000) { cam.observer.date = now; syncWhen(); dirty = true; }
   }
   if (dirty && cat) {
+    maybeLoadDeeper();
     updateBodies();
     const limit = limitingMag(cam.fieldDeg(), cat.gmax);
     const tw = twilight();
@@ -412,7 +441,8 @@ async function start(): Promise<void> {
   syncTravelUi();
   requestAnimationFrame(frame);
   try {
-    cat = await loadCatalog(DATA, 8);
+    manifest = await loadManifest(DATA);
+    cat = await loadCatalog(DATA, 8, manifest);
   } catch (err) {
     status.textContent = `Couldn't load the star data. ${(err as Error).message}`;
     return;
@@ -429,14 +459,19 @@ async function start(): Promise<void> {
     fetch(`${DATA}/names.json`).then((r) => (r.ok ? r.json() : [])),
     fetch(`${DATA}/constellations.json`).then((r) => (r.ok ? r.json() : { constellations: [] })),
   ]);
-  names = parseNames(n.status === "fulfilled" ? n.value : [], cat);
+  namesJson = n.status === "fulfilled" ? n.value : [];
+  names = parseNames(namesJson, cat);
   if (c.status === "fulfilled") {
     constellations = (c.value.constellations ?? []) as ConstellationFigure[];
     for (const f of constellations) {
       f.stars = f.lines.map((seg) => seg.map(([ra, dec]) => index!.nearest(ra, dec, 0.3, (i) => cat!.g[i] < 7)));
     }
   }
-  (window as unknown as { starmap: unknown }).starmap = { cam, get selected() { return selected; }, select, search: (q: string) => search(q, cat!, names) };
+  (window as unknown as { starmap: unknown }).starmap = {
+    cam, select, search: (q: string) => search(q, cat!, names),
+    get selected() { return selected; }, get gmax() { return cat?.gmax; },
+    redraw() { dirty = true; },
+  };
   dirty = true;
 }
 if (hasGl) start();

@@ -54,3 +54,11 @@ describe("base64 band files", () => {
     expect(Array.from(c.ids)).toContain(6917528997577384320n);
   });
 });
+
+describe("band choice", () => {
+  it("picks the deeper band only when the manifest has one", async () => {
+    const { deeperBand } = await import("../src/data/catalog");
+    expect(deeperBand(manifest, 6.5)?.gmax).toBe(8);
+    expect(deeperBand(manifest, 8)).toBeNull();
+  });
+});

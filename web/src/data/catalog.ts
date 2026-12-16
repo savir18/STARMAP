@@ -88,10 +88,20 @@ export function decodeBase64Band(json: { data: string }): ArrayBuffer {
   return out.buffer;
 }
 
-export async function loadCatalog(base: string, gmax = 8): Promise<Catalog> {
+/** The next band fainter than `gmax`, or null if this is the deepest. */
+export function deeperBand(manifest: Manifest, gmax: number): BandEntry | null {
+  const deeper = manifest.bands.filter((b) => b.gmax > gmax).sort((a, b) => a.gmax - b.gmax);
+  return deeper[0] ?? null;
+}
+
+export async function loadManifest(base: string): Promise<Manifest> {
   const res = await fetch(`${base}/manifest.json`);
   if (!res.ok) throw new Error(`No star data found at ${base}/manifest.json (HTTP ${res.status}).`);
-  const manifest = parseManifest(await res.json());
+  return parseManifest(await res.json());
+}
+
+export async function loadCatalog(base: string, gmax = 8, manifest?: Manifest): Promise<Catalog> {
+  manifest ??= await loadManifest(base);
   const band = manifest.bands.find((b) => b.gmax === gmax)
     ?? manifest.bands.reduce((best, b) => (Math.abs(b.gmax - gmax) < Math.abs(best.gmax - gmax) ? b : best));
   const bin = await fetch(`${base}/${band.file}`);

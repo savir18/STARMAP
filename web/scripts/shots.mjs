@@ -84,6 +84,14 @@ async function run(width, height, prefix) {
   await wait(300);
   const picked = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
   check(`${prefix}: clicking a star selects it`, picked === "Sirius", picked);
+
+  await page.evaluate(() => { window.starmap.cam.fovDeg = 15; window.starmap.redraw(); });
+  await page.waitForFunction(() => window.starmap.gmax > 8, { timeout: 15000 }).catch(() => {});
+  const gmax = await page.evaluate(() => window.starmap.gmax);
+  await wait(400);
+  const still = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: zooming in loads fainter stars and keeps the selection`, gmax > 8 && still === "Sirius", `gmax ${gmax}, ${still}`);
+  await page.screenshot({ path: `${out}/${prefix}-7-deep.png` });
 }
 
 await run(1280, 800, "desktop");
