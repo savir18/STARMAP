@@ -113,3 +113,13 @@ def test_validate_needs_pleiades(tmp_path, capsys):
     write_pulled(tmp_path)
     assert cli.main(["--data-dir", str(tmp_path), "validate"]) == 2
     assert "pleiades" in capsys.readouterr().err
+
+
+def test_preview_command(tmp_path):
+    from test_preview import HYG
+    HYG.to_csv(tmp_path / "hyg.csv", index=False)
+    out = tmp_path / "web"
+    assert cli.main(["preview", "--hyg", str(tmp_path / "hyg.csv"), "--out", str(out)]) == 0
+    m = json.loads((out / "manifest.json").read_text())
+    assert m["release"] == "hyg-preview" and m["ref_epoch"] == 2000.0
+    assert json.loads((out / "names.json").read_text())[0]["name"] == "Sirius"
