@@ -28,8 +28,8 @@ def teff_to_rgb(teff: np.ndarray) -> np.ndarray:
     x = np.clip(np.where(ok, t, 6500.0), 1000.0, 40000.0) / 100.0
 
     hot = x > 66
-    r = np.where(hot, 329.698727446 * (x - 60) ** -0.1332047592, 255.0)
-    g = np.where(hot, 288.1221695283 * (x - 60) ** -0.0755148492,
+    r = np.where(hot, 329.698727446 * np.maximum(x - 60, 1e-9) ** -0.1332047592, 255.0)
+    g = np.where(hot, 288.1221695283 * np.maximum(x - 60, 1e-9) ** -0.0755148492,
                  99.4708025861 * np.log(x) - 161.1195681661)
     b = np.where(x >= 66, 255.0,
                  np.where(x <= 19, 0.0, 138.5177312231 * np.log(np.maximum(x - 10, 1e-9)) - 305.0447927307))
