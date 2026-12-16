@@ -37,3 +37,20 @@ describe("details panel", () => {
     expect(detailsHtml(Array.from(cat.hip).indexOf(32349), cat, evil, extra)).not.toContain("<img");
   });
 });
+
+describe("solar system panel", () => {
+  it("describes the Moon with its phase and altitude", async () => {
+    const { bodyHtml } = await import("../src/ui/panel");
+    const html = bodyHtml({ name: "Moon", ra: 346.7, dec: -3.3, mag: -9.8, phase: 0.44, distAu: 0.0026 }, { alt: 40.2, az: 200 });
+    expect(html).toContain("<h2>Moon</h2>");
+    expect(html).toContain("44% lit");
+    expect(html).toContain("389,000 km");
+    expect(html).toContain("40.2°");
+  });
+  it("gives planets a distance in AU and minutes of light", async () => {
+    const { bodyHtml } = await import("../src/ui/panel");
+    const html = bodyHtml({ name: "Jupiter", ra: 149, dec: 13, mag: -2.3, phase: 0.99, distAu: 4.803 }, null);
+    expect(html).toContain("4.80 AU");
+    expect(html).toContain("40 light-minutes");
+  });
+});

@@ -1,6 +1,7 @@
 import { FLAG_COLOUR_OK, FLAG_PHOT_HIP, isPreview, type Catalog } from "../data/catalog";
 import { releaseName, starLabel, type NameEntry } from "../data/search";
 import { formatDec, formatDistance, formatRa, temperatureFromBpRp } from "./format";
+import type { SolarBody } from "../astro/planets";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -44,4 +45,25 @@ export function detailsHtml(i: number, cat: Catalog, names: NameEntry[], extra: 
 
 function compass(az: number): string {
   return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(az / 45) % 8];
+}
+
+export function bodyHtml(b: SolarBody, aa: { alt: number; az: number } | null): string {
+  const rows: [string, string][] = [["Magnitude", b.mag.toFixed(1)]];
+  if (b.name === "Moon") {
+    rows.push(["Phase", `${Math.round(b.phase * 100)}% lit`]);
+    rows.push(["Distance", `${(Math.round((b.distAu * 149597870.7) / 1000) * 1000).toLocaleString("en")} km`]);
+  } else {
+    const minutes = (b.distAu * 149597870.7) / 299792.458 / 60;
+    rows.push(["Distance", `${b.distAu.toFixed(2)} AU (${Math.round(minutes)} light-minutes)`]);
+    if (b.name !== "Sun") rows.push(["Phase", `${Math.round(b.phase * 100)}% lit`]);
+  }
+  if (aa) {
+    rows.push(["Altitude", `${aa.alt.toFixed(1)}°${aa.alt < 0 ? " (below the horizon)" : ""}`]);
+    rows.push(["Azimuth", `${aa.az.toFixed(1)}° (${compass(aa.az)})`]);
+  }
+  rows.push(["RA (J2000)", formatRa(b.ra)]);
+  rows.push(["Dec (J2000)", formatDec(b.dec)]);
+  const note = b.name === "Sun" ? `<div class="links">Never look at the Sun through binoculars or a telescope.</div>` : "";
+  return `<h2>${esc(b.name)}</h2><div class="sub">${b.name === "Sun" ? "Our star" : b.name === "Moon" ? "Earth's moon" : "Planet"} · position from astronomy-engine</div>
+<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>${note}`;
 }

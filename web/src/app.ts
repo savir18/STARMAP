@@ -2,14 +2,14 @@ import { isPreview, loadCatalog, type Catalog } from "./data/catalog";
 import { SkyIndex } from "./data/index";
 import { parseNames, search, type NameEntry } from "./data/search";
 import { altAz } from "./astro/time";
-import { sunRaDec } from "./astro/sun";
+import { solarSystem, type SolarBody } from "./astro/planets";
 import { propagate } from "./astro/motion";
 import { radecToVec, vecToRadec } from "./astro/vec";
 import { Camera, type ViewMode } from "./render/camera";
 import { StarRenderer } from "./render/gl";
 import { limitingMag } from "./render/limits";
 import { Overlay, type ConstellationFigure } from "./render/overlay";
-import { detailsHtml } from "./ui/panel";
+import { bodyHtml, detailsHtml } from "./ui/panel";
 
 const DATA = "./data";
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -49,6 +49,14 @@ let travel = 0;           // extra years from the time-travel slider
 let playing = false;
 let followNow = true;     // horizon clock follows real time
 let dirty = true;
+let bodies: SolarBody[] = [];
+let bodiesFor = "";
+let selectedBody = "";   // name of a selected Sun/Moon/planet
+
+function updateBodies(): void {
+  const key = `${cam.observer.date.getTime()}|${cam.observer.latDeg}|${cam.observer.lonDeg}`;
+  if (key !== bodiesFor) { bodies = solarSystem(cam.observer); bodiesFor = key; }
+}
 
 function currentYear(d: Date): number {
   const start = Date.UTC(d.getUTCFullYear(), 0, 1), end = Date.UTC(d.getUTCFullYear() + 1, 0, 1);
@@ -73,8 +81,8 @@ function resize(): void {
 
 function twilight(): { dim: number; bg: [number, number, number] } {
   if (cam.mode !== "horizon") return { dim: 1, bg: settings.red ? [0.02, 0, 0] : [0.012, 0.016, 0.03] };
-  const s = sunRaDec(cam.observer.date);
-  const alt = altAz(radecToVec(s.ra, s.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date).alt;
+  const s = bodies[0];
+  const alt = s ? altAz(radecToVec(s.ra, s.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date).alt : -90;
   const t = Math.max(0, Math.min(1, (alt + 18) / 18)); // 0 = full night, 1 = sunrise
   const day = alt > 0 ? Math.min(1, alt / 10) : 0;
   const night: [number, number, number] = settings.red ? [0.02, 0, 0] : [0.012, 0.016, 0.03];
@@ -92,18 +100,18 @@ function frame(): void {
     if (Math.abs(now.getTime() - cam.observer.date.getTime()) > 30000) { cam.observer.date = now; syncWhen(); dirty = true; }
   }
   if (dirty && cat) {
+    updateBodies();
     const limit = limitingMag(cam.fieldDeg(), cat.gmax);
     const tw = twilight();
     renderer.draw(cam, { limitMag: limit, years: yearsOffset(), dim: tw.dim, red: settings.red, background: tw.bg });
-    const s = sunRaDec(cam.observer.date);
     overlay.draw(cam, {
       cat, names, constellations, years: yearsOffset(), selected, limitMag: limit,
       showGrid: settings.showGrid, showLines: settings.showLines, showNames: settings.showNames,
       showConstNames: settings.showLines && cam.fieldDeg() > 25, red: settings.red,
-      sun: cam.mode === "map" && travel === 0 ? radecToVec(s.ra, s.dec) : cam.mode !== "map" ? radecToVec(s.ra, s.dec) : null,
+      bodies: travel === 0 ? bodies : [], selectedBody,
     });
     dirty = false;
-    if (selected >= 0) renderDetails();
+    if (selected >= 0 || selectedBody) renderDetails();
   }
   requestAnimationFrame(frame);
 }
@@ -115,6 +123,13 @@ function starNow(i: number): { ra: number; dec: number } {
 
 function renderDetails(): void {
   const panel = $<HTMLElement>("#details");
+  const body = bodies.find((b) => b.name === selectedBody);
+  if (body && travel === 0) {
+    const aa = cam.mode === "horizon" ? altAz(radecToVec(body.ra, body.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
+    $<HTMLElement>("#details-body").innerHTML = bodyHtml(body, aa);
+    panel.hidden = false;
+    return;
+  }
   if (selected < 0 || !cat) { panel.hidden = true; return; }
   const p = starNow(selected);
   const aa = cam.mode === "horizon" ? altAz(radecToVec(p.ra, p.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
@@ -127,6 +142,7 @@ function renderDetails(): void {
 
 function select(i: number, centre = false): void {
   selected = i;
+  selectedBody = "";
   if (i >= 0 && centre) {
     const p = starNow(i);
     if (cam.mode === "horizon") {
@@ -145,6 +161,13 @@ function pick(px: number, py: number): void {
   if (!cat || !index) return;
   const v = cam.unproject(px, py);
   if (!v) { select(-1); return; }
+  if (travel === 0) {
+    const hit = bodies.find((b) => {
+      const p = cam.project(radecToVec(b.ra, b.dec));
+      return p && Math.hypot(p.x - px, p.y - py) < 14;
+    });
+    if (hit) { selected = -1; selectedBody = hit.name; dirty = true; renderDetails(); return; }
+  }
   const { ra, dec } = vecToRadec(v);
   const k = cam.scale();
   const radius = Math.min(5, (16 / k) * (cam.mode === "map" ? 1.2 : 2) * (180 / Math.PI));
@@ -288,10 +311,36 @@ $<HTMLButtonElement>("#travel-reset").addEventListener("click", () => { travel =
 const searchBox = $<HTMLInputElement>("#search");
 const results = $<HTMLUListElement>("#results");
 let active = 0;
+function bodyHits(q: string): SolarBody[] {
+  const t = q.trim().toLowerCase();
+  return t.length >= 2 ? bodies.filter((b) => b.name.toLowerCase().startsWith(t)) : [];
+}
+function chooseBody(b: SolarBody): void {
+  results.hidden = true;
+  searchBox.blur();
+  select(-1);
+  selectedBody = b.name;
+  if (cam.mode === "horizon") {
+    const aa = altAz(radecToVec(b.ra, b.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date);
+    cam.lookAtAltAz(Math.max(aa.alt, 10), aa.az);
+  } else cam.lookAtRaDec(b.ra, b.dec);
+  dirty = true;
+  renderDetails();
+}
 function showResults(): void {
   if (!cat) return;
+  updateBodies();
+  const planetHits = bodyHits(searchBox.value);
   const hits = search(searchBox.value, cat, names);
   results.innerHTML = "";
+  planetHits.forEach((b) => {
+    const li = document.createElement("li");
+    li.setAttribute("role", "option");
+    li.innerHTML = `<span></span><span class="mag">${b.name === "Sun" || b.name === "Moon" ? "" : "planet"}</span>`;
+    (li.firstChild as HTMLElement).textContent = b.name;
+    li.addEventListener("mousedown", (e) => { e.preventDefault(); chooseBody(b); });
+    results.appendChild(li);
+  });
   hits.forEach((h, k) => {
     const li = document.createElement("li");
     li.setAttribute("role", "option");
@@ -301,8 +350,8 @@ function showResults(): void {
     li.addEventListener("mousedown", (e) => { e.preventDefault(); choose(h.index); });
     results.appendChild(li);
   });
-  results.hidden = hits.length === 0;
-  if (searchBox.value.trim() && !hits.length) {
+  results.hidden = hits.length + planetHits.length === 0;
+  if (searchBox.value.trim() && !hits.length && !planetHits.length) {
     results.innerHTML = `<li class="none">No match</li>`;
     results.hidden = false;
   }
@@ -317,7 +366,12 @@ searchBox.addEventListener("keydown", (e) => {
   const n = results.querySelectorAll("li[role=option]").length;
   if (e.key === "ArrowDown") { active = Math.min(n - 1, active + 1); showResults(); e.preventDefault(); }
   if (e.key === "ArrowUp") { active = Math.max(0, active - 1); showResults(); e.preventDefault(); }
-  if (e.key === "Enter" && cat) { const hits = search(searchBox.value, cat, names); if (hits[active]) choose(hits[active].index); }
+  if (e.key === "Enter" && cat) {
+    const ph = bodyHits(searchBox.value);
+    if (ph.length && active === 0) { chooseBody(ph[0]); return; }
+    const hits = search(searchBox.value, cat, names);
+    if (hits[active]) choose(hits[active].index);
+  }
   if (e.key === "Escape") { results.hidden = true; searchBox.blur(); }
 });
 searchBox.addEventListener("blur", () => setTimeout(() => (results.hidden = true), 100));

@@ -1,5 +1,6 @@
 import type { Catalog } from "../data/catalog";
 import type { NameEntry } from "../data/search";
+import type { SolarBody } from "../astro/planets";
 import { mat3MulVec, mat3Transpose, EQ_TO_GAL, type Mat3 } from "../astro/galactic";
 import { propagate } from "../astro/motion";
 import { DEG, angSepDeg, normalize, radecToVec, type Vec3 } from "../astro/vec";
@@ -26,8 +27,14 @@ export interface OverlayState {
   showNames: boolean;
   showConstNames: boolean;
   red: boolean;
-  sun: Vec3 | null;
+  bodies: SolarBody[];
+  selectedBody: string;
 }
+
+const PLANET_COLOURS: Record<string, string> = {
+  Mercury: "#c9b8a6", Venus: "#fff2c8", Mars: "#ff8a5c", Jupiter: "#f3dcb0", Saturn: "#e8d08a",
+  Uranus: "#a8e3ef", Neptune: "#7fa6ff",
+};
 
 type Pt = { x: number; y: number } | null;
 
@@ -71,7 +78,7 @@ export class Overlay {
     }
     if (s.showLines && s.cat) this.constellationLines(cam, proj, s);
     if (s.showConstNames) this.constellationNames(cam, projLabel, s);
-    if (s.sun) this.sun(cam, projLabel(s.sun));
+    this.solarSystem(cam, proj, projLabel, s);
     if (cam.mode === "horizon") this.horizon(cam, proj);
     if (s.showNames && s.cat) this.starLabels(cam, projLabel, s);
     if (s.selected >= 0 && s.cat) this.selection(proj, s);
@@ -200,15 +207,56 @@ export class Overlay {
     ctx.textAlign = "start";
   }
 
-  private sun(cam: Camera, p: Pt): void {
-    if (!p || p.x < -30 || p.y < -30 || p.x > cam.width + 30 || p.y > cam.height + 30) return;
+  private solarSystem(cam: Camera, proj: (v: Vec3) => Pt, projLabel: (v: Vec3) => Pt, s: OverlayState): void {
     const ctx = this.ctx;
-    ctx.fillStyle = this.colour("sun");
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 7, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.font = "600 12px 'Inter', system-ui, sans-serif";
-    ctx.fillText("Sun", p.x + 10, p.y - 8);
+    const sun = s.bodies.find((b) => b.name === "Sun");
+    for (const b of [...s.bodies].reverse()) {
+      const v = radecToVec(b.ra, b.dec);
+      const p = proj(v);
+      if (!p || p.x < -30 || p.y < -30 || p.x > cam.width + 30 || p.y > cam.height + 30) continue;
+      const visible = projLabel(v) !== null;
+      ctx.globalAlpha = visible ? 1 : 0.25;
+      if (b.name === "Sun") {
+        ctx.fillStyle = this.colour("sun");
+        ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, 2 * Math.PI); ctx.fill();
+      } else if (b.name === "Moon") {
+        const sp = sun ? proj(radecToVec(sun.ra, sun.dec)) : null;
+        const angle = sp ? Math.atan2(sp.y - p.y, sp.x - p.x) : 0;
+        this.moon(p, 8, b.phase, angle);
+      } else {
+        const r = Math.max(2, Math.min(5, 3.5 - 0.6 * b.mag));
+        ctx.fillStyle = this.redMode ? "rgba(255,80,80,1)" : PLANET_COLOURS[b.name] ?? "#fff";
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); ctx.fill();
+      }
+      if (visible) {
+        ctx.font = "600 12px 'Inter', system-ui, sans-serif";
+        ctx.fillStyle = this.colour("sun");
+        ctx.fillText(b.name, p.x + 10, p.y - 8);
+      }
+      if (b.name === s.selectedBody) {
+        ctx.strokeStyle = this.colour("sel");
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, 2 * Math.PI); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /** Moon with its lit fraction; `angle` points towards the Sun on screen. */
+  private moon(p: { x: number; y: number }, r: number, lit: number, angle: number): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(angle);
+    ctx.fillStyle = this.redMode ? "rgba(60,0,0,1)" : "#2a2f3a";
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 2 * Math.PI); ctx.fill();
+    const light = this.redMode ? "rgba(255,90,90,1)" : "#f4f1e6";
+    ctx.fillStyle = light;
+    ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2); ctx.fill();
+    const w = r * Math.abs(1 - 2 * lit);
+    ctx.fillStyle = lit > 0.5 ? light : this.redMode ? "rgba(60,0,0,1)" : "#2a2f3a";
+    ctx.beginPath(); ctx.ellipse(0, 0, Math.max(w, 0.01), r, 0, 0, 2 * Math.PI); ctx.fill();
+    ctx.restore();
   }
 
   private starLabels(cam: Camera, proj: (v: Vec3) => Pt, s: OverlayState): void {
