@@ -20,3 +20,4 @@ packages = ["starmap_data"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = ["error"]
