@@ -1,0 +1,253 @@
+import type { Catalog } from "../data/catalog";
+import type { NameEntry } from "../data/search";
+import { mat3MulVec, mat3Transpose, EQ_TO_GAL, type Mat3 } from "../astro/galactic";
+import { propagate } from "../astro/motion";
+import { DEG, angSepDeg, normalize, radecToVec, type Vec3 } from "../astro/vec";
+import type { Camera } from "./camera";
+
+export interface ConstellationFigure {
+  id: string;
+  name: string;
+  label: [number, number] | null;
+  lines: [number, number][][];
+  /** Catalogue index of the star at each vertex (-1 if none), so lines follow time travel. */
+  stars?: number[][];
+}
+
+export interface OverlayState {
+  cat: Catalog | null;
+  names: NameEntry[];
+  constellations: ConstellationFigure[];
+  years: number;
+  selected: number;
+  limitMag: number;
+  showGrid: boolean;
+  showLines: boolean;
+  showNames: boolean;
+  showConstNames: boolean;
+  red: boolean;
+  sun: Vec3 | null;
+}
+
+type Pt = { x: number; y: number } | null;
+
+const EPS = 23.4392911 * DEG;
+
+export class Overlay {
+  private ctx: CanvasRenderingContext2D;
+  constructor(private canvas: HTMLCanvasElement) {
+    this.ctx = canvas.getContext("2d")!;
+  }
+
+  private colour(kind: "grid" | "line" | "ecl" | "gal" | "label" | "const" | "horizon" | "sel" | "sun"): string {
+    if (this.redMode) {
+      return { grid: "rgba(150,0,0,.35)", line: "rgba(200,30,30,.55)", ecl: "rgba(170,20,20,.5)",
+        gal: "rgba(140,0,0,.45)", label: "rgba(230,60,60,.85)", const: "rgba(190,40,40,.6)",
+        horizon: "rgba(220,40,40,.9)", sel: "rgba(255,60,60,1)", sun: "rgba(255,80,80,1)" }[kind];
+    }
+    return { grid: "rgba(110,140,200,.22)", line: "rgba(120,170,255,.5)", ecl: "rgba(240,200,90,.45)",
+      gal: "rgba(200,140,255,.35)", label: "rgba(225,232,255,.9)", const: "rgba(150,180,240,.55)",
+      horizon: "rgba(160,220,170,.95)", sel: "rgba(255,210,90,1)", sun: "rgba(255,220,100,1)" }[kind];
+  }
+  private redMode = false;
+
+  draw(cam: Camera, s: OverlayState): void {
+    const ctx = this.ctx, dpr = this.canvas.width / Math.max(1, cam.width);
+    this.redMode = s.red;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cam.width, cam.height);
+    const m = cam.matrix();
+    const zenith = cam.mode === "horizon" ? mat3MulVec(mat3Transpose(cam.base()), [0, 0, 1]) : null;
+    const proj = (v: Vec3): Pt => cam.project(v, m);
+    // Labels skip anything below the horizon; lines are hidden by the ground instead.
+    const projLabel = (v: Vec3): Pt => (zenith && v[0] * zenith[0] + v[1] * zenith[1] + v[2] * zenith[2] < 0 ? null : proj(v));
+
+    if (cam.mode === "map") this.mapOutline(cam);
+    if (s.showGrid) this.grid(cam, proj);
+    if (s.showGrid) {
+      this.circle(proj, cam, (t) => [Math.cos(t), Math.cos(EPS) * Math.sin(t), Math.sin(EPS) * Math.sin(t)], this.colour("ecl"), [6, 4]);
+      const g2e = mat3Transpose(EQ_TO_GAL);
+      this.circle(proj, cam, (t) => mat3MulVec(g2e, [Math.cos(t), Math.sin(t), 0]), this.colour("gal"), [2, 4]);
+    }
+    if (s.showLines && s.cat) this.constellationLines(cam, proj, s);
+    if (s.showConstNames) this.constellationNames(cam, projLabel, s);
+    if (s.sun) this.sun(cam, projLabel(s.sun));
+    if (cam.mode === "horizon") this.horizon(cam, proj);
+    if (s.showNames && s.cat) this.starLabels(cam, projLabel, s);
+    if (s.selected >= 0 && s.cat) this.selection(proj, s);
+  }
+
+  private stroke(points: Pt[], cam: Camera, colour: string, dash: number[] = [], width = 1): void {
+    const ctx = this.ctx, jump = Math.min(cam.width, cam.height) * 0.4;
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    let prev: Pt = null;
+    for (const p of points) {
+      if (p && prev && Math.hypot(p.x - prev.x, p.y - prev.y) < jump) ctx.lineTo(p.x, p.y);
+      else if (p) ctx.moveTo(p.x, p.y);
+      prev = p;
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  private circle(proj: (v: Vec3) => Pt, cam: Camera, f: (t: number) => Vec3, colour: string, dash: number[] = [], width = 1) {
+    const pts: Pt[] = [];
+    for (let i = 0; i <= 360; i += 1) pts.push(proj(f(i * DEG)));
+    this.stroke(pts, cam, colour, dash, width);
+  }
+
+  private mapOutline(cam: Camera): void {
+    const ctx = this.ctx, k = cam.scale();
+    ctx.strokeStyle = this.colour("grid");
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(cam.width / 2, cam.height / 2 + cam.mapOffsetY * k, 2 * Math.SQRT2 * k, Math.SQRT2 * k, 0, 0, 2 * Math.PI);
+    ctx.stroke();
+  }
+
+  private grid(cam: Camera, proj: (v: Vec3) => Pt): void {
+    const toSky = mat3Transpose(cam.base());
+    const colour = this.colour("grid");
+    const lonStep = cam.mode === "map" ? 30 : cam.fieldDeg() < 30 ? 5 : 15;
+    const latStep = cam.mode === "map" ? 30 : cam.fieldDeg() < 30 ? 5 : 15;
+    for (let lon = 0; lon < 360; lon += lonStep) {
+      const pts: Pt[] = [];
+      for (let lat = -90; lat <= 90; lat += 1) pts.push(proj(mat3MulVec(toSky, radecToVec(lon, lat))));
+      this.stroke(pts, cam, colour);
+    }
+    for (let lat = -90 + latStep; lat < 90; lat += latStep) {
+      if (cam.mode === "horizon" && lat === 0) continue;
+      const pts: Pt[] = [];
+      for (let lon = 0; lon <= 360; lon += 1) pts.push(proj(mat3MulVec(toSky, radecToVec(lon, lat))));
+      this.stroke(pts, cam, colour);
+    }
+  }
+
+  private starPos(i: number, s: OverlayState): Vec3 {
+    const c = s.cat!;
+    if (!s.years) return radecToVec(c.ra[i], c.dec[i]);
+    const p = propagate(c.ra[i], c.dec[i], c.pmra[i], c.pmdec[i], NaN, NaN, s.years);
+    return radecToVec(p.ra, p.dec);
+  }
+
+  private constellationLines(cam: Camera, proj: (v: Vec3) => Pt, s: OverlayState): void {
+    const colour = this.colour("line");
+    for (const f of s.constellations) {
+      f.lines.forEach((seg, si) => {
+        const verts: Vec3[] = seg.map(([ra, dec], vi) => {
+          const idx = f.stars?.[si]?.[vi] ?? -1;
+          return idx >= 0 ? this.starPos(idx, s) : radecToVec(ra, dec);
+        });
+        for (let i = 0; i + 1 < verts.length; i++) {
+          const a = verts[i], b = verts[i + 1];
+          const steps = Math.max(2, Math.ceil(angSepDeg(a, b)));
+          const pts: Pt[] = [];
+          for (let k = 0; k <= steps; k++) {
+            const t = k / steps;
+            pts.push(proj(normalize([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t])));
+          }
+          // shorten the ends so lines don't run through the star discs
+          this.stroke(pts, cam, colour, [], 1);
+        }
+      });
+    }
+  }
+
+  private constellationNames(cam: Camera, proj: (v: Vec3) => Pt, s: OverlayState): void {
+    const ctx = this.ctx;
+    ctx.font = "500 11px 'Inter', system-ui, sans-serif";
+    ctx.fillStyle = this.colour("const");
+    ctx.textAlign = "center";
+    for (const f of s.constellations) {
+      if (!f.label) continue;
+      const p = proj(radecToVec(f.label[0], f.label[1]));
+      if (!p || p.x < 0 || p.y < 0 || p.x > cam.width || p.y > cam.height) continue;
+      ctx.fillText(f.name.toUpperCase(), p.x, p.y);
+    }
+    ctx.textAlign = "start";
+  }
+
+  private horizon(cam: Camera, proj: (v: Vec3) => Pt): void {
+    const ctx = this.ctx;
+    const toSky = mat3Transpose(cam.base());
+    const pts: { x: number; y: number }[] = [];
+    for (let az = 0; az <= 360; az += 1) {
+      const p = proj(mat3MulVec(toSky, radecToVec(-az, 0)));
+      if (p) pts.push(p);
+    }
+    const nadir = proj(mat3MulVec(toSky, [0, 0, -1]));
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.closePath();
+    const inside = nadir ? pointInPolygon(nadir, pts) : false;
+    if (!inside) ctx.rect(0, 0, cam.width, cam.height);
+    ctx.fillStyle = this.redMode ? "rgba(25,0,0,.92)" : "rgba(14,20,18,.92)";
+    ctx.fill("evenodd");
+    this.stroke(pts, cam, this.colour("horizon"), [], 1.5);
+    ctx.font = "600 14px 'Inter', system-ui, sans-serif";
+    ctx.fillStyle = this.colour("horizon");
+    ctx.textAlign = "center";
+    for (const [label, az] of [["N", 0], ["NE", 45], ["E", 90], ["SE", 135], ["S", 180], ["SW", 225], ["W", 270], ["NW", 315]] as const) {
+      const p = proj(mat3MulVec(toSky, radecToVec(-az, 0)));
+      if (p && p.x > -20 && p.x < cam.width + 20 && p.y > -20 && p.y < cam.height + 20) {
+        ctx.font = label.length === 1 ? "700 15px 'Inter', system-ui, sans-serif" : "500 11px 'Inter', system-ui, sans-serif";
+        ctx.fillText(label, p.x, p.y + 18);
+      }
+    }
+    ctx.textAlign = "start";
+  }
+
+  private sun(cam: Camera, p: Pt): void {
+    if (!p || p.x < -30 || p.y < -30 || p.x > cam.width + 30 || p.y > cam.height + 30) return;
+    const ctx = this.ctx;
+    ctx.fillStyle = this.colour("sun");
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 7, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.font = "600 12px 'Inter', system-ui, sans-serif";
+    ctx.fillText("Sun", p.x + 10, p.y - 8);
+  }
+
+  private starLabels(cam: Camera, proj: (v: Vec3) => Pt, s: OverlayState): void {
+    const ctx = this.ctx, c = s.cat!;
+    ctx.font = "12px 'Inter', system-ui, sans-serif";
+    ctx.fillStyle = this.colour("label");
+    const placed: [number, number, number, number][] = [];
+    const cutoff = Math.min(s.limitMag - 1.5, cam.fieldDeg() > 120 ? 1.6 : cam.fieldDeg() > 60 ? 2.6 : 4.5);
+    const sorted = s.names.filter((n) => n.name && c.g[n.index] <= cutoff).sort((a, b) => c.g[a.index] - c.g[b.index]);
+    for (const n of sorted) {
+      const p = proj(this.starPos(n.index, s));
+      if (!p || p.x < 0 || p.y < 0 || p.x > cam.width || p.y > cam.height) continue;
+      const w = ctx.measureText(n.name).width;
+      const box: [number, number, number, number] = [p.x + 6, p.y - 14, w + 4, 16];
+      if (placed.some((b) => box[0] < b[0] + b[2] && box[0] + box[2] > b[0] && box[1] < b[1] + b[3] && box[1] + box[3] > b[1])) continue;
+      placed.push(box);
+      ctx.fillText(n.name, p.x + 7, p.y - 3);
+    }
+  }
+
+  private selection(proj: (v: Vec3) => Pt, s: OverlayState): void {
+    const p = proj(this.starPos(s.selected, s));
+    if (!p) return;
+    const ctx = this.ctx;
+    ctx.strokeStyle = this.colour("sel");
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 11, 0, 2 * Math.PI);
+    ctx.stroke();
+  }
+}
+
+function pointInPolygon(p: { x: number; y: number }, poly: { x: number; y: number }[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+export type { Mat3 };

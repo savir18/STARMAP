@@ -1,0 +1,85 @@
+// Headless check: loads the built site, exercises the UI, saves screenshots, fails on console errors.
+// Usage: node scripts/shots.mjs http://localhost:4173 out-dir
+import puppeteer from "puppeteer-core";
+import { mkdirSync } from "node:fs";
+
+const [url = "http://localhost:4173", out = "shots"] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const browser = await puppeteer.launch({
+  executablePath: process.env.CHROME ?? "/usr/bin/google-chrome",
+  args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+const errors = [];
+const page = await browser.newPage();
+page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+page.on("pageerror", (e) => errors.push(String(e)));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); };
+
+async function run(width, height, prefix) {
+  await page.setViewport({ width, height, deviceScaleFactor: 1 });
+  await page.goto(url, { waitUntil: "networkidle0" });
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(url, { waitUntil: "networkidle0" });
+  await page.waitForFunction(() => document.querySelector("#status")?.textContent === "", { timeout: 20000 });
+  await wait(500);
+  await page.screenshot({ path: `${out}/${prefix}-1-map.png` });
+
+  await page.click("#search");
+  await page.type("#search", "sirius");
+  await wait(200);
+  const firstHit = await page.$eval("#results li", (li) => li.textContent);
+  check(`${prefix}: search finds Sirius`, /Sirius/.test(firstHit ?? ""), firstHit);
+  await page.keyboard.press("Enter");
+  await wait(400);
+  const title = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: details open for Sirius`, title === "Sirius", title);
+  await page.screenshot({ path: `${out}/${prefix}-2-sirius.png` });
+
+  await page.click('[data-view="planetarium"]');
+  await wait(400);
+  await page.screenshot({ path: `${out}/${prefix}-3-planetarium.png` });
+
+  await page.click('[data-view="horizon"]');
+  await page.click("#tonight");
+  await wait(500);
+  await page.screenshot({ path: `${out}/${prefix}-4-tonight.png` });
+
+  await page.click('[data-toggle="red"]');
+  await wait(300);
+  const red = await page.evaluate(() => document.body.classList.contains("red"));
+  check(`${prefix}: red light on`, red);
+  await page.screenshot({ path: `${out}/${prefix}-5-red.png` });
+  await page.reload({ waitUntil: "networkidle0" });
+  await wait(500);
+  check(`${prefix}: red light remembered after reload`, await page.evaluate(() => document.body.classList.contains("red")));
+  await page.click('[data-toggle="red"]');
+
+  await page.click('[data-view="map"]');
+  await page.evaluate(() => {
+    const r = document.querySelector("#travel");
+    r.value = "100"; r.dispatchEvent(new Event("input"));
+  });
+  await wait(400);
+  const label = await page.$eval("#travel-label", (e) => e.textContent);
+  check(`${prefix}: time travel label`, /\+100,000 yr/.test(label ?? ""), label);
+  await page.screenshot({ path: `${out}/${prefix}-6-future.png` });
+  await page.click("#travel-reset");
+
+  // click picking: click where Sirius is drawn
+  await page.click('[data-view="planetarium"]');
+  await page.evaluate(() => window.starmap.cam.lookAtRaDec(101.287, -16.716));
+  await wait(300);
+  await page.mouse.click(width / 2, height / 2);
+  await wait(300);
+  const picked = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: clicking a star selects it`, picked === "Sirius", picked);
+}
+
+await run(1280, 800, "desktop");
+await run(390, 844, "phone");
+check("no console errors", errors.length === 0, errors.join(" | "));
+await browser.close();
+for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.name}${r.detail ? `  (${r.detail})` : ""}`);
+process.exit(results.every((r) => r.ok) ? 0 : 1);
