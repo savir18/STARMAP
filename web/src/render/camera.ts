@@ -1,6 +1,6 @@
 import { EQ_TO_GAL, IDENTITY, lookAt, mat3Mul, mat3MulVec, mat3Transpose, type Mat3 } from "../astro/galactic";
 import { mollweide, mollweideInverse, stereographic, stereographicInverse } from "../astro/projections";
-import { eqToHorizonMatrix, lstDeg } from "../astro/time";
+import { skyToHorizonMatrix } from "../astro/time";
 import { DEG, radecToVec, vecToRadec, type Vec3 } from "../astro/vec";
 
 export type ViewMode = "map" | "planetarium" | "horizon";
@@ -36,7 +36,7 @@ export class Camera {
   /** Sky (ICRS) -> base frame. */
   base(): Mat3 {
     if (this.mode === "horizon") {
-      const h = eqToHorizonMatrix(this.observer.latDeg, lstDeg(this.observer.date, this.observer.lonDeg));
+      const h = skyToHorizonMatrix(this.observer.latDeg, this.observer.lonDeg, this.observer.date);
       return [h[0], h[1], h[2], -h[3], -h[4], -h[5], h[6], h[7], h[8]];
     }
     return this.frame === "galactic" ? EQ_TO_GAL : IDENTITY;

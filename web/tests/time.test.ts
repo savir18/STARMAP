@@ -12,7 +12,7 @@ describe("time", () => {
     const d = new Date(Date.UTC(1987, 3, 10, 19, 21, 0));
     const lat = 38 + 55 / 60 + 17 / 3600, lon = -(77 + 3 / 60 + 56 / 3600);
     const ra = (23 + 9 / 60 + 16.641 / 3600) * 15, dec = -(6 + 43 / 60 + 11.61 / 3600);
-    const { alt, az } = altAz(radecToVec(ra, dec), lat, lon, d);
+    const { alt, az } = altAz(radecToVec(ra, dec), lat, lon, d, true);
     expect(Math.abs(alt - 15.1249)).toBeLessThan(0.01);
     expect(Math.abs(az - (68.0337 + 180))).toBeLessThan(0.01);
   });
@@ -20,11 +20,11 @@ describe("time", () => {
     const d = new Date(Date.UTC(2026, 11, 16, 15, 0));
     const lat = 12.97, lon = 79.16;
     const v = radecToVec(lstDeg(d, lon), lat);
-    expect(altAz(v, lat, lon, d).alt).toBeCloseTo(90, 6);
+    expect(altAz(v, lat, lon, d, true).alt).toBeCloseTo(90, 6);
   });
   it("puts the celestial pole at altitude = latitude, due north", () => {
     const d = new Date(Date.UTC(2026, 11, 16));
-    const { alt, az } = altAz([0, 0, 1], 28.61, 77.21, d);
+    const { alt, az } = altAz([0, 0, 1], 28.61, 77.21, d, true);
     expect(alt).toBeCloseTo(28.61, 6);
     expect(Math.min(az, 360 - az)).toBeLessThan(1e-6);
   });
@@ -32,7 +32,7 @@ describe("time", () => {
     const d = new Date(Date.UTC(2026, 2, 20, 0));
     const lat = 0, lon = 0;
     const v = radecToVec(lstDeg(d, lon) + 90, 0); // hour angle -6h => rising in the east
-    expect(altAz(v, lat, lon, d).az).toBeCloseTo(90, 4);
+    expect(altAz(v, lat, lon, d, true).az).toBeCloseTo(90, 4);
   });
   it("stays finite near a pole and the date line", () => {
     for (const [lat, lon] of [[78.2, -179.9], [78.2, 179.9], [-89.9, 0], [89.9, 180]]) {
@@ -52,3 +52,20 @@ describe("time", () => {
   });
 });
 
+
+describe("precession", () => {
+  it("matches astronomy-engine for a J2000 star seen in 2026 (within 0.02 degrees)", async () => {
+    const A = await import("astronomy-engine");
+    const d = new Date(Date.UTC(2026, 11, 16, 15, 30));
+    const lat = 12.9165, lon = 79.1325;
+    for (const [ra, dec] of [[101.287155, -16.716116], [279.234735, 38.783689], [37.95, 89.26]]) {
+      const v = radecToVec(ra, dec);
+      const w = A.RotateVector(A.Rotation_EQJ_EQD(d), new A.Vector(v[0], v[1], v[2], A.MakeTime(d)));
+      const sph = A.SphereFromVector(w);
+      const h = A.Horizon(d, new A.Observer(lat, lon, 0), sph.lon / 15, sph.lat, undefined);
+      const ours = altAz(v, lat, lon, d);
+      expect(Math.abs(ours.alt - h.altitude)).toBeLessThan(0.02);
+      expect(Math.abs(((ours.az - h.azimuth + 540) % 360) - 180) * Math.cos(ours.alt * Math.PI / 180)).toBeLessThan(0.02);
+    }
+  });
+});

@@ -78,11 +78,19 @@ async function run(width, height, prefix) {
   await wait(400);
   const label = await page.$eval("#travel-label", (e) => e.textContent);
   check(`${prefix}: time travel label`, /\+100,000 yr/.test(label ?? ""), label);
+  const arcturus = await page.evaluate(() => window.starmap.starScreen("Arcturus"));
+  if (arcturus) {
+    await page.mouse.click(arcturus.x, arcturus.y);
+    await wait(300);
+  }
+  const moved = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: clicking a star after time travel finds it where it moved`, moved === "Arcturus", `${moved}`);
   await page.screenshot({ path: `${out}/${prefix}-6-future.png` });
   await page.click("#travel-reset");
 
   // click picking: click where Sirius is drawn
   await page.click('[data-view="planetarium"]');
+  await page.click("#close-details").catch(() => {});
   await page.evaluate(() => window.starmap.cam.lookAtRaDec(101.287, -16.716));
   await wait(300);
   await page.mouse.click(width / 2, height / 2);
