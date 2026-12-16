@@ -15,6 +15,7 @@ uniform float u_limit;   // faintest magnitude drawn
 uniform float u_dpr;
 uniform vec3 u_zenith;   // horizon mode: zenith direction in the sky frame
 uniform int u_clipHorizon;
+uniform float u_sizeScale;
 
 out vec3 v_col;
 out float v_alpha;
@@ -55,7 +56,7 @@ void main() {
   vec2 px = vec2(-q.x, q.y) * u_k;           // mirror x: sky seen from inside
   gl_Position = vec4(px / (0.5 * u_res), 0.0, 1.0);
   float size = clamp(1.6 + 1.1 * rel + 0.8 * max(rel - 6.0, 0.0), 1.2, 22.0);
-  gl_PointSize = size * u_dpr;
+  gl_PointSize = size * u_sizeScale * u_dpr;
   v_alpha = clamp(0.35 + 0.3 * rel, 0.0, 1.0);
   v_col = a_col;
 }

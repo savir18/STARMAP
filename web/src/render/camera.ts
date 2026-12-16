@@ -140,6 +140,12 @@ export class Camera {
     }
   }
 
+  /** Field used for how many stars and labels to show: small screens count as wider fields. */
+  effectiveFieldDeg(): number {
+    const shortSide = this.mode === "map" ? Math.min(this.width / 2, this.height) : Math.min(this.width, this.height);
+    return this.fieldDeg() * Math.max(1, Math.min(3, 600 / Math.max(shortSide, 1)));
+  }
+
   /** Degrees across the shorter screen side, roughly. */
   fieldDeg(): number {
     return this.mode === "map" ? 180 / this.mapScale : this.fovDeg;

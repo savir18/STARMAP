@@ -125,3 +125,4 @@ def test_preview_command(tmp_path):
     assert m["release"] == "hyg-preview" and m["ref_epoch"] == 2000.0
     assert json.loads((out / "names.json").read_text())[0]["name"] == "Sirius"
     assert (out / "milkyway.json").exists()
+    assert json.loads((out / "near.json").read_text())["hip"] == [32349]

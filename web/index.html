@@ -17,13 +17,14 @@
   <header class="top">
     <div class="brand"><span class="logo" aria-hidden="true">✦</span> StarMap <span class="by">SEDS-VIT</span></div>
     <div class="search">
-      <input id="search" type="search" placeholder="Search stars, HIP, Gaia id or RA Dec  ( / )" autocomplete="off" spellcheck="false" aria-label="Search" />
+      <input id="search" type="search" placeholder="Search stars, planets, HIP, Gaia id or RA Dec  ( / )" autocomplete="off" spellcheck="false" aria-label="Search" />
       <ul id="results" role="listbox" hidden></ul>
     </div>
     <nav class="views" role="tablist" aria-label="View">
       <button data-view="map" role="tab">Sky map</button>
       <button data-view="planetarium" role="tab">Planetarium</button>
       <button data-view="horizon" role="tab">Tonight's sky</button>
+      <button data-view="space" role="tab">3D nearby</button>
     </nav>
   </header>
 
@@ -37,9 +38,9 @@
 
   <section class="dock">
     <div class="row toggles">
-      <button data-toggle="showLines" title="Constellation lines (c)">Constellations</button>
+      <button data-toggle="showLines" title="Constellation lines (c)" class="sky-only">Constellations</button>
       <button data-toggle="showNames" title="Star names (n)">Names</button>
-      <button data-toggle="showGrid" title="Grid, ecliptic, galactic plane (g)">Grid</button>
+      <button data-toggle="showGrid" title="Grid, ecliptic, galactic plane (g)" class="sky-only">Grid</button>
       <button data-toggle="galactic" title="Galactic coordinates" class="frame-only">Galactic</button>
       <button data-toggle="red" title="Red light for observing (r)">Red light</button>
     </div>
@@ -56,13 +57,15 @@
       <button id="now">Now</button>
       <button id="tonight">Tonight 9 pm</button>
     </div>
-    <div class="row time">
+    <div class="row time sky-only">
       <button id="play" aria-label="Play time travel" title="Play (space)">▶</button>
       <input id="travel" type="range" min="-100" max="100" value="0" step="1" aria-label="Time travel" />
       <span id="travel-label" class="travel-label">Today</span>
       <button id="travel-reset" title="Back to today">Reset</button>
     </div>
   </section>
+
+  <div class="hint" id="space-hint">Every star within 50 parsecs (163 light-years) of the Sun. Drag to turn, scroll or pinch to zoom.</div>
 
   <noscript><p class="fallback">StarMap needs JavaScript.</p></noscript>
   <script type="module" src="./src/app.ts"></script>

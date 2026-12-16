@@ -1,7 +1,7 @@
 {
   "release": "hyg-preview",
   "ref_epoch": 2000.0,
-  "created_utc": "2026-12-16T04:11:47+00:00",
+  "created_utc": "2026-12-16T04:13:24+00:00",
   "byte_order": "little",
   "bands": [
     {

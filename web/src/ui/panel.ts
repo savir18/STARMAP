@@ -2,6 +2,7 @@ import { FLAG_COLOUR_OK, FLAG_PHOT_HIP, isPreview, type Catalog } from "../data/
 import { releaseName, starLabel, type NameEntry } from "../data/search";
 import { formatDec, formatDistance, formatRa, temperatureFromBpRp } from "./format";
 import type { SolarBody } from "../astro/planets";
+import type { NearStars } from "../render/space";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -66,4 +67,23 @@ export function bodyHtml(b: SolarBody, aa: { alt: number; az: number } | null): 
   const note = b.name === "Sun" ? `<div class="links">Never look at the Sun through binoculars or a telescope.</div>` : "";
   return `<h2>${esc(b.name)}</h2><div class="sub">${b.name === "Sun" ? "Our star" : b.name === "Moon" ? "Earth's moon" : "Planet"} · position from astronomy-engine</div>
 <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>${note}`;
+}
+
+export function nearHtml(i: number, n: NearStars, name: string): string {
+  const x = n.xyz[3 * i], y = n.xyz[3 * i + 1], z = n.xyz[3 * i + 2];
+  const pc = Math.hypot(x, y, z), ly = pc * 3.26156;
+  const lum = Math.pow(10, (4.83 - n.absmag[i]) / 2.5);
+  const lumText = lum >= 10 ? `about ${Math.round(lum)} times the Sun` : lum >= 1 ? `about ${lum.toFixed(1)} times the Sun` : `about ${(lum * 100).toPrecision(2)}% of the Sun`;
+  const rgb = `#${n.rgb[i].toString(16).padStart(6, "0")}`;
+  const rows: [string, string][] = [
+    ["Distance", `${ly < 100 ? ly.toFixed(1) : Math.round(ly)} light-years (${pc.toFixed(2)} pc)`],
+    ["Brightness from Earth", `magnitude ${n.g[i].toFixed(2)}`],
+    ["Absolute magnitude", n.absmag[i].toFixed(2)],
+    ["Luminosity", `${lumText} (visible light, rough)`],
+    ["Colour", `<span class="swatch" style="background:${rgb}"></span>`],
+    ["Position (galactic)", `x ${x.toFixed(1)}, y ${y.toFixed(1)}, z ${z.toFixed(1)} pc`],
+  ];
+  if (n.hip[i] > 0) rows.push(["Hipparcos", `HIP ${n.hip[i]}`]);
+  return `<h2>${esc(name)}</h2><div class="sub">Within 50 parsecs of the Sun</div>
+<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>`;
 }

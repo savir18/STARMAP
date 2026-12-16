@@ -88,3 +88,11 @@ describe("camera", () => {
     expect(c.project(radecToVec(180, 0))).toBeNull();
   });
 });
+
+describe("effective field", () => {
+  it("treats a small screen as a wider field so it is not crowded", () => {
+    const big = new Camera(1600, 1000, observer), small = new Camera(390, 700, observer);
+    expect(small.effectiveFieldDeg()).toBeGreaterThan(big.effectiveFieldDeg());
+    expect(big.effectiveFieldDeg()).toBe(big.fieldDeg());
+  });
+});

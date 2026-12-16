@@ -78,17 +78,22 @@ body:not(.mode-horizon) .horizon-only { display: none; }
 body.mode-horizon .frame-only { display: none; }
 .fallback { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; }
 @media (max-width: 720px) {
+  .hint { bottom: 80px; }
   .top { flex-wrap: wrap; gap: 8px; }
   .brand .by { display: none; }
   .search { order: 3; flex-basis: 100%; max-width: none; }
-  .views { margin-left: auto; }
-  .views button { padding: 5px 9px; font-size: .85rem; }
-  .banner { top: 104px; font-size: .75rem; padding: 4px 12px; }
+  .views { order: 2; margin-left: 0; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; }
+  .views::-webkit-scrollbar { display: none; }
+  .views button { padding: 5px 10px; font-size: .85rem; flex: none; }
+  .banner { top: 142px; font-size: .75rem; padding: 4px 12px; }
   .banner .long { display: none; }
-  .details { left: 10px; right: 10px; width: auto; top: 136px; max-height: 36vh; padding: 12px 14px; }
+  .details { left: 10px; right: 10px; width: auto; top: 172px; max-height: 36vh; padding: 12px 14px; }
   .details h2 { font-size: 1.1rem; }
   .details dl { font-size: .82rem; gap: 4px 12px; }
   .dock { padding: 8px; gap: 6px; }
   .dock button { padding: 5px 10px; font-size: .85rem; }
 }
 body.red .details .swatch { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6); }
+body.mode-space .sky-only, body.mode-space .frame-only { display: none; }
+.hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: 96px; color: var(--muted); font-size: .8rem; z-index: 4; text-align: center; }
+body:not(.mode-space) .hint { display: none; }
