@@ -11,7 +11,8 @@ import { limitingMag } from "./render/limits";
 import { Overlay, type ConstellationFigure } from "./render/overlay";
 import { SpaceCamera, SpaceRenderer, parseNear, type NearStars } from "./render/space";
 import { drawSpaceOverlay, pickNear } from "./render/space-overlay";
-import { bodyHtml, detailsHtml, nearHtml } from "./ui/panel";
+import { bodyHtml, detailsHtml, nearHtml, tonightHtml } from "./ui/panel";
+import { tonight } from "./astro/tonight";
 
 const DATA = "./data";
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -67,6 +68,7 @@ let dirty = true;
 let bodies: SolarBody[] = [];
 let bodiesFor = "";
 let selectedBody = "";   // name of a selected Sun/Moon/planet
+let tonightShown = "";   // HTML of the "What's up tonight?" panel while it is open
 
 function updateBodies(): void {
   const key = `${cam.observer.date.getTime()}|${cam.observer.latDeg}|${cam.observer.lonDeg}`;
@@ -159,7 +161,7 @@ function frame(): void {
       bodies: travel === 0 ? bodies : [], selectedBody,
     });
     dirty = false;
-    if (selected >= 0 || selectedBody) renderDetails();
+    if (selected >= 0 || selectedBody || tonightShown) renderDetails();
   }
   requestAnimationFrame(frame);
 }
@@ -191,6 +193,11 @@ async function ensureNear(): Promise<void> {
 
 function renderDetails(): void {
   const panel = $<HTMLElement>("#details");
+  if (tonightShown && settings.view === "horizon") {
+    if ($<HTMLElement>("#details-body").innerHTML !== tonightShown) $<HTMLElement>("#details-body").innerHTML = tonightShown;
+    panel.hidden = false;
+    return;
+  }
   if (settings.view === "space") {
     if (!near || nearSelected < 0) { panel.hidden = true; return; }
     const hip = near.hip[nearSelected];
@@ -219,6 +226,7 @@ function renderDetails(): void {
 function select(i: number, centre = false): void {
   selected = i;
   selectedBody = "";
+  tonightShown = "";
   if (i >= 0 && centre) {
     const p = starNow(i);
     if (cam.mode === "horizon") {
@@ -248,7 +256,7 @@ function pick(px: number, py: number): void {
       const p = cam.project(radecToVec(b.ra, b.dec));
       return p && Math.hypot(p.x - px, p.y - py) < 14;
     });
-    if (hit) { selected = -1; selectedBody = hit.name; dirty = true; renderDetails(); return; }
+    if (hit) { selected = -1; selectedBody = hit.name; tonightShown = ""; dirty = true; renderDetails(); return; }
   }
   const { ra, dec } = vecToRadec(v);
   const k = cam.scale();
@@ -373,6 +381,17 @@ $<HTMLButtonElement>("#tonight").addEventListener("click", () => {
   const d = new Date(); d.setHours(21, 0, 0, 0);
   cam.observer.date = d; followNow = false; syncWhen(); dirty = true;
 });
+$<HTMLButtonElement>("#whatsup").addEventListener("click", () => {
+  const noon = new Date(cam.observer.date);
+  if (noon.getHours() < 12) noon.setDate(noon.getDate() - 1);  // after midnight: still "tonight"
+  noon.setHours(12, 0, 0, 0);
+  const place = city.value === "geo" ? "your location" : city.options[city.selectedIndex].text;
+  const fmt = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  tonightShown = tonightHtml(tonight(cam.observer.latDeg, cam.observer.lonDeg, noon), place, fmt);
+  selected = -1; selectedBody = "";
+  dirty = true;
+  renderDetails();
+});
 const city = $<HTMLSelectElement>("#city");
 city.value = settings.city;
 city.addEventListener("change", () => {
@@ -481,7 +500,7 @@ searchBox.addEventListener("keydown", (e) => {
 });
 searchBox.addEventListener("blur", () => setTimeout(() => (results.hidden = true), 100));
 
-$<HTMLButtonElement>("#close-details").addEventListener("click", () => { select(-1); nearSelected = -1; renderDetails(); });
+$<HTMLButtonElement>("#close-details").addEventListener("click", () => { select(-1); nearSelected = -1; tonightShown = ""; renderDetails(); });
 
 addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;

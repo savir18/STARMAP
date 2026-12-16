@@ -97,3 +97,5 @@ body.red .details .swatch { filter: grayscale(1) sepia(1) hue-rotate(-50deg) sat
 body.mode-space .sky-only, body.mode-space .frame-only { display: none; }
 .hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: 96px; color: var(--muted); font-size: .8rem; z-index: 4; text-align: center; }
 body:not(.mode-space) .hint { display: none; }
+.tonight-h { font-size: .9rem; margin: 14px 0 6px; color: var(--muted); font-weight: 600; }
+ul.tonight { margin: 0; padding-left: 18px; font-size: .88rem; display: grid; gap: 4px; }

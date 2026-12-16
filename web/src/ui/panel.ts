@@ -3,6 +3,7 @@ import { releaseName, starLabel, type NameEntry } from "../data/search";
 import { formatDec, formatDistance, formatRa, temperatureFromBpRp } from "./format";
 import type { SolarBody } from "../astro/planets";
 import type { NearStars } from "../render/space";
+import type { Tonight } from "../astro/tonight";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -86,4 +87,21 @@ export function nearHtml(i: number, n: NearStars, name: string): string {
   if (n.hip[i] > 0) rows.push(["Hipparcos", `HIP ${n.hip[i]}`]);
   return `<h2>${esc(name)}</h2><div class="sub">Within 50 parsecs of the Sun</div>
 <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>`;
+}
+
+export function tonightHtml(t: Tonight, place: string, fmt: (d: Date) => string): string {
+  const f = (d: Date | null) => (d ? fmt(d) : "—");
+  const rows: [string, string][] = [];
+  if (t.sunset) rows.push(["Sunset", f(t.sunset)]);
+  if (t.darkStart && t.darkEnd) rows.push(["Dark sky", `${f(t.darkStart)} to ${f(t.darkEnd)}`]);
+  if (t.sunrise) rows.push(["Sunrise", f(t.sunrise)]);
+  rows.push(["Moon", `${t.moon.phaseName}, ${Math.round(t.moon.illumination * 100)}% lit`]);
+  rows.push(["Moonrise / set", `${f(t.moon.rise)} / ${f(t.moon.set)}`]);
+  const visible = t.planets.filter((p) => p.visible);
+  const planets = visible.length
+    ? `<ul class="tonight">${visible.map((p) => `<li><b>${esc(p.name)}</b> highest around ${p.bestTime ? fmt(p.bestTime) : "—"}, ${Math.round(p.bestAlt)}° up in the ${p.dir} (mag ${p.mag.toFixed(1)})</li>`).join("")}</ul>`
+    : `<p class="sub">No bright planets well placed tonight.</p>`;
+  return `<h2>Tonight from ${esc(place)}</h2><div class="sub">${esc(t.note || "Times in your device's time zone")}</div>
+<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
+<h3 class="tonight-h">Planets</h3>${planets}`;
 }

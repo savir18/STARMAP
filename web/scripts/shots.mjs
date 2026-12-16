@@ -54,6 +54,11 @@ async function run(width, height, prefix) {
   await page.click("#tonight");
   await wait(500);
   await page.screenshot({ path: `${out}/${prefix}-4-tonight.png` });
+  await page.click("#whatsup");
+  await wait(600);
+  const wu = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: what's up tonight`, /^Tonight from Vellore/.test(wu ?? ""), wu);
+  await page.screenshot({ path: `${out}/${prefix}-4b-whatsup.png` });
 
   await page.click('[data-toggle="red"]');
   await wait(300);
