@@ -10,6 +10,7 @@ import sys
 
 import pandas as pd
 
+from .density import density_json
 from .export import export_bands
 from .hipparcos import merge_hipparcos
 from .probe import probe_schema
@@ -100,12 +101,20 @@ def _build_sky(args):
     return merged, epoch
 
 
+def _write_milkyway(df, out) -> None:
+    """Density glow from every star the site can show (deepest band)."""
+    stars = df[df["phot_g_mean_mag"] < 10]
+    Path(out).mkdir(parents=True, exist_ok=True)
+    (Path(out) / "milkyway.json").write_text(json.dumps(density_json(stars["ra"].to_numpy(), stars["dec"].to_numpy())))
+
+
 def cmd_export(args) -> int:
     built = _build_sky(args)
     if built is None:
         return 2
     merged, epoch = built
     m = export_bands(merged, args.out, args.release, epoch)
+    _write_milkyway(merged, args.out)
     for b in m["bands"]:
         print(f"  {b['file']:<18} {b['count']:>9,} stars {b['bytes'] / 1e6:8.2f} MB")
     return 0
@@ -131,7 +140,9 @@ def cmd_validate(args) -> int:
 def cmd_preview(args) -> int:
     from .preview import HYG_EPOCH, build_names, hyg_to_frame
     hyg = pd.read_csv(args.hyg, low_memory=False)
-    m = export_bands(hyg_to_frame(hyg), args.out, "hyg-preview", HYG_EPOCH)
+    frame = hyg_to_frame(hyg)
+    m = export_bands(frame, args.out, "hyg-preview", HYG_EPOCH)
+    _write_milkyway(frame, args.out)
     (Path(args.out) / "names.json").write_text(json.dumps(build_names(hyg)))
     for b in m["bands"]:
         print(f"  {b['file']:<18} {b['count']:>9,} stars {b['bytes'] / 1e6:8.2f} MB")

@@ -455,6 +455,9 @@ async function start(): Promise<void> {
     b.innerHTML = `Preview data<span class="long"> (HYG catalogue: Hipparcos, Yale, Gliese)</span>, not Gaia.<span class="long"> Real Gaia DR4 data coming soon.</span>`;
     b.hidden = false;
   }
+  fetch(`${DATA}/milkyway.json`).then((r) => (r.ok ? r.json() : null))
+    .then((d) => { if (d) { renderer.setMilkyWay(d); dirty = true; } })
+    .catch(() => { /* the glow is optional */ });
   const [n, c] = await Promise.allSettled([
     fetch(`${DATA}/names.json`).then((r) => (r.ok ? r.json() : [])),
     fetch(`${DATA}/constellations.json`).then((r) => (r.ok ? r.json() : { constellations: [] })),
