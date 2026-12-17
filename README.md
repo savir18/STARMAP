@@ -16,6 +16,16 @@ pytest
 
 ## Pull real Gaia DR4 data (on a laptop with internet)
 
+The short way: one command does everything and writes a report to send back.
+
+```bash
+cd pipeline
+pip install -e .
+starmap-data all                   # probe, pull, export, validate -> data/run-report-gaiadr4.txt
+```
+
+Step by step, if you prefer:
+
 ```bash
 cd pipeline
 pip install -e .

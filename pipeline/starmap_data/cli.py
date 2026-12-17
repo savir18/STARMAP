@@ -172,6 +172,54 @@ def cmd_constellations(args) -> int:
     return 0
 
 
+class _Tee:
+    """Write to the console and keep a copy for the run report."""
+    def __init__(self, stream):
+        self.stream, self.parts = stream, []
+
+    def write(self, text):
+        self.parts.append(text)
+        return self.stream.write(text)
+
+    def flush(self):
+        self.stream.flush()
+
+
+def cmd_all(args) -> int:
+    """Probe, pull, export and validate in one go, and write a report to send back."""
+    import contextlib
+    tee = _Tee(sys.stdout)
+    report_path = args.data_dir / f"run-report-{args.release}.txt"
+    rc = 0
+    with contextlib.redirect_stdout(tee):
+        print(f"StarMap data run for {args.release}\n")
+        print("== 1. Checking the archive's tables and columns")
+        report = probe_schema(make_tap(args.tap_url), args.release)
+        print(report)
+        needed = [f"{args.release}.gaia_source", "public.hipparcos_newreduction",
+                  f"{args.release}.hipparcos2_best_neighbour"]
+        blocking = {t: c for t, c in report.missing.items() if t in needed}
+        if blocking:
+            print("\nStopped: these tables or columns are not where StarMap expects them:")
+            for t, cols in blocking.items():
+                print(f"  {t}: {', '.join(cols) if cols else 'table not found'}")
+            rc = 3
+        else:
+            print("\n== 2. Pulling the data (finished chunks are skipped on a re-run)")
+            rc = _pull(list(STARTER) + ["deep", "near50pc"], args)
+            if rc == 0:
+                print("\n== 3. Applying quality rules and writing the website's files")
+                rc = cmd_export(args)
+            if rc == 0:
+                print("\n== 4. Checking the data against known stars")
+                rc = cmd_validate(args)
+        print("\nSend this file back so the website can switch to Gaia data:" if rc in (0, 1, 3) else "")
+        print(f"  {report_path.resolve()}")
+    args.data_dir.mkdir(parents=True, exist_ok=True)
+    report_path.write_text("".join(tee.parts))
+    return rc
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="starmap-data", description="StarMap data pipeline")
     p.add_argument("--data-dir", type=Path, default=Path("data"))
@@ -197,6 +245,10 @@ def build_parser() -> argparse.ArgumentParser:
     va = sub.add_parser("validate", help="check real data against known stars and the Pleiades")
     va.add_argument("--release", default="gaiadr4")
     va.set_defaults(func=cmd_validate)
+    al = sub.add_parser("all", help="probe, pull, export and validate in one go (writes a report to send back)")
+    al.add_argument("--release", default="gaiadr4")
+    al.add_argument("--out", type=Path, default=Path("../web/public/data"))
+    al.set_defaults(func=cmd_all)
     pv = sub.add_parser("preview", help="build preview data from the HYG catalogue (not Gaia)")
     pv.add_argument("--hyg", type=Path, required=True)
     pv.add_argument("--out", type=Path, default=Path("../web/public/data"))
