@@ -78,7 +78,10 @@ async function run(width, height, prefix) {
 
   await page.click('[data-view="horizon"]');
   await page.click("#close-details").catch(() => {});
+  await page.click("#place-btn");
+  check(`${prefix}: place chip opens where-and-when`, await page.$eval("#placepanel", (e) => !e.hidden));
   await page.click("#tonight");
+  await page.keyboard.press("Escape");
   await wait(500);
   await page.screenshot({ path: `${out}/${prefix}-4-tonight.png` });
   await page.click("#whatsup");
@@ -120,7 +123,7 @@ async function run(width, height, prefix) {
   const moved = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
   check(`${prefix}: clicking a star after time travel finds it where it moved`, moved === "Arcturus", `${moved}`);
   await page.screenshot({ path: `${out}/${prefix}-6-future.png` });
-  const timeBtnText = await page.$eval("#time-btn", (b) => b.textContent);
+  const timeBtnText = await page.$eval("#time-btn", (b) => b.title);
   check(`${prefix}: time travel shows on its button`, /100,000/.test(timeBtnText ?? ""), timeBtnText);
   await page.click("#close-details").catch(() => {});
   await page.click("#time-btn");

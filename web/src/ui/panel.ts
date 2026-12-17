@@ -8,6 +8,20 @@ import type { DeepSky } from "../data/dso";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+/** Inside a sandboxed preview frame, new tabs are blocked; a plain link opens outside the page instead. */
+export const inFrame = (): boolean => { try { return typeof window !== "undefined" && window.top !== window.self; } catch { return true; } };
+
+export function extLink(href: string, text: string, framed = inFrame()): string {
+  return `<a href="${esc(href)}"${framed ? "" : ' target="_blank" rel="noopener"'}>${esc(text)}</a>`;
+}
+
+const SIMBAD = "https://simbad.cds.unistra.fr/simbad";
+export function simbadUrl(o: { hip?: number; id?: string; ra?: number; dec?: number }): string {
+  if (o.hip) return `${SIMBAD}/sim-id?Ident=HIP+${o.hip}`;
+  if (o.id) return `${SIMBAD}/sim-id?Ident=${encodeURIComponent(o.id)}`;
+  return `${SIMBAD}/sim-coo?Coord=${o.ra!.toFixed(6)}+${o.dec! >= 0 ? "+" : ""}${o.dec!.toFixed(6)}&CooFrame=ICRS&Radius=10&Radius.unit=arcsec`.replace("++", "+%2B");
+}
+
 export interface PanelExtras { altAz?: { alt: number; az: number } | null; ra: number; dec: number; epochLabel: string }
 
 export function detailsHtml(i: number, cat: Catalog, names: NameEntry[], extra: PanelExtras): string {
@@ -37,10 +51,8 @@ export function detailsHtml(i: number, cat: Catalog, names: NameEntry[], extra: 
   if (cat.hip[i] > 0) rows.push(["Hipparcos", `HIP ${cat.hip[i]}`]);
   if (cat.ids[i] > 0n) rows.push([releaseName(cat.release), cat.ids[i].toString()]);
 
-  const simbadId = cat.hip[i] > 0 ? `HIP ${cat.hip[i]}` : cat.ids[i] > 0n && !preview ? `${releaseName(cat.release)} ${cat.ids[i]}` : null;
-  const link = simbadId
-    ? `<div class="links"><a href="https://simbad.cds.unistra.fr/simbad/sim-id?Ident=${encodeURIComponent(simbadId)}" target="_blank" rel="noopener">Look up in SIMBAD ↗</a></div>`
-    : "";
+  const simbad = cat.hip[i] > 0 ? simbadUrl({ hip: cat.hip[i] }) : simbadUrl({ ra: cat.ra[i], dec: cat.dec[i] });
+  const link = `<div class="links">${extLink(simbad, "Look up in SIMBAD ↗")}</div>`;
   const sub = [entry?.bayer, entry?.name && name !== entry.name ? entry.name : ""].filter(Boolean).join(" · ");
   return `<h2>${esc(name)}</h2><div class="sub">${esc(sub || (preview ? "Preview data" : releaseName(cat.release)))}</div>
 <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>${link}`;
@@ -121,7 +133,7 @@ export function dsoHtml(d: DeepSky, aa: { alt: number; az: number } | null): str
   const sub = [d.id !== d.name ? d.id : "", d.ngc].filter(Boolean).join(" · ");
   return `<h2>${esc(d.name)}</h2><div class="sub">${esc(sub || "Messier catalogue")}</div>
 <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
-<div class="links"><a href="https://simbad.cds.unistra.fr/simbad/sim-id?Ident=${encodeURIComponent(d.id)}" target="_blank" rel="noopener">Look up in SIMBAD ↗</a></div>`;
+<div class="links">${extLink(simbadUrl({ id: d.id }), "Look up in SIMBAD ↗")}</div>`;
 }
 
 export function helpHtml(): string {
