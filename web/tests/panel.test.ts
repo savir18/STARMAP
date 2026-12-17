@@ -96,3 +96,11 @@ describe("deep-sky panel", () => {
     expect(html).toContain("50.0°");
   });
 });
+
+describe("help panel", () => {
+  it("lists the keyboard shortcuts and how to share a view", async () => {
+    const { helpHtml } = await import("../src/ui/panel");
+    const html = helpHtml();
+    for (const k of ["/", "1", "4", "Space", "Esc", "#tonight"]) expect(html).toContain(k);
+  });
+});

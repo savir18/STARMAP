@@ -11,7 +11,8 @@ import { limitingMag } from "./render/limits";
 import { Overlay, type ConstellationFigure } from "./render/overlay";
 import { SpaceCamera, SpaceRenderer, parseNear, type NearStars } from "./render/space";
 import { drawSpaceOverlay, pickNear } from "./render/space-overlay";
-import { bodyHtml, detailsHtml, dsoHtml, nearHtml, tonightHtml } from "./ui/panel";
+import { bodyHtml, detailsHtml, dsoHtml, helpHtml, nearHtml, tonightHtml } from "./ui/panel";
+import { hashForView, viewFromHash } from "./ui/hash";
 import { parseDso, searchDso, type DeepSky } from "./data/dso";
 import { tonight } from "./astro/tonight";
 
@@ -69,9 +70,10 @@ let dirty = true;
 let bodies: SolarBody[] = [];
 let bodiesFor = "";
 let selectedBody = "";   // name of a selected Sun/Moon/planet
-let tonightShown = "";
+let tonightShown = "";   // HTML of the "What's up tonight?" panel while it is open
+let helpShown = false;
 let dso: DeepSky[] = [];
-let selectedDso = "";   // HTML of the "What's up tonight?" panel while it is open
+let selectedDso = "";
 
 function updateBodies(): void {
   const key = `${cam.observer.date.getTime()}|${cam.observer.latDeg}|${cam.observer.lonDeg}`;
@@ -210,6 +212,11 @@ async function ensureNear(): Promise<void> {
 function renderDetails(): void {
   const panel = $<HTMLElement>("#details");
   queueMicrotask(() => document.body.classList.toggle("has-details", !panel.hidden));
+  if (helpShown) {
+    $<HTMLElement>("#details-body").innerHTML = helpHtml();
+    panel.hidden = false;
+    return;
+  }
   if (tonightShown && settings.view === "horizon") {
     if ($<HTMLElement>("#details-body").innerHTML !== tonightShown) $<HTMLElement>("#details-body").innerHTML = tonightShown;
     panel.hidden = false;
@@ -249,6 +256,7 @@ function renderDetails(): void {
 
 function select(i: number, centre = false): void {
   selected = i;
+  helpShown = false;
   selectedBody = "";
   selectedDso = "";
   tonightShown = "";
@@ -369,6 +377,9 @@ glCanvas.addEventListener("wheel", (e) => {
 // ---------------------------------------------------------------- UI wiring
 function setView(v: View): void {
   settings.view = v;
+  if (location.hash !== hashForView(v)) {
+    try { history.replaceState(null, "", hashForView(v)); } catch { /* some hosts do not allow it */ }
+  }
   document.body.classList.toggle("mode-space", v === "space");
   document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === v)));
   if (v === "space") {
@@ -586,7 +597,9 @@ searchBox.addEventListener("keydown", (e) => {
 });
 searchBox.addEventListener("blur", () => setTimeout(() => (results.hidden = true), 100));
 
-$<HTMLButtonElement>("#close-details").addEventListener("click", () => { select(-1); nearSelected = -1; tonightShown = ""; renderDetails(); });
+$<HTMLButtonElement>("#close-details").addEventListener("click", () => { select(-1); nearSelected = -1; tonightShown = ""; helpShown = false; renderDetails(); });
+function showHelp(): void { helpShown = !helpShown; renderDetails(); }
+$<HTMLButtonElement>("#help").addEventListener("click", showHelp);
 
 addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -598,13 +611,14 @@ addEventListener("keydown", (e) => {
   else if (k === "4") setView("space");
   else if (k === "c") toggle("showLines");
   else if (k === "m") toggle("showDso");
+  else if (k === "?") showHelp();
   else if (k === "l") togglePanel(layersBtn, layersPanel);
   else if (k === "t") togglePanel(timeBtn, timePanel);
   else if (k === "n") toggle("showNames");
   else if (k === "g") toggle("showGrid");
   else if (k === "r") toggle("red");
   else if (k === " ") { playing = !playing; syncTravelUi(); e.preventDefault(); }
-  else if (k === "Escape") { select(-1); nearSelected = -1; renderDetails(); }
+  else if (k === "Escape") { select(-1); nearSelected = -1; tonightShown = ""; helpShown = false; renderDetails(); }
   else if (k === "+" || k === "=") { if (settings.view === "space") spaceCam.zoom(1.25); else cam.zoom(1.25); dirty = true; }
   else if (k === "-") { if (settings.view === "space") spaceCam.zoom(0.8); else cam.zoom(0.8); dirty = true; }
   else if (k.startsWith("Arrow") && settings.view === "space") {
@@ -618,11 +632,12 @@ addEventListener("keydown", (e) => {
   }
 });
 addEventListener("resize", resize);
+addEventListener("hashchange", () => { const v = viewFromHash(location.hash); if (v && v !== settings.view) setView(v); });
 
 // ---------------------------------------------------------------- start
 async function start(): Promise<void> {
   resize();
-  setView(settings.view);
+  setView(viewFromHash(location.hash) ?? settings.view);
   syncToggles();
   document.body.classList.toggle("red", settings.red);
   syncWhen();
@@ -683,3 +698,8 @@ async function start(): Promise<void> {
   dirty = true;
 }
 if (hasGl) start();
+
+// Offline use at dark sites: cache the site and its data after the first visit.
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker?.register("./sw.js").catch(() => { /* not allowed here, e.g. inside a sandboxed preview */ });
+}
