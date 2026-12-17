@@ -27,7 +27,7 @@ gh release create data data/starmap-data.tar.gz --title "Star data" --notes gaia
 ```
 
 The exported data (about 180 MB in ~900 sky tiles) is not committed to git. The website build
-downloads it from the repo's `data` release; without one it uses the preview data in `web/preview-data/`.
+downloads it from the repo's `data` release if there is one, else copies the `site-data` branch (Gaia DR4 data, pushed 17 Dec 2026), else uses the preview data in `web/preview-data/`.
 `npm run dev` shows whatever is in `web/public/data/` (your local export, or the preview).
 
 Step by step, if you prefer:
