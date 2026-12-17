@@ -41,6 +41,20 @@ async function run(width, height, prefix) {
   await wait(400);
   await page.screenshot({ path: `${out}/${prefix}-3-planetarium.png` });
 
+  await page.click("#close-details").catch(() => {});
+  await page.click("#find");
+  await page.click('[data-preset="0"]');
+  await wait(400);
+  const count = await page.$eval(".finder .count", (e) => e.textContent);
+  const first = await page.$eval(".finder .results li span", (e) => e.textContent).catch(() => null);
+  check(`${prefix}: find nearest stars`, /match/.test(count ?? "") && !!first, `${count}; first ${first}`);
+  await page.screenshot({ path: `${out}/${prefix}-3a-finder.png` });
+  await page.click(".finder .results li button");
+  await wait(400);
+  const pickedResult = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: picking a result opens it`, pickedResult === first, pickedResult);
+  await page.click(".finder .close");
+
   await page.click("#search", { clickCount: 3 });
   await page.type("#search", "jupiter");
   await wait(200);

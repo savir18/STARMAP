@@ -38,6 +38,8 @@ export interface OverlayState {
   selectedBody: string;
   /** Screen areas covered by controls; labels avoid them. */
   avoid: Rect[];
+  /** Base-catalogue stars matched by "Find stars", circled on the sky. */
+  highlights: number[];
   /** Label for the selected star. */
   selectedLabel: string;
   dso: DeepSky[];
@@ -99,6 +101,20 @@ export class Overlay {
     this.solarSystem(cam, proj, projLabel, s, labels);
     if (cam.mode === "horizon") this.horizon(cam, proj);
     if (s.showNames && s.cat) this.starLabels(cam, projLabel, s, labels);
+    if (s.highlights.length && s.cat) {
+      ctx.strokeStyle = this.redMode ? "rgba(255,90,90,.7)" : "rgba(255,211,106,.7)";
+      ctx.lineWidth = 1;
+      for (const i of s.highlights) {
+        const p = projLabel(this.starPos(i, s));
+        if (!p || p.x < -8 || p.y < -8 || p.x > cam.width + 8 || p.y > cam.height + 8) continue;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, 2 * Math.PI); ctx.stroke();
+      }
+      for (const i of s.highlights.slice(0, 40)) {
+        const n = s.names.find((e) => e.index === i);
+        const p = projLabel(this.starPos(i, s));
+        if (n?.name && p) labels.add({ text: n.name, x: p.x, y: p.y, priority: 5 + s.cat.g[i], font: STAR_FONT, colour: "rgba(255,211,106,.95)" });
+      }
+    }
     if (s.selectedRef) {
       this.selection(proj, s);
       const p = proj(this.posOf(s.selectedRef.cat, s.selectedRef.i, s.years));

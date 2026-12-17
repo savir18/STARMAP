@@ -29,7 +29,7 @@ button[aria-pressed="true"], .views button[aria-selected="true"] { background: r
 .brand { font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
 .brand .logo { color: var(--accent); }
 .brand .by { font-weight: 500; color: var(--muted); font-size: .8em; margin-left: 4px; }
-.search { position: relative; flex: 1; max-width: 460px; }
+.search { position: relative; flex: 1; max-width: 460px; min-width: 0; }
 .search input {
   width: 100%; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line);
   background: var(--panel); outline: none;
@@ -88,7 +88,8 @@ body.mode-horizon .frame-only { display: none !important; }
   .hint { bottom: 80px; }
   .top { flex-wrap: wrap; gap: 8px; }
   .brand .by { display: none; }
-  .search { order: 3; flex-basis: 100%; max-width: none; }
+  .search { order: 3; flex: 1; max-width: none; }
+  .find-btn { order: 4; padding: 7px 10px; font-size: .82rem; }
   .views { order: 2; margin-left: 0; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; }
   .views::-webkit-scrollbar { display: none; }
   .views button { padding: 5px 10px; font-size: .85rem; flex: none; }
@@ -111,3 +112,32 @@ body:not(.mode-space) .hint { display: none; }
 ul.tonight { margin: 0; padding-left: 18px; font-size: .88rem; display: grid; gap: 4px; }
 kbd { font: inherit; font-size: .8rem; border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; background: rgba(255,255,255,.05); }
 .details code { font-size: .85em; }
+.finder {
+  position: fixed; left: 14px; top: 64px; width: 340px; max-height: calc(100% - 150px); overflow: auto; z-index: 6;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; backdrop-filter: blur(10px);
+}
+.finder[hidden] { display: none; }
+.finder h2 { margin: 0 0 10px; font-size: 1.1rem; }
+.finder .close { position: absolute; top: 8px; right: 8px; padding: 2px 9px; }
+.finder .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.finder .chips button { padding: 4px 10px; font-size: .82rem; }
+.finder .chips button[aria-pressed="true"] { background: rgba(255, 211, 106, .14); border-color: var(--accent); color: var(--accent); }
+.finder .grid { display: grid; gap: 8px; }
+.finder label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: .8rem; color: var(--muted); }
+.finder label span { display: flex; gap: 6px; min-width: 0; }
+.finder input, .finder select { flex: 1 1 0; width: 0; min-width: 0; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: .9rem; }
+.finder .label { font-size: .8rem; color: var(--muted); margin-top: 10px; }
+.finder .row-end { display: flex; justify-content: space-between; align-items: end; gap: 8px; margin-top: 4px; }
+.finder .row-end label { display: flex; align-items: center; gap: 6px; }
+.finder .row-end select { width: auto; flex: none; }
+.finder .count { font-size: .85rem; margin: 10px 0 4px; }
+.finder .results { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.finder .results button { width: 100%; display: flex; justify-content: space-between; gap: 8px; border: 0; border-radius: 8px; background: none; padding: 6px 8px; text-align: left; }
+.finder .results button:hover { background: rgba(255,255,255,.06); }
+.finder .results .meta { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.finder .note { font-size: .75rem; color: var(--muted); margin: 10px 0 0; }
+.find-btn { flex: none; }
+@media (max-width: 720px) {
+  .finder { left: 8px; right: 8px; width: auto; top: auto; bottom: max(8px, env(safe-area-inset-bottom)); max-height: 60vh; border-radius: 16px; }
+  body.finder-open .dock { display: none; }
+}
