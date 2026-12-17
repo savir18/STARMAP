@@ -185,7 +185,7 @@ function frame(): void {
     spaceCam.fovy = 55 + 25 * st.warp;
     warp = st.warp;
     dirty = true;
-    if (st.done) { atStar = flight.to; flight = null; warp = 0; spaceCam.fovy = 55; updateHud(); }
+    if (st.done) { atStar = flight.to; flight = null; warp = 0; spaceCam.fovy = 55; updateHud(); renderDetails(); }
   }
   if (dirty && settings.view === "space") {
     const dpr = glCanvas.width / Math.max(1, innerWidth);
@@ -418,7 +418,7 @@ function renderDetails(): void {
     setMedia({ key: `near:${near.ids[nearSelected]}`, caption: desc.label + sizeText(desc.radius),
       depiction: { type: "star", rgb: near.rgb[nearSelected], kind: desc.kind, radius: desc.radius },
       wiki: nm ? { cands: wikiCandidates({ name: nm, bayer: entry?.bayer }, genitives), kind: "star" } : null });
-    $<HTMLElement>("#details-body").innerHTML = nearHtml(nearSelected, near, label);
+    $<HTMLElement>("#details-body").innerHTML = nearHtml(nearSelected, near, label, atStar === nearSelected && !flight);
     panel.hidden = false;
     return;
   }

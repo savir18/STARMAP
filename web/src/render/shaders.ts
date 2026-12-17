@@ -19,6 +19,7 @@ uniform float u_sizeScale;
 
 out vec3 v_col;
 out float v_alpha;
+out float v_spike;
 
 const float SQRT2 = 1.4142135623730951;
 const float PI = 3.141592653589793;
@@ -55,7 +56,9 @@ void main() {
   }
   vec2 px = vec2(-q.x, q.y) * u_k;           // mirror x: sky seen from inside
   gl_Position = vec4(px / (0.5 * u_res), 0.0, 1.0);
-  float size = clamp(1.6 + 1.1 * rel + 0.8 * max(rel - 6.0, 0.0), 1.2, 22.0);
+  // the brightest stars (magnitude below ~1.5) get diffraction spikes, like in photographs
+  v_spike = clamp((1.5 - a_mag) / 2.5, 0.0, 1.0);
+  float size = clamp(1.6 + 1.1 * rel + 0.8 * max(rel - 6.0, 0.0), 1.2, 22.0) * (1.0 + 1.3 * v_spike);
   gl_PointSize = size * u_sizeScale * u_dpr;
   v_alpha = clamp(0.35 + 0.3 * rel, 0.0, 1.0);
   v_col = a_col;
@@ -66,6 +69,7 @@ export const STAR_FS = `#version 300 es
 precision mediump float;
 in vec3 v_col;
 in float v_alpha;
+in float v_spike;
 uniform float u_dim;
 uniform int u_red;
 out vec4 o;
@@ -73,8 +77,13 @@ void main() {
   vec2 c = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(c, c);
   if (r2 > 1.0) discard;
-  float core = exp(-r2 * 5.0);
-  float halo = exp(-r2 * 1.6) * 0.35;
+  float k = 1.0 + 1.6 * v_spike;              // keep the disc the same size when the sprite grows
+  float core = exp(-r2 * 5.0 * k * k);
+  float halo = exp(-r2 * 1.6 * k) * 0.35;
+  float spikes = v_spike > 0.0
+    ? (exp(-abs(c.y) * 30.0) * (1.0 - abs(c.x)) + exp(-abs(c.x) * 30.0) * (1.0 - abs(c.y))) * 0.5 * v_spike
+    : 0.0;
+  core += spikes;
   vec3 col = mix(vec3(1.0), v_col, 0.85);
   if (u_red == 1) col = vec3(dot(col, vec3(0.5, 0.35, 0.15)), 0.0, 0.0);
   o = vec4(col, (core + halo) * v_alpha * u_dim);
