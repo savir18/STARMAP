@@ -14,7 +14,7 @@ from .density import density_json
 from .near import near_json
 from .select import select_3d
 from .export import export_bands, export_tiles
-from .hipparcos import merge_hipparcos
+from .hipparcos import add_hipparcos_neighbours, merge_hipparcos
 from .probe import probe_schema
 from .select import select_sky
 from .validate import validate
@@ -110,6 +110,18 @@ def _write_milkyway(df, out) -> None:
     (Path(out) / "milkyway.json").write_text(json.dumps(density_json(stars["ra"].to_numpy(), stars["dec"].to_numpy())))
 
 
+GAIA_ATTRIBUTION = """# Star data
+
+Star positions, motions, parallaxes and photometry: ESA Gaia ({release}), processed by
+the Gaia Data Processing and Analysis Consortium (DPAC). This work has made use of data
+from the European Space Agency (ESA) mission Gaia (https://www.cosmos.esa.int/gaia).
+
+Stars too bright for Gaia: Hipparcos, the new reduction (van Leeuwen 2007).
+Gaia-Hipparcos identification: Gaia DR3 hipparcos2_best_neighbour, carried to DR4
+through dr3_neighbourhood, plus a position-and-brightness match for the rest.
+"""
+
+
 def cmd_export(args) -> int:
     built = _build_sky(args)
     if built is None:
@@ -122,7 +134,13 @@ def cmd_export(args) -> int:
     _write_milkyway(merged, args.out)
     near_src = args.data_dir / f"near50pc_{args.release}.parquet"
     near = select_3d(pd.read_parquet(near_src))[0] if near_src.exists() else merged
+    hip_src = args.data_dir / f"hipparcos_{args.release}.parquet"
+    if near_src.exists() and hip_src.exists():
+        before = len(near)
+        near = add_hipparcos_neighbours(near, pd.read_parquet(hip_src), merged, ref_epoch=epoch)
+        print(f"  3D: {before:,} Gaia stars within 50 pc + {len(near) - before:,} from Hipparcos")
     (Path(args.out) / "near.json").write_text(json.dumps(near_json(near), separators=(",", ":")))
+    (Path(args.out) / "ATTRIBUTION.md").write_text(GAIA_ATTRIBUTION.format(release=args.release))
     for b in m["bands"]:
         print(f"  {b['file']:<18} {b['count']:>9,} stars {b['bytes'] / 1e6:8.2f} MB")
     return 0
