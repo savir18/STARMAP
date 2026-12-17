@@ -7,16 +7,15 @@ REQUIRED_GAIA_COLUMNS = [
     "source_id", "ref_epoch", "ra", "dec", "parallax", "parallax_error",
     "parallax_over_error", "pmra", "pmdec", "radial_velocity", "ruwe",
     "phot_g_mean_mag", "phot_bp_mean_mag", "phot_rp_mean_mag", "bp_rp",
-    "astrometric_params_solved", "duplicated_source", "phot_bp_rp_excess_factor",
+    "astrometric_params", "unreliable_astrometry", "unreliable_g_photometry",
 ]
 
 
 def tables_to_check(release: str) -> list[str]:
     return [
         f"{release}.gaia_source",
-        f"{release}.gaia_source_lite",
-        f"{release}.all_source_match",
-        f"{release}.hipparcos2_best_neighbour",
+        f"{release}.dr3_neighbourhood",
+        "gaiadr3.hipparcos2_best_neighbour",
         "public.hipparcos_newreduction",
     ]
 

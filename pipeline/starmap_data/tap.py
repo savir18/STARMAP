@@ -63,7 +63,7 @@ class TapClient:
         def go():
             r = self.session.post(f"{self.base}/async", allow_redirects=False, timeout=120, data={
                 "REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv",
-                "PHASE": "RUN", "QUERY": adql})
+                "PHASE": "RUN", "MAXREC": "10000000", "QUERY": adql})
             self._check(r)
             job = r.headers.get("Location")
             if not job:
@@ -76,7 +76,9 @@ class TapClient:
                 phase = pr.text.strip()
                 if phase == "COMPLETED":
                     break
-                if phase in ("ERROR", "ABORTED"):
+                if phase == "ABORTED":  # the archive aborts jobs under load; try again
+                    raise _Transient("job ABORTED by the archive")
+                if phase == "ERROR":
                     err = self.session.get(f"{job}/error", timeout=60).text
                     raise QueryError(f"job {phase}: {err[:500]}")
                 if time.monotonic() - start > self.timeout_s:

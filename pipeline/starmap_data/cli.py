@@ -19,7 +19,7 @@ from .probe import probe_schema
 from .select import select_sky
 from .validate import validate
 from .pull import pull_slice
-from .slices import SLICES, STARTER, build_query
+from .slices import ALL, SLICES, STARTER, build_query
 from .tap import TAP_URL, TapClient
 
 
@@ -226,7 +226,7 @@ def cmd_all(args) -> int:
         report = probe_schema(make_tap(args.tap_url), args.release)
         print(report)
         needed = [f"{args.release}.gaia_source", "public.hipparcos_newreduction",
-                  f"{args.release}.hipparcos2_best_neighbour"]
+                  f"{args.release}.dr3_neighbourhood", "gaiadr3.hipparcos2_best_neighbour"]
         blocking = {t: c for t, c in report.missing.items() if t in needed}
         if blocking:
             print("\nStopped: these tables or columns are not where StarMap expects them:")
@@ -235,7 +235,7 @@ def cmd_all(args) -> int:
             rc = 3
         else:
             print("\n== 2. Pulling the data (finished chunks are skipped on a re-run)")
-            rc = _pull(list(STARTER) + ["g12", "near50pc"], args)
+            rc = _pull(list(ALL), args)
             if rc == 0:
                 print("\n== 3. Applying quality rules and writing the website's files")
                 rc = cmd_export(args)
