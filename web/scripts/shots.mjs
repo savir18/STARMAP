@@ -108,6 +108,17 @@ async function run(width, height, prefix) {
   await page.click("#close-details").catch(() => {});
   await page.click("#time-btn");
   await page.click("#travel-reset");
+  // regression: after playing to the end, the slider must still move by hand
+  await page.select("#speed", "30");
+  await page.click("#play");
+  await page.waitForFunction(() => /100,000/.test(document.querySelector("#travel-label").textContent), { timeout: 15000 }).catch(() => {});
+  await wait(300);
+  const box = await page.$eval("#travel", (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  await page.mouse.click(box.x + box.w * 0.25, box.y + box.h / 2);
+  await wait(300);
+  const afterDrag = await page.$eval("#travel-label", (e) => e.textContent);
+  check(`${prefix}: slider moves by hand after playing to the end`, /−/.test(afterDrag ?? ""), afterDrag);
+  await page.click("#travel-reset");
   await page.click("#time-btn");
 
   // click picking: click where Sirius is drawn
