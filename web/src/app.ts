@@ -1,10 +1,12 @@
 import { deeperBand, isPreview, loadCatalog, loadManifest, type Catalog, type Manifest } from "./data/catalog";
 import { SkyIndex } from "./data/index";
+import { TileSet, type TileEntry } from "./data/tiles";
+import { decodeBase64Band, parseBand } from "./data/catalog";
 import { parseNames, search, starLabel, type NameEntry } from "./data/search";
 import { altAz } from "./astro/time";
 import { solarSystem, type SolarBody } from "./astro/planets";
 import { propagate } from "./astro/motion";
-import { radecToVec, vecToRadec } from "./astro/vec";
+import { angSepDeg, radecToVec, vecToRadec, type Vec3 } from "./astro/vec";
 import { Camera, type ViewMode } from "./render/camera";
 import { StarRenderer } from "./render/gl";
 import { limitingMag } from "./render/limits";
@@ -63,7 +65,13 @@ let upgrading = false;
 let index: SkyIndex | null = null;
 let names: NameEntry[] = [];
 let constellations: ConstellationFigure[] = [];
-let selected = -1;
+let selected = -1;                                  // index into the base catalogue
+let selTile: { cat: Catalog; i: number } | null = null;   // or a star from a sky tile
+interface LoadedTile { cat: Catalog; index: SkyIndex | null; entry: TileEntry }
+let tileSet: TileSet | null = null;
+const loadedTiles = new Map<string, LoadedTile>();
+const loadingTiles = new Set<string>();
+const TILE_BUDGET = innerWidth < 720 ? 600_000 : 1_500_000;
 const tt = new TimeTravel();   // time-travel slider and playback
 let lastFrame = performance.now();
 let followNow = true;     // horizon clock follows real time
@@ -86,6 +94,9 @@ function currentYear(d: Date): number {
   return d.getUTCFullYear() + (d.getTime() - start) / (end - start);
 }
 /** Years from the catalogue epoch to what is on screen. */
+const selRef = (): { cat: Catalog; i: number } | null => (selected >= 0 && cat ? { cat, i: selected } : selTile);
+/** Faintest magnitude available: the deepest tile level, or the base catalogue. */
+const deepestMag = () => Math.max(cat?.gmax ?? 0, ...(tileSet?.levels.map((l) => l.gmax) ?? []));
 const yearsOffset = () => (cat ? currentYear(cam.observer.date) - cat.refEpoch : 0) + tt.years;
 
 
@@ -166,27 +177,84 @@ function frame(): void {
     drawSpaceOverlay(ctx, spaceCam, near, (i) => (settings.showNames ? nearName(i) : null), nearSelected, settings.red, dpr, uiRects());
     dirty = false;
   } else if (dirty && cat) {
-    maybeLoadDeeper();
+    if (tileSet) updateTiles(); else maybeLoadDeeper();
     updateBodies();
-    const limit = limitingMag(cam.effectiveFieldDeg(), cat.gmax);
+    const limit = limitingMag(cam.effectiveFieldDeg(), deepestMag());
     const tw = twilight();
     renderer.draw(cam, { limitMag: limit, years: yearsOffset(), dim: tw.dim, red: settings.red, background: tw.bg });
     overlay.draw(cam, {
-      cat, names, constellations, years: yearsOffset(), selected, limitMag: limit,
+      cat, names, constellations, years: yearsOffset(), selectedRef: selRef(), limitMag: limit,
       showGrid: settings.showGrid, showLines: settings.showLines, showNames: settings.showNames,
       showConstNames: settings.showLines && cam.fieldDeg() > 25, red: settings.red,
       bodies: tt.years === 0 ? bodies : [], selectedBody, dso, showDso: settings.showDso, selectedDso,
-      avoid: uiRects(), selectedLabel: selected >= 0 ? starLabel(selected, cat, names) : "",
+      avoid: uiRects(), selectedLabel: selRef() ? starLabel(selRef()!.i, selRef()!.cat, selRef()!.cat === cat ? names : []) : "",
     });
     dirty = false;
-    if (selected >= 0 || selectedBody || tonightShown || selectedDso) renderDetails();
+    if (selRef() || selectedBody || tonightShown || selectedDso) renderDetails();
   }
   requestAnimationFrame(frame);
 }
 
 // ---------------------------------------------------------------- selection and details
-function starNow(i: number): { ra: number; dec: number } {
-  return propagate(cat!.ra[i], cat!.dec[i], cat!.pmra[i], cat!.pmdec[i], NaN, NaN, yearsOffset());
+function starNow(i: number, c: Catalog = cat!): { ra: number; dec: number } {
+  return propagate(c.ra[i], c.dec[i], c.pmra[i], c.pmdec[i], NaN, NaN, yearsOffset());
+}
+
+// ---------------------------------------------------------------- sky tiles (faint stars, loaded for the view)
+function viewCone(): { centre: Vec3; radius: number } | null {
+  const centre = cam.unproject(cam.width / 2, cam.height / 2);
+  if (!centre) return null;
+  let radius = 0;
+  for (const [x, y] of [[0, 0], [cam.width, 0], [0, cam.height], [cam.width, cam.height]]) {
+    const v = cam.unproject(x, y);
+    radius = Math.max(radius, v ? angSepDeg(centre, v) : cam.fieldDeg());
+  }
+  return { centre, radius };
+}
+
+function updateTiles(): void {
+  if (!tileSet || settings.view === "space") return;
+  const f = cam.effectiveFieldDeg();
+  const cone = viewCone();
+  if (!cone) return;
+  const want: TileEntry[] = [];
+  if (f < 70) want.push(...tileSet.wanted(1, cone.centre, cone.radius));
+  if (f < 25) want.push(...tileSet.wanted(2, cone.centre, cone.radius));
+  // nearest the centre first
+  want.sort((a, b) => angSepDeg(a.vec, cone.centre) - angSepDeg(b.vec, cone.centre));
+  const keys = want.map((t) => t.key);
+  tileSet.touch(keys);
+  for (const t of want) {
+    if (loadingTiles.size >= 6) break;
+    if (!loadedTiles.has(t.key) && !loadingTiles.has(t.key)) void loadTile(t);
+  }
+  for (const k of tileSet.evict(keys)) {
+    renderer.removeChunk(k);
+    loadedTiles.delete(k);
+    if (selTile && !([...loadedTiles.values()].some((t) => t.cat === selTile!.cat))) selTile = null;
+  }
+}
+
+async function loadTile(t: TileEntry): Promise<void> {
+  if (!tileSet) return;
+  loadingTiles.add(t.key);
+  try {
+    const r = await fetch(`${DATA}/${t.file}`);
+    if (!r.ok) throw new Error(String(r.status));
+    const buf = t.file.endsWith(".json") ? decodeBase64Band(await r.json()) : await r.arrayBuffer();
+    const tileCat = parseBand(buf, { release: tileSet.release, refEpoch: tileSet.refEpoch, bands: [], columns: tileSet.columns },
+      { gmax: t.gmax, file: t.file, count: t.count, bytes: t.bytes });
+    const t0 = performance.now();
+    renderer.setChunk(t.key, tileCat);
+    performance.measure("starmap:tile-upload", { start: t0, end: performance.now() });
+    loadedTiles.set(t.key, { cat: tileCat, index: null, entry: t });
+    tileSet.markLoaded(t.key, t.count);
+    dirty = true;
+  } catch {
+    /* skip this tile; it is tried again when the view changes */
+  } finally {
+    loadingTiles.delete(t.key);
+  }
 }
 
 function nearName(i: number): string | null {
@@ -244,11 +312,12 @@ function renderDetails(): void {
     panel.hidden = false;
     return;
   }
-  if (selected < 0 || !cat) { panel.hidden = true; return; }
-  const p = starNow(selected);
+  const ref = selRef();
+  if (!ref || !cat) { panel.hidden = true; return; }
+  const p = starNow(ref.i, ref.cat);
   const aa = cam.mode === "horizon" ? altAz(radecToVec(p.ra, p.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
   const yr = Math.round(currentYear(cam.observer.date) + tt.years);
-  $<HTMLElement>("#details-body").innerHTML = detailsHtml(selected, cat, names, {
+  $<HTMLElement>("#details-body").innerHTML = detailsHtml(ref.i, ref.cat, ref.cat === cat ? names : [], {
     altAz: aa, ra: p.ra, dec: p.dec, epochLabel: tt.years ? `year ${yr}` : "now",
   });
   panel.hidden = false;
@@ -256,6 +325,7 @@ function renderDetails(): void {
 
 function select(i: number, centre = false): void {
   selected = i;
+  selTile = null;
   helpShown = false;
   selectedBody = "";
   selectedDso = "";
@@ -295,20 +365,32 @@ function pick(px: number, py: number): void {
   const { ra, dec } = vecToRadec(v);
   const k = cam.scale();
   const radius = Math.min(5, (16 / k) * (cam.mode === "map" ? 1.2 : 2) * (180 / Math.PI));
-  const limit = limitingMag(cam.effectiveFieldDeg(), cat.gmax);
-  // With time travel, stars have moved; search the catalogue-epoch position too.
-  let best = -1, bestD = Infinity, bestPx = Infinity;
-  // After a long time-travel jump stars may have moved far from their catalogue spot: check them all.
-  const candidates: Iterable<number> = Math.abs(yearsOffset()) > 100
-    ? Array.from({ length: cat.count }, (_, i) => i)
-    : index.query(ra, dec, radius);
-  for (const i of candidates) {
-    if (cat.g[i] > limit) continue;
-    const now = starNow(i);
-    const p = cam.project(radecToVec(now.ra, now.dec));
-    if (!p) continue;
-    const d = Math.hypot(p.x - px, p.y - py) - Math.max(0, limit - cat.g[i]) * 1.5;
-    if (d < bestD && Math.hypot(p.x - px, p.y - py) < 22) { bestD = d; best = i; bestPx = Math.hypot(p.x - px, p.y - py); }
+  const limit = limitingMag(cam.effectiveFieldDeg(), deepestMag());
+  // Search the base stars and every loaded tile in view. After a long time-travel jump stars may
+  // have moved far from their catalogue spot, so then check them all.
+  const far = Math.abs(yearsOffset()) > 100;
+  const groups: { c: Catalog; idx: () => Iterable<number> }[] = [
+    { c: cat, idx: () => (far ? Array.from({ length: cat!.count }, (_, i) => i) : index!.query(ra, dec, radius)) },
+  ];
+  for (const t of loadedTiles.values()) {
+    if (t.entry.gmax - 2 > limit || angSepDeg(t.entry.vec, v) > t.entry.radius + radius + (far ? 180 : 0)) continue;
+    groups.push({ c: t.cat, idx: () => {
+      if (far) return Array.from({ length: t.cat.count }, (_, i) => i);
+      t.index ??= new SkyIndex(t.cat.ra, t.cat.dec);
+      return t.index.query(ra, dec, radius);
+    } });
+  }
+  let best: { cat: Catalog; i: number } | null = null, bestD = Infinity, bestPx = Infinity;
+  for (const { c, idx } of groups) {
+    for (const i of idx()) {
+      if (c.g[i] > limit) continue;
+      const now = starNow(i, c);
+      const p = cam.project(radecToVec(now.ra, now.dec));
+      if (!p) continue;
+      const px2 = Math.hypot(p.x - px, p.y - py);
+      const d = px2 - Math.max(0, limit - c.g[i]) * 1.5;
+      if (d < bestD && px2 < 22) { bestD = d; best = { cat: c, i }; bestPx = px2; }
+    }
   }
   // A deep-sky marker wins only when it is clearly nearer the click than the best star.
   if (settings.showDso && tt.years === 0) {
@@ -318,9 +400,13 @@ function pick(px: number, py: number): void {
       const dist = p ? Math.hypot(p.x - px, p.y - py) : Infinity;
       if (dist < dsoPx) { dsoPx = dist; hitDso = d; }
     }
-    if (hitDso && (best < 0 || dsoPx + 3 < bestPx)) { select(-1); selectedDso = hitDso.id; dirty = true; renderDetails(); return; }
+    if (hitDso && (!best || dsoPx + 3 < bestPx)) { select(-1); selectedDso = hitDso.id; dirty = true; renderDetails(); return; }
   }
-  select(best);
+  if (!best || best.cat === cat) { select(best ? best.i : -1); return; }
+  select(-1);
+  selTile = best;
+  dirty = true;
+  renderDetails();
 }
 
 // ---------------------------------------------------------------- input
@@ -675,6 +761,9 @@ async function start(): Promise<void> {
       dirty = true;
     });
   }
+  fetch(`${DATA}/tiles.json`).then((r) => (r.ok ? r.json() : null))
+    .then((j) => { if (j) { tileSet = new TileSet(j, TILE_BUDGET); dirty = true; } })
+    .catch(() => { /* no tiles: the site uses the single deeper band if there is one */ });
   fetch(`${DATA}/milkyway.json`).then((r) => (r.ok ? r.json() : null))
     .then((d) => { if (d) { renderer.setMilkyWay(d); dirty = true; } })
     .catch(() => { /* the glow is optional */ });
@@ -695,7 +784,8 @@ async function start(): Promise<void> {
   }
   (window as unknown as { starmap: unknown }).starmap = {
     cam, select, search: (q: string) => search(q, cat!, names),
-    get selected() { return selected; }, get gmax() { return cat?.gmax; },
+    get selected() { return selected; }, get gmax() { return Math.max(cat?.gmax ?? 0, ...[...loadedTiles.values()].map((t) => t.entry.gmax)); },
+    get tilesLoaded() { return loadedTiles.size; }, get starsDrawn() { return renderer.starCount(); },
     redraw() { dirty = true; },
     starScreen(name: string) {
       const hit = search(name, cat!, names)[0];

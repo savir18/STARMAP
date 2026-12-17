@@ -126,3 +126,25 @@ def test_preview_command(tmp_path):
     assert json.loads((out / "names.json").read_text())[0]["name"] == "Sirius"
     assert (out / "milkyway.json").exists()
     assert json.loads((out / "near.json").read_text())["hip"] == [32349]
+
+
+def test_package_command_makes_an_archive(tmp_path, capsys):
+    import tarfile
+    site = tmp_path / "site"
+    (site / "tiles" / "L1").mkdir(parents=True)
+    (site / "manifest.json").write_text('{"release": "gaiadr4"}')
+    (site / "tiles" / "L1" / "0-0.bin").write_bytes(b"\0" * 10)
+    rc = cli.main(["--data-dir", str(tmp_path), "package", "--out", str(site)])
+    archive = tmp_path / "starmap-data.tar.gz"
+    assert rc == 0 and archive.exists()
+    with tarfile.open(archive) as t:
+        assert sorted(t.getnames()) == ["manifest.json", "tiles", "tiles/L1", "tiles/L1/0-0.bin"]
+    assert "gh release" in capsys.readouterr().out
+
+
+def test_package_refuses_preview_data(tmp_path, capsys):
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "manifest.json").write_text('{"release": "hyg-preview"}')
+    assert cli.main(["--data-dir", str(tmp_path), "package", "--out", str(site)]) == 2
+    assert "preview" in capsys.readouterr().err

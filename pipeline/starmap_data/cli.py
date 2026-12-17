@@ -176,6 +176,31 @@ def cmd_constellations(args) -> int:
     return 0
 
 
+def cmd_package(args) -> int:
+    """Pack the exported site data for the GitHub "data" release the website build downloads."""
+    import tarfile
+    out = Path(args.out)
+    try:
+        release = json.loads((out / "manifest.json").read_text()).get("release", "")
+    except (OSError, ValueError):
+        print(f"no exported data in {out}: run `starmap-data all` first", file=sys.stderr)
+        return 2
+    if not str(release).startswith("gaia"):
+        print(f"{out} holds {release or 'unknown'} preview data, not Gaia: run `starmap-data all` first", file=sys.stderr)
+        return 2
+    archive = Path(args.data_dir) / "starmap-data.tar.gz"
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(archive, "w:gz") as tar:
+        for p in sorted(out.rglob("*")):
+            tar.add(p, arcname=str(p.relative_to(out)), recursive=False)
+    size = archive.stat().st_size / 1e6
+    print(f"Packed {release} star data: {archive} ({size:.0f} MB)")
+    print("Upload it so the website build picks it up (needs the GitHub CLI, `gh auth login` once):")
+    print(f"  gh release create data {archive} --title \"Star data\" --notes \"{release}\"   # first time")
+    print(f"  gh release upload data {archive} --clobber                                  # later updates")
+    return 0
+
+
 class _Tee:
     """Write to the console and keep a copy for the run report."""
     def __init__(self, stream):
@@ -217,6 +242,8 @@ def cmd_all(args) -> int:
             if rc == 0:
                 print("\n== 4. Checking the data against known stars")
                 rc = cmd_validate(args)
+        if rc == 0:
+            print("\nTo put this data on the website: starmap-data package (then the gh command it prints).")
         print("\nSend this file back so the website can switch to Gaia data:" if rc in (0, 1, 3) else "")
         print(f"  {report_path.resolve()}")
     args.data_dir.mkdir(parents=True, exist_ok=True)
@@ -249,6 +276,9 @@ def build_parser() -> argparse.ArgumentParser:
     va = sub.add_parser("validate", help="check real data against known stars and the Pleiades")
     va.add_argument("--release", default="gaiadr4")
     va.set_defaults(func=cmd_validate)
+    pk = sub.add_parser("package", help="pack exported Gaia data for the website's GitHub release")
+    pk.add_argument("--out", type=Path, default=Path("../web/public/data"))
+    pk.set_defaults(func=cmd_package)
     al = sub.add_parser("all", help="probe, pull, export and validate in one go (writes a report to send back)")
     al.add_argument("--release", default="gaiadr4")
     al.add_argument("--out", type=Path, default=Path("../web/public/data"))

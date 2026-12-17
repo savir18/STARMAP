@@ -26,7 +26,8 @@ export interface OverlayState {
   names: NameEntry[];
   constellations: ConstellationFigure[];
   years: number;
-  selected: number;
+  /** The selected star: in the base catalogue or in a sky tile. */
+  selectedRef: { cat: Catalog; i: number } | null;
   limitMag: number;
   showGrid: boolean;
   showLines: boolean;
@@ -98,9 +99,9 @@ export class Overlay {
     this.solarSystem(cam, proj, projLabel, s, labels);
     if (cam.mode === "horizon") this.horizon(cam, proj);
     if (s.showNames && s.cat) this.starLabels(cam, projLabel, s, labels);
-    if (s.selected >= 0 && s.cat) {
+    if (s.selectedRef) {
       this.selection(proj, s);
-      const p = proj(this.starPos(s.selected, s));
+      const p = proj(this.posOf(s.selectedRef.cat, s.selectedRef.i, s.years));
       if (p) labels.add({ text: starLabelText(s), x: p.x, y: p.y, priority: -1, offset: 13, font: "600 12px 'Inter', system-ui, sans-serif", colour: this.colour("sel") });
     }
     for (const l of labels.layout()) {
@@ -157,6 +158,12 @@ export class Overlay {
       for (let lon = 0; lon <= 360; lon += 1) pts.push(proj(mat3MulVec(toSky, radecToVec(lon, lat))));
       this.stroke(pts, cam, colour);
     }
+  }
+
+  private posOf(c: Catalog, i: number, years: number): Vec3 {
+    if (!years) return radecToVec(c.ra[i], c.dec[i]);
+    const p = propagate(c.ra[i], c.dec[i], c.pmra[i], c.pmdec[i], NaN, NaN, years);
+    return radecToVec(p.ra, p.dec);
   }
 
   private starPos(i: number, s: OverlayState): Vec3 {
@@ -326,7 +333,7 @@ export class Overlay {
   }
 
   private selection(proj: (v: Vec3) => Pt, s: OverlayState): void {
-    const p = proj(this.starPos(s.selected, s));
+    const p = proj(this.posOf(s.selectedRef!.cat, s.selectedRef!.i, s.years));
     if (!p) return;
     const ctx = this.ctx;
     ctx.strokeStyle = this.colour("sel");

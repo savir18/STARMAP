@@ -21,8 +21,14 @@ The short way: one command does everything and writes a report to send back.
 ```bash
 cd pipeline
 pip install -e .
-starmap-data all                   # probe, pull, export, validate -> data/run-report-gaiadr4.txt
+starmap-data all                   # probe, pull to G 12 (~3M stars), export, validate -> data/run-report-gaiadr4.txt
+starmap-data package               # packs ../web/public/data into data/starmap-data.tar.gz
+gh release create data data/starmap-data.tar.gz --title "Star data" --notes gaiadr4
 ```
+
+The exported data (about 180 MB in ~900 sky tiles) is not committed to git. The website build
+downloads it from the repo's `data` release; without one it uses the preview data in `web/preview-data/`.
+`npm run dev` shows whatever is in `web/public/data/` (your local export, or the preview).
 
 Step by step, if you prefer:
 
@@ -55,8 +61,8 @@ a 3D view of every star within 50 parsecs, star and planet search, star details,
 proper motion (±100,000 years), the Sun, Moon and planets, a Milky Way glow from star density,
 and a red night-vision mode. Keyboard: `/` search, `1`–`4` views, `c` `n` `g` `r` toggles, `space` play.
 
-Until the real Gaia pull is exported, `web/public/data/` holds **preview data** from the HYG catalogue
-(see `web/public/data/ATTRIBUTION.md`); the site shows a banner while it is in use.
+Until the real Gaia pull is exported, the site uses **preview data** from the HYG catalogue
+(`web/preview-data/`, see its `ATTRIBUTION.md`); the site shows a banner while it is in use.
 `starmap-data export` overwrites it with Gaia DR4.
 
 The site deploys to GitHub Pages from `main` (`.github/workflows/pages.yml`). Turn on Pages with
