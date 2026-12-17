@@ -19,9 +19,9 @@ def gaia_frame():
                          "dec": [r.dec for r in REFERENCE_STARS], "phot_g_mean_mag": [r.g for r in REFERENCE_STARS]})
     df = pd.concat([df, refs], ignore_index=True)
     df["source_id"] = df["source_id"].astype("int64")
-    for c, v in {"ref_epoch": 2017.5, "bp_rp": 0.8, "phot_bp_rp_excess_factor": 1.2, "duplicated_source": False,
+    for c, v in {"ref_epoch": 2017.5, "bp_rp": 0.8, "unreliable_g_photometry": False, "unreliable_astrometry": False,
                  "parallax": 5.0, "parallax_over_error": 20.0, "pmra": 0.0, "pmdec": 0.0, "radial_velocity": np.nan,
-                 "ruwe": 1.0, "astrometric_params_solved": 31}.items():
+                 "ruwe": 1.0, "astrometric_params": 95}.items():
         df[c] = v
     return df
 
@@ -35,7 +35,7 @@ class FakeArchive:
         if "TAP_SCHEMA" in adql:
             cols = [c for c in REQUIRED_GAIA_COLUMNS if c != self.missing]
             return pd.DataFrame([("gaiadr4.gaia_source", c) for c in cols] +
-                                [("gaiadr4.hipparcos2_best_neighbour", "source_id"),
+                                [("gaiadr4.dr3_neighbourhood", "source_id"), ("gaiadr3.hipparcos2_best_neighbour", "source_id"),
                                  ("public.hipparcos_newreduction", "hip")], columns=["table_name", "column_name"])
         if "TOP 1" in adql:
             return pd.DataFrame({"ref_epoch": [2017.5]})

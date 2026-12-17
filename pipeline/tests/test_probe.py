@@ -14,16 +14,16 @@ class FakeTap:
 
 
 def test_probe_reports_missing_columns():
-    cols = [c for c in REQUIRED_GAIA_COLUMNS if c != "phot_bp_rp_excess_factor"]
+    cols = [c for c in REQUIRED_GAIA_COLUMNS if c != "unreliable_astrometry"]
     rows = [("gaiadr4.gaia_source", c) for c in cols]
     report = probe_schema(FakeTap(rows), "gaiadr4")
-    assert report.missing["gaiadr4.gaia_source"] == ["phot_bp_rp_excess_factor"]
+    assert report.missing["gaiadr4.gaia_source"] == ["unreliable_astrometry"]
 
 
 def test_probe_lists_absent_table_as_missing():
     rows = [("gaiadr4.gaia_source", c) for c in REQUIRED_GAIA_COLUMNS]
     report = probe_schema(FakeTap(rows), "gaiadr4")
-    assert "gaiadr4.hipparcos2_best_neighbour" in report.missing
+    assert "gaiadr4.dr3_neighbourhood" in report.missing
     assert report.tables["gaiadr4.gaia_source"]
 
 

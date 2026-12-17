@@ -55,10 +55,13 @@ def select_sky(df: pd.DataFrame) -> tuple[pd.DataFrame, SelectionReport]:
     df = df[df[["ra", "dec", "phot_g_mean_mag"]].notna().all(axis=1)]
     rep.add("has position and G", n, len(df))
     n = len(df)
-    if "duplicated_source" in df:
+    if "duplicated_source" in df:  # DR3 only
         dup = df["duplicated_source"].fillna(False).astype(bool)
         df = df[~dup]
-    rep.add("not a duplicated source", n, len(df))
+        rep.add("not a duplicated source", n, len(df))
+    if "unreliable_g_photometry" in df:  # DR4: kept (the star is real), only counted
+        bad = df["unreliable_g_photometry"].fillna(False).astype(bool)
+        rep.steps.append(("  of which G photometry flagged unreliable", 0, int(bad.sum())))
     df = df.copy()
     df["colour_ok"] = _colour_ok(df)
     rep.steps.append(("  of which BP-RP colour trusted", 0, int(df["colour_ok"].sum())))
@@ -69,8 +72,14 @@ def select_3d(df: pd.DataFrame) -> tuple[pd.DataFrame, SelectionReport]:
     """Stars with distances good enough to place in 3D."""
     df, rep = select_sky(df)
     n = len(df)
-    df = df[df["astrometric_params_solved"].isin([31, 95])]
-    rep.add("5- or 6-parameter solution (has parallax)", n, len(df))
+    if "astrometric_params" in df:  # DR4: bit 4 = parallax solved
+        has_plx = (df["astrometric_params"].fillna(0).astype("int64") & 4) > 0
+        ok = has_plx & ~df["unreliable_astrometry"].fillna(False).astype(bool)
+        df = df[ok]
+        rep.add("has a parallax, astrometry not flagged unreliable", n, len(df))
+    else:
+        df = df[df["astrometric_params_solved"].isin([31, 95])]
+        rep.add("5- or 6-parameter solution (has parallax)", n, len(df))
     n = len(df)
     df = df[df["parallax_over_error"] > 10]
     rep.add("parallax_over_error > 10", n, len(df))

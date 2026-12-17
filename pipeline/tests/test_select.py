@@ -69,3 +69,21 @@ def test_report_renders():
     _, report = select_sky(frame(star(), star(duplicated_source=True)))
     text = str(report)
     assert "not a duplicated source" in text and "-1" in text
+
+
+def test_dr4_3d_needs_parallax_bit_and_reliable_astrometry():
+    import pandas as pd
+    from starmap_data.select import select_3d
+    df = pd.DataFrame({"source_id": [1, 2, 3, 4], "ra": [1.0] * 4, "dec": [1.0] * 4, "phot_g_mean_mag": [5.0] * 4,
+                       "bp_rp": [0.5] * 4, "parallax_over_error": [50.0] * 4, "ruwe": [1.0] * 4,
+                       "astrometric_params": [95, 3, 2079, 95],
+                       "unreliable_astrometry": [False, False, False, True], "unreliable_g_photometry": [False] * 4})
+    out, _ = select_3d(df)
+    assert out["source_id"].tolist() == [1, 3]
+
+
+def test_xmatch_slice_carries_dr3_hip_match_to_dr4():
+    from starmap_data.slices import SLICES, build_query
+    q = build_query(SLICES["gaia_hip_xmatch"], "gaiadr4")
+    assert "gaiadr3.hipparcos2_best_neighbour" in q and "gaiadr4.dr3_neighbourhood" in q
+    assert build_query(SLICES["gaia_hip_xmatch"], "gaiadr4", count=True).startswith("SELECT COUNT(*)")
