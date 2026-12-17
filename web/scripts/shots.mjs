@@ -60,6 +60,7 @@ async function run(width, height, prefix) {
   await page.screenshot({ path: `${out}/${prefix}-3c-m42.png` });
 
   await page.click('[data-view="horizon"]');
+  await page.click("#close-details").catch(() => {});
   await page.click("#tonight");
   await wait(500);
   await page.screenshot({ path: `${out}/${prefix}-4-tonight.png` });
@@ -69,6 +70,7 @@ async function run(width, height, prefix) {
   check(`${prefix}: what's up tonight`, /^Tonight from Vellore/.test(wu ?? ""), wu);
   await page.screenshot({ path: `${out}/${prefix}-4b-whatsup.png` });
 
+  await page.click("#close-details").catch(() => {});
   await page.click('[data-toggle="red"]');
   await wait(300);
   const red = await page.evaluate(() => document.body.classList.contains("red"));
@@ -78,6 +80,12 @@ async function run(width, height, prefix) {
   await wait(500);
   check(`${prefix}: red light remembered after reload`, await page.evaluate(() => document.body.classList.contains("red")));
   await page.click('[data-toggle="red"]');
+
+  await page.click("#layers-btn");
+  const layersOpen = await page.$eval("#layers", (e) => !e.hidden);
+  check(`${prefix}: layers panel opens`, layersOpen);
+  await page.screenshot({ path: `${out}/${prefix}-5b-layers.png` });
+  await page.click("#layers-btn");
 
   await page.click('[data-view="map"]');
   await page.evaluate(() => {
@@ -95,7 +103,12 @@ async function run(width, height, prefix) {
   const moved = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
   check(`${prefix}: clicking a star after time travel finds it where it moved`, moved === "Arcturus", `${moved}`);
   await page.screenshot({ path: `${out}/${prefix}-6-future.png` });
+  const timeBtnText = await page.$eval("#time-btn", (b) => b.textContent);
+  check(`${prefix}: time travel shows on its button`, /100,000/.test(timeBtnText ?? ""), timeBtnText);
+  await page.click("#close-details").catch(() => {});
+  await page.click("#time-btn");
   await page.click("#travel-reset");
+  await page.click("#time-btn");
 
   // click picking: click where Sirius is drawn
   await page.click('[data-view="planetarium"]');
