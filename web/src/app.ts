@@ -15,6 +15,7 @@ import { SpaceCamera, SpaceRenderer, parseNear, type NearStars } from "./render/
 import { drawSpaceOverlay, pickNear } from "./render/space-overlay";
 import { bodyHtml, detailsHtml, dsoHtml, helpHtml, nearHtml, tonightHtml } from "./ui/panel";
 import { hashForView, viewFromHash } from "./ui/hash";
+import { Finder } from "./ui/finder";
 import { TimeTravel } from "./astro/timetravel";
 import { parseDso, searchDso, type DeepSky } from "./data/dso";
 import { tonight } from "./astro/tonight";
@@ -153,7 +154,7 @@ function maybeLoadDeeper(): void {
 /** Screen areas covered by controls, so labels can keep clear of them. */
 function uiRects(): { x: number; y: number; w: number; h: number }[] {
   const out: { x: number; y: number; w: number; h: number }[] = [];
-  for (const sel of [".top .brand", ".top .search", ".top .views", ".dock", "#details", "#banner", "#space-hint"]) {
+  for (const sel of [".top .brand", ".top .search", ".top .views", "#find", ".finder", ".dock", "#details", "#banner", "#space-hint"]) {
     const el = document.querySelector<HTMLElement>(sel);
     if (!el || el.hidden || el.offsetParent === null) continue;
     const r = el.getBoundingClientRect();
@@ -187,7 +188,7 @@ function frame(): void {
       showGrid: settings.showGrid, showLines: settings.showLines, showNames: settings.showNames,
       showConstNames: settings.showLines && cam.fieldDeg() > 25, red: settings.red,
       bodies: tt.years === 0 ? bodies : [], selectedBody, dso, showDso: settings.showDso, selectedDso,
-      avoid: uiRects(), selectedLabel: selRef() ? starLabel(selRef()!.i, selRef()!.cat, selRef()!.cat === cat ? names : []) : "",
+      highlights: finder.matches, avoid: uiRects(), selectedLabel: selRef() ? starLabel(selRef()!.i, selRef()!.cat, selRef()!.cat === cat ? names : []) : "",
     });
     dirty = false;
     if (selRef() || selectedBody || tonightShown || selectedDso) renderDetails();
@@ -506,6 +507,14 @@ function syncToggles(): void {
 }
 document.querySelectorAll<HTMLButtonElement>("[data-toggle]").forEach((b) => b.addEventListener("click", () => toggle(b.dataset.toggle as ToggleKey)));
 
+// "Find stars" panel
+const finder = new Finder(() => cat, () => names, (i) => {
+  if (settings.view === "space") setView("planetarium");
+  select(i, true);
+}, () => { document.body.classList.toggle("finder-open", !finder.el.hidden); dirty = true; });
+document.body.appendChild(finder.el);
+$<HTMLButtonElement>("#find").addEventListener("click", () => finder.toggle());
+
 // dock panels
 function togglePanel(btn: HTMLButtonElement, panel: HTMLElement, open = panel.hidden): void {
   panel.hidden = !open;
@@ -708,6 +717,7 @@ addEventListener("keydown", (e) => {
   else if (k === "c") toggle("showLines");
   else if (k === "m") toggle("showDso");
   else if (k === "?") showHelp();
+  else if (k === "f") finder.toggle();
   else if (k === "l") togglePanel(layersBtn, layersPanel);
   else if (k === "t") togglePanel(timeBtn, timePanel);
   else if (k === "n") toggle("showNames");

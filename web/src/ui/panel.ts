@@ -125,7 +125,7 @@ export function dsoHtml(d: DeepSky, aa: { alt: number; az: number } | null): str
 
 export function helpHtml(): string {
   const keys: [string, string][] = [
-    ["/", "Search"], ["1 2 3 4", "Sky map, planetarium, tonight's sky, 3D nearby"], ["c n m g", "Constellations, names, deep sky, grid"],
+    ["/", "Search"], ["f", "Find stars by their properties"], ["1 2 3 4", "Sky map, planetarium, tonight's sky, 3D nearby"], ["c n m g", "Constellations, names, deep sky, grid"],
     ["r", "Red light"], ["l", "Layers"], ["t", "Time travel"], ["Space", "Play or pause time travel"], ["+ −", "Zoom"],
     ["Arrow keys", "Move around"], ["Esc", "Close details"], ["?", "This help"],
   ];
