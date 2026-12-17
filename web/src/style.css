@@ -157,4 +157,4 @@ body.red #details-media, body.red #wiki img { filter: grayscale(1) sepia(1) hue-
 .space-hud { position: fixed; top: 100px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; gap: 10px; align-items: center;
   background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 6px 4px 14px; font-size: .85rem; white-space: nowrap; }
 .space-hud[hidden], body:not(.mode-space) .space-hud { display: none; }
-@media (max-width: 720px) { .space-hud { top: 150px; font-size: .78rem; } }
+@media (max-width: 720px) { .space-hud { top: 178px; font-size: .78rem; } #details-media .depict { height: 104px; } }

@@ -119,7 +119,9 @@ uniform float u_s, u_dpr, u_limit;
 uniform vec2 u_res;
 out vec3 v_col;
 out float v_alpha;
+out float v_spike;
 void main() {
+  v_spike = 0.0;
   vec3 v = a_pos - u_eye;
   float z = dot(v, u_f);
   float m = a_abs + 5.0 * log(max(length(v), 0.01) / 10.0) / log(10.0);

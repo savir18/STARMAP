@@ -18,7 +18,7 @@ keep = {float(b) for b in a.bands.split(",")}
 
 if a.out.exists():
     shutil.rmtree(a.out)
-shutil.copytree(a.dist, a.out, ignore=shutil.ignore_patterns("*.bin", "ATTRIBUTION.md"))
+shutil.copytree(a.dist, a.out, ignore=shutil.ignore_patterns("*.bin", "ATTRIBUTION.md", "tiles", "tiles.json", "sw.js"))
 manifest = json.loads((a.dist / "data" / "manifest.json").read_text())
 bands = []
 for b in manifest["bands"]:

@@ -176,6 +176,7 @@ async function run(width, height, prefix) {
   await wait(400);
   const hud = await page.$eval("#space-hud span", (e) => e.textContent).catch(() => null);
   check(`${prefix}: fly to Sirius`, /At Sirius, 8\.6 light-years/.test(hud ?? ""), hud);
+  check(`${prefix}: no "Fly here" once there`, !(await page.$(".details .fly")));
   await page.screenshot({ path: `${out}/${prefix}-9c-at-sirius.png` });
   await page.click("#home");
   await page.waitForFunction(() => !window.starmap.flying, { timeout: 15000 }).catch(() => {});

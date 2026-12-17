@@ -71,7 +71,7 @@ export function bodyHtml(b: SolarBody, aa: { alt: number; az: number } | null): 
 <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>${note}`;
 }
 
-export function nearHtml(i: number, n: NearStars, name: string): string {
+export function nearHtml(i: number, n: NearStars, name: string, here = false): string {
   const x = n.xyz[3 * i], y = n.xyz[3 * i + 1], z = n.xyz[3 * i + 2];
   const pc = Math.hypot(x, y, z), ly = pc * 3.26156;
   const lum = Math.pow(10, (4.83 - n.absmag[i]) / 2.5);
@@ -87,7 +87,7 @@ export function nearHtml(i: number, n: NearStars, name: string): string {
   ];
   if (n.hip[i] > 0) rows.push(["Hipparcos", `HIP ${n.hip[i]}`]);
   return `<h2>${esc(name)}</h2><div class="sub">Within 50 parsecs of the Sun</div>
-<button class="fly" data-action="fly">Fly here ✦</button>
+${here ? "" : `<button class="fly" data-action="fly">Fly here ✦</button>`}
 <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>`;
 }
 
