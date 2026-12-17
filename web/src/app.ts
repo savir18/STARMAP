@@ -1,6 +1,6 @@
 import { deeperBand, isPreview, loadCatalog, loadManifest, type Catalog, type Manifest } from "./data/catalog";
 import { SkyIndex } from "./data/index";
-import { parseNames, search, type NameEntry } from "./data/search";
+import { parseNames, search, starLabel, type NameEntry } from "./data/search";
 import { altAz } from "./astro/time";
 import { solarSystem, type SolarBody } from "./astro/planets";
 import { propagate } from "./astro/motion";
@@ -139,6 +139,18 @@ function maybeLoadDeeper(): void {
     .finally(() => { upgrading = false; });
 }
 
+/** Screen areas covered by controls, so labels can keep clear of them. */
+function uiRects(): { x: number; y: number; w: number; h: number }[] {
+  const out: { x: number; y: number; w: number; h: number }[] = [];
+  for (const sel of [".top .brand", ".top .search", ".top .views", ".dock", "#details", "#banner", "#space-hint"]) {
+    const el = document.querySelector<HTMLElement>(sel);
+    if (!el || el.hidden || el.offsetParent === null) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width && r.height) out.push({ x: r.left - 4, y: r.top - 4, w: r.width + 8, h: r.height + 8 });
+  }
+  return out;
+}
+
 function frame(): void {
   if (playing) { travel = Math.max(-100000, Math.min(100000, travel + 400)); syncTravelUi(); dirty = true; }
   if (followNow && cam.mode === "horizon") {
@@ -149,7 +161,7 @@ function frame(): void {
     const dpr = glCanvas.width / Math.max(1, innerWidth);
     space.draw(spaceCam, dpr, settings.red);
     const ctx = ovCanvas.getContext("2d")!;
-    drawSpaceOverlay(ctx, spaceCam, near, (i) => (settings.showNames ? nearName(i) : null), nearSelected, settings.red, dpr);
+    drawSpaceOverlay(ctx, spaceCam, near, (i) => (settings.showNames ? nearName(i) : null), nearSelected, settings.red, dpr, uiRects());
     dirty = false;
   } else if (dirty && cat) {
     maybeLoadDeeper();
@@ -162,6 +174,7 @@ function frame(): void {
       showGrid: settings.showGrid, showLines: settings.showLines, showNames: settings.showNames,
       showConstNames: settings.showLines && cam.fieldDeg() > 25, red: settings.red,
       bodies: travel === 0 ? bodies : [], selectedBody, dso, showDso: settings.showDso, selectedDso,
+      avoid: uiRects(), selectedLabel: selected >= 0 ? starLabel(selected, cat, names) : "",
     });
     dirty = false;
     if (selected >= 0 || selectedBody || tonightShown || selectedDso) renderDetails();
@@ -196,6 +209,7 @@ async function ensureNear(): Promise<void> {
 
 function renderDetails(): void {
   const panel = $<HTMLElement>("#details");
+  queueMicrotask(() => document.body.classList.toggle("has-details", !panel.hidden));
   if (tonightShown && settings.view === "horizon") {
     if ($<HTMLElement>("#details-body").innerHTML !== tonightShown) $<HTMLElement>("#details-body").innerHTML = tonightShown;
     panel.hidden = false;
@@ -306,7 +320,10 @@ const pointers = new Map<number, { x: number; y: number }>();
 let downAt: { x: number; y: number; t: number } | null = null;
 let pinchDist = 0;
 
+const hideHint = () => document.getElementById("space-hint")?.remove();
+setTimeout(hideHint, 9000);
 glCanvas.addEventListener("pointerdown", (e) => {
+  if (settings.view === "space") setTimeout(hideHint, 1500);
   glCanvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 1) downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
@@ -392,6 +409,17 @@ function syncToggles(): void {
 }
 document.querySelectorAll<HTMLButtonElement>("[data-toggle]").forEach((b) => b.addEventListener("click", () => toggle(b.dataset.toggle as ToggleKey)));
 
+// dock panels
+function togglePanel(btn: HTMLButtonElement, panel: HTMLElement, open = panel.hidden): void {
+  panel.hidden = !open;
+  btn.setAttribute("aria-expanded", String(open));
+  dirty = true;
+}
+const layersBtn = $<HTMLButtonElement>("#layers-btn"), layersPanel = $<HTMLElement>("#layers");
+const timeBtn = $<HTMLButtonElement>("#time-btn"), timePanel = $<HTMLElement>("#timepanel");
+layersBtn.addEventListener("click", () => togglePanel(layersBtn, layersPanel));
+timeBtn.addEventListener("click", () => togglePanel(timeBtn, timePanel));
+
 // place and time
 const when = $<HTMLInputElement>("#when");
 function toLocalInput(d: Date): string {
@@ -446,6 +474,8 @@ function syncTravelUi(): void {
   const v = Math.sign(travel) * Math.round(Math.cbrt(Math.abs(travel) / 100000) * 100);
   if (Number(travelInput.value) !== v) travelInput.value = String(v);
   $<HTMLButtonElement>("#play").textContent = playing ? "❚❚" : "▶";
+  const tb = document.querySelector<HTMLButtonElement>("#time-btn");
+  if (tb) tb.textContent = travel ? `Time: ${label.textContent}` : "Time travel";
 }
 travelInput.addEventListener("input", () => { travel = sliderToYears(Number(travelInput.value)); syncTravelUi(); dirty = true; });
 $<HTMLButtonElement>("#play").addEventListener("click", () => { playing = !playing; if (playing && travel >= 100000) travel = 0; syncTravelUi(); });
@@ -568,6 +598,8 @@ addEventListener("keydown", (e) => {
   else if (k === "4") setView("space");
   else if (k === "c") toggle("showLines");
   else if (k === "m") toggle("showDso");
+  else if (k === "l") togglePanel(layersBtn, layersPanel);
+  else if (k === "t") togglePanel(timeBtn, timePanel);
   else if (k === "n") toggle("showNames");
   else if (k === "g") toggle("showGrid");
   else if (k === "r") toggle("red");
@@ -608,8 +640,15 @@ async function start(): Promise<void> {
   status.textContent = "";
   if (isPreview(cat.release)) {
     const b = $<HTMLDivElement>("#banner");
-    b.innerHTML = `Preview data<span class="long"> (HYG catalogue: Hipparcos, Yale, Gliese)</span>, not Gaia.<span class="long"> Real Gaia DR4 data coming soon.</span>`;
-    b.hidden = false;
+    $<HTMLSpanElement>("#banner-text").innerHTML = `Preview data<span class="long"> (HYG catalogue)</span>, not Gaia yet`;
+    let dismissed = false;
+    try { dismissed = sessionStorage.getItem("starmap.banner") === "hidden"; } catch { /* ignore */ }
+    b.hidden = dismissed;
+    $<HTMLButtonElement>("#banner-close").addEventListener("click", () => {
+      b.hidden = true;
+      try { sessionStorage.setItem("starmap.banner", "hidden"); } catch { /* ignore */ }
+      dirty = true;
+    });
   }
   fetch(`${DATA}/milkyway.json`).then((r) => (r.ok ? r.json() : null))
     .then((d) => { if (d) { renderer.setMilkyWay(d); dirty = true; } })

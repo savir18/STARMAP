@@ -1,8 +1,10 @@
 import { apparentMagFrom, type NearStars, type SpaceCamera } from "./space";
+import { LabelPlacer, type Rect } from "./labels";
 
 /** Rings, the Sun, the galactic-centre pointer, names and the selection ring for the 3D view. */
 export function drawSpaceOverlay(ctx: CanvasRenderingContext2D, cam: SpaceCamera, near: NearStars | null,
-                                 nameOf: (i: number) => string | null, selected: number, red: boolean, dpr: number): void {
+                                 nameOf: (i: number) => string | null, selected: number, red: boolean, dpr: number,
+                                 avoid: Rect[] = []): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cam.width, cam.height);
   const ink = (a: number) => (red ? `rgba(230,60,60,${a})` : `rgba(150,180,240,${a})`);
@@ -38,28 +40,22 @@ export function drawSpaceOverlay(ctx: CanvasRenderingContext2D, cam: SpaceCamera
   }
   if (!near) return;
   const eye = cam.eye();
-  const placed: [number, number, number, number][] = [];
-  const cands: { i: number; m: number; x: number; y: number; name: string }[] = [];
+  const font = "12px 'Inter', system-ui, sans-serif";
+  const labels = new LabelPlacer(cam.width, cam.height, (t) => { ctx.font = font; return ctx.measureText(t).width; },
+    avoid, Math.max(8, Math.round((cam.width * cam.height) / 22000)));
   for (let i = 0; i < near.count; i++) {
-    const name = nameOf(i);
+    const name = i === selected ? nameOf(i) ?? "" : nameOf(i);
     if (!name) continue;
     const x = near.xyz[3 * i], y = near.xyz[3 * i + 1], z = near.xyz[3 * i + 2];
     const p = cam.project([x, y, z]);
     if (!p || p.x < 0 || p.y < 0 || p.x > cam.width || p.y > cam.height) continue;
     const m = apparentMagFrom(near.absmag[i], Math.hypot(x - eye[0], y - eye[1], z - eye[2]));
-    if (m > 6) continue;
-    cands.push({ i, m, x: p.x, y: p.y, name });
+    if (m > 4 && i !== selected) continue;
+    labels.add({ text: name, x: p.x, y: p.y, priority: i === selected ? -1 : m, font });
   }
-  cands.sort((p, q) => p.m - q.m);
-  ctx.font = "12px 'Inter', system-ui, sans-serif";
   ctx.fillStyle = red ? "rgba(230,60,60,.85)" : "rgba(225,232,255,.85)";
-  for (const c of cands) {
-    const w = ctx.measureText(c.name).width;
-    const box: [number, number, number, number] = [c.x + 6, c.y - 14, w + 4, 16];
-    if (placed.some((q) => box[0] < q[0] + q[2] && box[0] + box[2] > q[0] && box[1] < q[1] + q[3] && box[1] + box[3] > q[1])) continue;
-    placed.push(box);
-    ctx.fillText(c.name, c.x + 7, c.y - 3);
-  }
+  ctx.font = font;
+  for (const l of labels.layout()) ctx.fillText(l.text, l.x + 1, l.y + 11);
   if (selected >= 0 && selected < near.count) {
     const p = cam.project([near.xyz[3 * selected], near.xyz[3 * selected + 1], near.xyz[3 * selected + 2]]);
     if (p) {

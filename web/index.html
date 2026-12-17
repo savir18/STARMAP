@@ -28,7 +28,7 @@
     </nav>
   </header>
 
-  <div id="banner" class="banner" hidden></div>
+  <div id="banner" class="banner" hidden><span id="banner-text"></span><button id="banner-close" aria-label="Hide this notice">×</button></div>
   <div id="status" class="status" role="status">Loading stars…</div>
 
   <aside id="details" class="details" hidden aria-live="polite">
@@ -37,33 +37,37 @@
   </aside>
 
   <section class="dock">
-    <div class="row toggles">
+    <div class="row toggles" id="layers" hidden>
       <button data-toggle="showLines" title="Constellation lines (c)" class="sky-only">Constellations</button>
       <button data-toggle="showNames" title="Star names (n)">Names</button>
       <button data-toggle="showDso" title="Messier objects: galaxies, clusters, nebulae (m)" class="sky-only">Deep sky</button>
       <button data-toggle="showGrid" title="Grid, ecliptic, galactic plane (g)" class="sky-only">Grid</button>
       <button data-toggle="galactic" title="Galactic coordinates" class="frame-only">Galactic</button>
-      <button data-toggle="red" title="Red light for observing (r)">Red light</button>
     </div>
-    <div class="row place horizon-only">
-      <select id="city" aria-label="Place">
-        <option value="12.9165,79.1325">Vellore</option>
-        <option value="13.0827,80.2707">Chennai</option>
-        <option value="12.9716,77.5946">Bengaluru</option>
-        <option value="28.6139,77.2090">Delhi</option>
-        <option value="19.0760,72.8777">Mumbai</option>
-        <option value="geo">Use my location</option>
-      </select>
-      <input id="when" type="datetime-local" aria-label="Date and time" />
-      <button id="now">Now</button>
-      <button id="tonight">Tonight 9 pm</button>
-      <button id="whatsup">What's up tonight?</button>
-    </div>
-    <div class="row time sky-only">
+    <div class="row time sky-only" id="timepanel" hidden>
       <button id="play" aria-label="Play time travel" title="Play (space)">▶</button>
       <input id="travel" type="range" min="-100" max="100" value="0" step="1" aria-label="Time travel" />
       <span id="travel-label" class="travel-label">Today</span>
       <button id="travel-reset" title="Back to today">Reset</button>
+    </div>
+    <div class="row main">
+      <button id="layers-btn" aria-expanded="false" aria-controls="layers">Layers</button>
+      <button id="time-btn" class="sky-only" aria-expanded="false" aria-controls="timepanel">Time travel</button>
+      <span class="place horizon-only">
+        <select id="city" aria-label="Place">
+          <option value="12.9165,79.1325">Vellore</option>
+          <option value="13.0827,80.2707">Chennai</option>
+          <option value="12.9716,77.5946">Bengaluru</option>
+          <option value="28.6139,77.2090">Delhi</option>
+          <option value="19.0760,72.8777">Mumbai</option>
+          <option value="geo">Use my location</option>
+        </select>
+        <input id="when" type="datetime-local" aria-label="Date and time" />
+        <button id="now">Now</button>
+        <button id="tonight" title="Tonight at 9 pm">9 pm</button>
+        <button id="whatsup">What's up?</button>
+      </span>
+      <button data-toggle="red" title="Red light for observing (r)">Red light</button>
     </div>
   </section>
 

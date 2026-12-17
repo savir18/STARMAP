@@ -2,6 +2,11 @@ import type { Catalog } from "../data/catalog";
 import type { NameEntry } from "../data/search";
 import type { SolarBody } from "../astro/planets";
 import type { DeepSky } from "../data/dso";
+import { LabelPlacer, type Rect } from "./labels";
+
+const STAR_FONT = "12px 'Inter', system-ui, sans-serif";
+const CONST_FONT = "500 10px 'Inter', system-ui, sans-serif";
+const starLabelText = (s: OverlayState) => s.selectedLabel;
 import { mat3MulVec, mat3Transpose, EQ_TO_GAL, type Mat3 } from "../astro/galactic";
 import { propagate } from "../astro/motion";
 import { DEG, angSepDeg, normalize, radecToVec, type Vec3 } from "../astro/vec";
@@ -30,6 +35,10 @@ export interface OverlayState {
   red: boolean;
   bodies: SolarBody[];
   selectedBody: string;
+  /** Screen areas covered by controls; labels avoid them. */
+  avoid: Rect[];
+  /** Label for the selected star. */
+  selectedLabel: string;
   dso: DeepSky[];
   showDso: boolean;
   selectedDso: string;
@@ -56,8 +65,8 @@ export class Overlay {
         gal: "rgba(140,0,0,.45)", label: "rgba(230,60,60,.85)", const: "rgba(190,40,40,.6)",
         horizon: "rgba(220,40,40,.9)", sel: "rgba(255,60,60,1)", sun: "rgba(255,80,80,1)" }[kind];
     }
-    return { grid: "rgba(110,140,200,.22)", line: "rgba(120,170,255,.5)", ecl: "rgba(240,200,90,.45)",
-      gal: "rgba(200,140,255,.35)", label: "rgba(225,232,255,.9)", const: "rgba(150,180,240,.55)",
+    return { grid: "rgba(110,140,200,.22)", line: "rgba(120,170,255,.28)", ecl: "rgba(240,200,90,.45)",
+      gal: "rgba(200,140,255,.35)", label: "rgba(225,232,255,.9)", const: "rgba(150,180,240,.45)",
       horizon: "rgba(160,220,170,.95)", sel: "rgba(255,210,90,1)", sun: "rgba(255,220,100,1)" }[kind];
   }
   private redMode = false;
@@ -80,13 +89,25 @@ export class Overlay {
       const g2e = mat3Transpose(EQ_TO_GAL);
       this.circle(proj, cam, (t) => mat3MulVec(g2e, [Math.cos(t), Math.sin(t), 0]), this.colour("gal"), [2, 4]);
     }
+    const area = cam.width * cam.height;
+    const labels = new LabelPlacer(cam.width, cam.height, (t, font) => { ctx.font = font ?? STAR_FONT; return ctx.measureText(t).width; },
+      s.avoid, Math.max(8, Math.round(area / 16000)));
     if (s.showLines && s.cat) this.constellationLines(cam, proj, s);
-    if (s.showConstNames && cam.effectiveFieldDeg() < 250) this.constellationNames(cam, projLabel, s);
-    if (s.showDso) this.deepSky(cam, projLabel, s);
-    this.solarSystem(cam, proj, projLabel, s);
+    if (s.showConstNames && cam.effectiveFieldDeg() < 200) this.constellationNames(cam, projLabel, s, labels);
+    if (s.showDso) this.deepSky(cam, projLabel, s, labels);
+    this.solarSystem(cam, proj, projLabel, s, labels);
     if (cam.mode === "horizon") this.horizon(cam, proj);
-    if (s.showNames && s.cat) this.starLabels(cam, projLabel, s);
-    if (s.selected >= 0 && s.cat) this.selection(proj, s);
+    if (s.showNames && s.cat) this.starLabels(cam, projLabel, s, labels);
+    if (s.selected >= 0 && s.cat) {
+      this.selection(proj, s);
+      const p = proj(this.starPos(s.selected, s));
+      if (p) labels.add({ text: starLabelText(s), x: p.x, y: p.y, priority: -1, offset: 13, font: "600 12px 'Inter', system-ui, sans-serif", colour: this.colour("sel") });
+    }
+    for (const l of labels.layout()) {
+      ctx.font = l.font ?? STAR_FONT;
+      ctx.fillStyle = l.colour ?? this.colour("label");
+      ctx.fillText(l.text, l.x + 1, l.y + 11);
+    }
   }
 
   private stroke(points: Pt[], cam: Camera, colour: string, dash: number[] = [], width = 1): void {
@@ -162,24 +183,20 @@ export class Overlay {
             pts.push(proj(normalize([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t])));
           }
           // shorten the ends so lines don't run through the star discs
-          this.stroke(pts, cam, colour, [], 1);
+          this.stroke(pts, cam, colour, [], 0.9);
         }
       });
     }
   }
 
-  private constellationNames(cam: Camera, proj: (v: Vec3) => Pt, s: OverlayState): void {
-    const ctx = this.ctx;
-    ctx.font = "500 11px 'Inter', system-ui, sans-serif";
-    ctx.fillStyle = this.colour("const");
-    ctx.textAlign = "center";
+  private constellationNames(cam: Camera, proj: (v: Vec3) => Pt, s: OverlayState, labels: LabelPlacer): void {
     for (const f of s.constellations) {
       if (!f.label) continue;
       const p = proj(radecToVec(f.label[0], f.label[1]));
       if (!p || p.x < 0 || p.y < 0 || p.x > cam.width || p.y > cam.height) continue;
-      ctx.fillText(f.name.toUpperCase(), p.x, p.y);
+      labels.add({ text: f.name.toUpperCase(), x: p.x, y: p.y + 6, priority: 300, offset: 0,
+        font: CONST_FONT, colour: this.colour("const") });
     }
-    ctx.textAlign = "start";
   }
 
   private horizon(cam: Camera, proj: (v: Vec3) => Pt): void {
@@ -212,10 +229,13 @@ export class Overlay {
     ctx.textAlign = "start";
   }
 
-  private solarSystem(cam: Camera, proj: (v: Vec3) => Pt, projLabel: (v: Vec3) => Pt, s: OverlayState): void {
+  private solarSystem(cam: Camera, proj: (v: Vec3) => Pt, projLabel: (v: Vec3) => Pt, s: OverlayState, labels: LabelPlacer): void {
     const ctx = this.ctx;
     const sun = s.bodies.find((b) => b.name === "Sun");
+    const wide = cam.effectiveFieldDeg() > 60;
     for (const b of [...s.bodies].reverse()) {
+      // Uranus and Neptune are invisible to the eye: only show them when zoomed in or selected.
+      if (wide && b.mag > 5.5 && b.name !== s.selectedBody) continue;
       const v = radecToVec(b.ra, b.dec);
       const p = proj(v);
       if (!p || p.x < -30 || p.y < -30 || p.x > cam.width + 30 || p.y > cam.height + 30) continue;
@@ -233,39 +253,41 @@ export class Overlay {
         ctx.fillStyle = this.redMode ? "rgba(255,80,80,1)" : PLANET_COLOURS[b.name] ?? "#fff";
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); ctx.fill();
       }
+      ctx.globalAlpha = 1;
       if (visible) {
-        ctx.font = "600 12px 'Inter', system-ui, sans-serif";
-        ctx.fillStyle = this.colour("sun");
-        ctx.fillText(b.name, p.x + 10, p.y - 8);
+        const big = b.name === "Sun" || b.name === "Moon";
+        labels.add({ text: b.name, x: p.x, y: p.y, priority: big ? 0 : 10 + b.mag, offset: big ? 11 : 7,
+          font: "600 12px 'Inter', system-ui, sans-serif", colour: this.colour("sun") });
       }
       if (b.name === s.selectedBody) {
         ctx.strokeStyle = this.colour("sel");
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, 2 * Math.PI); ctx.stroke();
       }
-      ctx.globalAlpha = 1;
     }
   }
 
-  private deepSky(cam: Camera, projLabel: (v: Vec3) => Pt, s: OverlayState): void {
+  private deepSky(cam: Camera, projLabel: (v: Vec3) => Pt, s: OverlayState, labels: LabelPlacer): void {
     const ctx = this.ctx;
-    const colour = this.redMode ? "rgba(220,60,60,.8)" : "rgba(120,220,190,.75)";
-    const showLabels = cam.effectiveFieldDeg() < 200;
+    const colour = this.redMode ? "rgba(220,60,60,.75)" : "rgba(120,220,190,.7)";
+    const f = cam.effectiveFieldDeg();
+    // Zoomed out, show only the showpieces; zoom in to see them all.
+    const magLimit = f > 120 ? 5 : f > 60 ? 7 : 99;
     ctx.strokeStyle = colour;
-    ctx.fillStyle = colour;
-    ctx.lineWidth = 1.2;
-    ctx.font = "10px 'Inter', system-ui, sans-serif";
+    ctx.lineWidth = 1.1;
     for (const d of s.dso) {
+      if ((d.mag ?? 99) > magLimit && d.id !== s.selectedDso) continue;
       const p = projLabel(radecToVec(d.ra, d.dec));
       if (!p || p.x < -10 || p.y < -10 || p.x > cam.width + 10 || p.y > cam.height + 10) continue;
       ctx.beginPath();
-      if (d.kind === "galaxy") ctx.ellipse(p.x, p.y, 6, 3, -0.5, 0, 2 * Math.PI);
-      else if (d.kind.startsWith("nebula") || d.kind.includes("nebula") || d.kind.includes("remnant")) ctx.rect(p.x - 4, p.y - 4, 8, 8);
-      else if (d.kind === "globular cluster") { ctx.arc(p.x, p.y, 4.5, 0, 2 * Math.PI); ctx.moveTo(p.x - 4.5, p.y); ctx.lineTo(p.x + 4.5, p.y); ctx.moveTo(p.x, p.y - 4.5); ctx.lineTo(p.x, p.y + 4.5); }
-      else { ctx.setLineDash([2, 2]); ctx.arc(p.x, p.y, 5, 0, 2 * Math.PI); }
+      if (d.kind === "galaxy") ctx.ellipse(p.x, p.y, 5, 2.5, -0.5, 0, 2 * Math.PI);
+      else if (d.kind.includes("nebula") || d.kind.includes("remnant")) ctx.rect(p.x - 3.5, p.y - 3.5, 7, 7);
+      else if (d.kind === "globular cluster") { ctx.arc(p.x, p.y, 4, 0, 2 * Math.PI); ctx.moveTo(p.x - 4, p.y); ctx.lineTo(p.x + 4, p.y); ctx.moveTo(p.x, p.y - 4); ctx.lineTo(p.x, p.y + 4); }
+      else { ctx.setLineDash([2, 2]); ctx.arc(p.x, p.y, 4.5, 0, 2 * Math.PI); }
       ctx.stroke();
       ctx.setLineDash([]);
-      if (showLabels || (d.mag !== null && d.mag < 5)) ctx.fillText(d.id, p.x + 7, p.y + 10);
+      const text = f > 60 && d.name !== d.id ? d.name : d.id;
+      labels.add({ text, x: p.x, y: p.y, priority: 200 + (d.mag ?? 10), font: "10px 'Inter', system-ui, sans-serif", colour });
       if (d.id === s.selectedDso) {
         ctx.strokeStyle = this.colour("sel");
         ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, 2 * Math.PI); ctx.stroke();
@@ -291,22 +313,15 @@ export class Overlay {
     ctx.restore();
   }
 
-  private starLabels(cam: Camera, proj: (v: Vec3) => Pt, s: OverlayState): void {
-    const ctx = this.ctx, c = s.cat!;
-    ctx.font = "12px 'Inter', system-ui, sans-serif";
-    ctx.fillStyle = this.colour("label");
-    const placed: [number, number, number, number][] = [];
+  private starLabels(cam: Camera, proj: (v: Vec3) => Pt, s: OverlayState, labels: LabelPlacer): void {
+    const c = s.cat!;
     const f = cam.effectiveFieldDeg();
-    const cutoff = Math.min(s.limitMag - 1.5, f > 250 ? 0.6 : f > 120 ? 1.6 : f > 60 ? 2.6 : 4.5);
-    const sorted = s.names.filter((n) => n.name && c.g[n.index] <= cutoff).sort((a, b) => c.g[a.index] - c.g[b.index]);
-    for (const n of sorted) {
+    const cutoff = Math.min(s.limitMag - 1.5, f > 250 ? 0.5 : f > 120 ? 1.3 : f > 60 ? 2.3 : f > 25 ? 3.5 : 5);
+    for (const n of s.names) {
+      if (!n.name || c.g[n.index] > cutoff) continue;
       const p = proj(this.starPos(n.index, s));
       if (!p || p.x < 0 || p.y < 0 || p.x > cam.width || p.y > cam.height) continue;
-      const w = ctx.measureText(n.name).width;
-      const box: [number, number, number, number] = [p.x + 6, p.y - 14, w + 4, 16];
-      if (placed.some((b) => box[0] < b[0] + b[2] && box[0] + box[2] > b[0] && box[1] < b[1] + b[3] && box[1] + box[3] > b[1])) continue;
-      placed.push(box);
-      ctx.fillText(n.name, p.x + 7, p.y - 3);
+      labels.add({ text: n.name, x: p.x, y: p.y, priority: 50 + c.g[n.index], font: STAR_FONT, colour: this.colour("label") });
     }
   }
 

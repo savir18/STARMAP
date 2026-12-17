@@ -28,7 +28,7 @@ export class Camera {
     this.mode = mode;
     if (mode === "map") { this.mapScale = 1; this.mapOffsetY = 0; }
     if (mode === "planetarium") { this.fovDeg = 90; }
-    if (mode === "horizon") { this.fovDeg = 120; this.centre = { lon: -180, lat: 25 }; }
+    if (mode === "horizon") { this.fovDeg = 120; this.centre = { lon: -180, lat: 35 }; }
   }
 
   resize(width: number, height: number): void { this.width = width; this.height = height; }
