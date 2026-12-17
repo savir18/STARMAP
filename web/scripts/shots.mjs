@@ -169,6 +169,16 @@ async function run(width, height, prefix) {
   await wait(400);
   const nearTitle = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
   check(`${prefix}: search selects Sirius in 3D`, nearTitle === "Sirius", nearTitle);
+  await page.click(".details .fly");
+  await wait(1200);
+  await page.screenshot({ path: `${out}/${prefix}-9b-warp.png` });
+  await page.waitForFunction(() => !window.starmap.flying, { timeout: 15000 }).catch(() => {});
+  await wait(400);
+  const hud = await page.$eval("#space-hud span", (e) => e.textContent).catch(() => null);
+  check(`${prefix}: fly to Sirius`, /At Sirius, 8\.6 light-years/.test(hud ?? ""), hud);
+  await page.screenshot({ path: `${out}/${prefix}-9c-at-sirius.png` });
+  await page.click("#home");
+  await page.waitForFunction(() => !window.starmap.flying, { timeout: 15000 }).catch(() => {});
   await page.screenshot({ path: `${out}/${prefix}-9-space-sirius.png` });
   await page.click('[data-view="map"]');
 }

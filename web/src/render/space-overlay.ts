@@ -4,7 +4,7 @@ import { LabelPlacer, type Rect } from "./labels";
 /** Rings, the Sun, the galactic-centre pointer, names and the selection ring for the 3D view. */
 export function drawSpaceOverlay(ctx: CanvasRenderingContext2D, cam: SpaceCamera, near: NearStars | null,
                                  nameOf: (i: number) => string | null, selected: number, red: boolean, dpr: number,
-                                 avoid: Rect[] = []): void {
+                                 avoid: Rect[] = [], warp = 0): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cam.width, cam.height);
   const ink = (a: number) => (red ? `rgba(230,60,60,${a})` : `rgba(150,180,240,${a})`);
@@ -40,6 +40,46 @@ export function drawSpaceOverlay(ctx: CanvasRenderingContext2D, cam: SpaceCamera
   }
   if (!near) return;
   const eye = cam.eye();
+  if (warp > 0.03) {
+    // stars streak past during the jump
+    const cx = cam.width / 2, cy = cam.height / 2;
+    ctx.lineCap = "round";
+    for (let i = 0; i < near.count; i++) {
+      const x = near.xyz[3 * i], y = near.xyz[3 * i + 1], z = near.xyz[3 * i + 2];
+      const m = apparentMagFrom(near.absmag[i], Math.hypot(x - eye[0], y - eye[1], z - eye[2]));
+      if (m > 7) continue;
+      const p = cam.project([x, y, z]);
+      if (!p) continue;
+      const len = warp * 0.35;
+      const rgb = near.rgb[i];
+      ctx.strokeStyle = red ? `rgba(255,70,70,${0.5 * warp})` : `rgba(${(rgb >> 16) & 255},${(rgb >> 8) & 255},${rgb & 255},${0.55 * warp})`;
+      ctx.lineWidth = Math.max(0.6, 2.2 - m * 0.25);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + (p.x - cx) * len, p.y + (p.y - cy) * len); ctx.stroke();
+    }
+  }
+  // stars that are very bright from where the camera is (e.g. after flying to one) get a big glow
+  for (let i = 0; i < near.count; i++) {
+    const x = near.xyz[3 * i], y = near.xyz[3 * i + 1], z = near.xyz[3 * i + 2];
+    const dx = x - eye[0], dy = y - eye[1], dz = z - eye[2];
+    if (dx * dx + dy * dy + dz * dz > 25) continue;
+    const m = apparentMagFrom(near.absmag[i], Math.hypot(dx, dy, dz));
+    if (m > -1.5) continue;
+    const p = cam.project([x, y, z]);
+    if (!p) continue;
+    const rgb = near.rgb[i];
+    const col = red ? "255,70,70" : `${(rgb >> 16) & 255},${(rgb >> 8) & 255},${rgb & 255}`;
+    const R = Math.min(140, 10 * Math.pow(10, -0.2 * (m + 1.5)));
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.12, `rgba(${col},0.9)`);
+    g.addColorStop(0.4, `rgba(${col},0.25)`);
+    g.addColorStop(1, `rgba(${col},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 2 * Math.PI); ctx.fill();
+    ctx.strokeStyle = `rgba(${col},0.35)`;      // soft diffraction spikes
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(p.x - R * 1.4, p.y); ctx.lineTo(p.x + R * 1.4, p.y); ctx.moveTo(p.x, p.y - R * 1.4); ctx.lineTo(p.x, p.y + R * 1.4); ctx.stroke();
+  }
   const font = "12px 'Inter', system-ui, sans-serif";
   const labels = new LabelPlacer(cam.width, cam.height, (t) => { ctx.font = font; return ctx.measureText(t).width; },
     avoid, Math.max(8, Math.round((cam.width * cam.height) / 22000)));

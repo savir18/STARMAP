@@ -87,6 +87,7 @@ export function nearHtml(i: number, n: NearStars, name: string): string {
   ];
   if (n.hip[i] > 0) rows.push(["Hipparcos", `HIP ${n.hip[i]}`]);
   return `<h2>${esc(name)}</h2><div class="sub">Within 50 parsecs of the Sun</div>
+<button class="fly" data-action="fly">Fly here ✦</button>
 <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>`;
 }
 
@@ -127,7 +128,7 @@ export function helpHtml(): string {
   const keys: [string, string][] = [
     ["/", "Search"], ["f", "Find stars by their properties"], ["1 2 3 4", "Sky map, planetarium, tonight's sky, 3D nearby"], ["c n m g", "Constellations, names, deep sky, grid"],
     ["r", "Red light"], ["l", "Layers"], ["t", "Time travel"], ["Space", "Play or pause time travel"], ["+ −", "Zoom"],
-    ["Arrow keys", "Move around"], ["Esc", "Close details"], ["?", "This help"],
+    ["Arrow keys", "Move around"], ["w s", "3D: travel forwards or back"], ["Double-click", "3D: fly to a star"], ["Esc", "Close details"], ["?", "This help"],
   ];
   return `<h2>Using StarMap</h2><div class="sub">Drag to move, scroll or pinch to zoom, tap a star for details.</div>
 <dl>${keys.map(([k, v]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(v)}</dd>`).join("")}</dl>

@@ -24,7 +24,7 @@ describe("space camera", () => {
     c.orbit(0, 1e6);
     expect(c.pitch).toBeLessThanOrEqual(89);
     c.zoom(1e6);
-    expect(c.dist).toBeGreaterThanOrEqual(1);
+    expect(c.dist).toBeGreaterThanOrEqual(0.05);
     c.zoom(1e-6);
     expect(c.dist).toBeLessThanOrEqual(200);
   });
@@ -61,5 +61,34 @@ describe("picking in 3D", () => {
     const p = c.project([10, 0, 0])!;
     expect(pickNear(c, near, p.x, p.y)).toBe(1);
     expect(pickNear(c, near, p.x + 200, p.y + 200)).toBe(-1);
+  });
+});
+
+describe("flying to a star", () => {
+  it("keeps the camera's target at the screen centre wherever it is", () => {
+    const c = new SpaceCamera(800, 600);
+    c.target = [5, -3, 2];
+    const p = c.project([5, -3, 2])!;
+    expect(p.x).toBeCloseTo(400, 6);
+    expect(p.y).toBeCloseTo(300, 6);
+  });
+  it("starts at the origin point and ends at the star", async () => {
+    const { Flight } = await import("../src/render/space");
+    const f = new Flight([0, 0, 0], 70, [2, 3, 1], 1.2, 4);
+    expect(f.at(0).target).toEqual([0, 0, 0]);
+    expect(f.at(0).dist).toBeCloseTo(70, 6);
+    const end = f.at(4);
+    expect(end.target[0]).toBeCloseTo(2, 6);
+    expect(end.dist).toBeCloseTo(1.2, 6);
+    expect(end.done).toBe(true);
+  });
+  it("speeds up then slows down, with the warp strongest mid-way", async () => {
+    const { Flight } = await import("../src/render/space");
+    const f = new Flight([0, 0, 0], 70, [10, 0, 0], 1, 4);
+    const xs = [0, 1, 2, 3, 4].map((t) => f.at(t).target[0]);
+    for (let k = 1; k < xs.length; k++) expect(xs[k]).toBeGreaterThanOrEqual(xs[k - 1]);
+    expect(f.at(2).warp).toBeGreaterThan(f.at(0.2).warp);
+    expect(f.at(2).warp).toBeGreaterThan(f.at(3.8).warp);
+    expect(f.at(0).warp).toBe(0);
   });
 });

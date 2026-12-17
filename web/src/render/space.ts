@@ -44,19 +44,23 @@ export class SpaceCamera {
   pitch = 25;
   dist = 70;
   fovy = 55;
+  /** The point the camera orbits and looks at (the Sun at first). */
+  target: Vec3 = [0, 0, 0];
   constructor(public width: number, public height: number) {}
 
   resize(w: number, h: number): void { this.width = w; this.height = h; }
 
   eye(): Vec3 {
-    const cp = Math.cos(this.pitch * DEG);
-    return [this.dist * cp * Math.cos(this.yaw * DEG), this.dist * cp * Math.sin(this.yaw * DEG), this.dist * Math.sin(this.pitch * DEG)];
+    const cp = Math.cos(this.pitch * DEG), t = this.target;
+    return [t[0] + this.dist * cp * Math.cos(this.yaw * DEG), t[1] + this.dist * cp * Math.sin(this.yaw * DEG), t[2] + this.dist * Math.sin(this.pitch * DEG)];
   }
 
   /** Right, up and forward unit vectors. */
   basis(): { r: Vec3; u: Vec3; f: Vec3 } {
-    const e = this.eye(), d = Math.hypot(...e);
-    const f: Vec3 = [-e[0] / d, -e[1] / d, -e[2] / d];
+    const e = this.eye(), t = this.target;
+    const v: Vec3 = [t[0] - e[0], t[1] - e[1], t[2] - e[2]];
+    const d = Math.hypot(...v) || 1;
+    const f: Vec3 = [v[0] / d, v[1] / d, v[2] / d];
     let r: Vec3 = [f[1], -f[0], 0]; // f × (0,0,1)
     const rn = Math.hypot(...r) || 1;
     r = [r[0] / rn, r[1] / rn, 0];
@@ -82,7 +86,27 @@ export class SpaceCamera {
     this.pitch = Math.max(-89, Math.min(89, this.pitch + dyPx * 0.3));
   }
 
-  zoom(factor: number): void { this.dist = Math.max(1, Math.min(200, this.dist / factor)); }
+  zoom(factor: number): void { this.dist = Math.max(0.05, Math.min(200, this.dist / factor)); }
+}
+
+const smooth = (x: number) => x * x * (3 - 2 * x);
+
+/**
+ * A trip from one point to another: the camera pulls back, accelerates, cruises with
+ * the stars streaking past, slows down and settles close to the destination.
+ */
+export class Flight {
+  constructor(private from: Vec3, private fromDist: number, private to: Vec3, private toDist: number, readonly seconds = 4) {}
+
+  at(t: number): { target: Vec3; dist: number; warp: number; done: boolean } {
+    const u = Math.max(0, Math.min(1, t / this.seconds));
+    const k = smooth(smooth(u)); // gentle start and finish, fast middle
+    const target = [0, 1, 2].map((i) => this.from[i] + (this.to[i] - this.from[i]) * k) as Vec3;
+    // distance eases on a log scale so near and far both feel right
+    const dist = Math.exp(Math.log(this.fromDist) + (Math.log(this.toDist) - Math.log(this.fromDist)) * smooth(u));
+    const warp = Math.sin(Math.PI * u) ** 2;
+    return { target, dist, warp: u === 0 ? 0 : warp, done: u >= 1 };
+  }
 }
 
 const SPACE_VS = `#version 300 es
