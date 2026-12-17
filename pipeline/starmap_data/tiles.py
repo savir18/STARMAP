@@ -14,7 +14,7 @@ LEVELS = {1: {"size": 15.0, "gmin": 8.0, "gmax": 10.0}, 2: {"size": 7.5, "gmin":
 
 def _cells(size: float, band: int) -> int:
     centre = -90.0 + (band + 0.5) * size
-    return max(1, round(360.0 * np.cos(np.radians(centre)) / size))
+    return max(1, int(np.floor(360.0 * np.cos(np.radians(centre)) / size + 0.5)))  # same rounding as JavaScript
 
 
 def _bands(size: float) -> int:

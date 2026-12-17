@@ -1,7 +1,7 @@
 {
   "release": "hyg-preview",
   "ref_epoch": 2000.0,
-  "created_utc": "2026-12-16T04:13:24+00:00",
+  "created_utc": "2026-12-17T12:13:53+00:00",
   "byte_order": "little",
   "bands": [
     {
@@ -15,12 +15,6 @@
       "file": "stars_g8.bin",
       "count": 41148,
       "bytes": 2510028
-    },
-    {
-      "gmax": 10.0,
-      "file": "stars_g10.bin",
-      "count": 107937,
-      "bytes": 6584157
     }
   ],
   "columns": [

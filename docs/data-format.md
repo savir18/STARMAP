@@ -53,3 +53,21 @@ const ra = new Float64Array(buf, 8 * n, n);
 ```
 
 Missing numbers are NaN. A star needs only `ra`, `dec` and `g` to be drawn.
+
+## Sky tiles (faint stars)
+
+Stars fainter than G = 8 are not in the band files. They are cut into sky tiles that the website loads
+only for the part of the sky in view, so ~3 million stars stay smooth:
+
+| Level | Stars | Tile size | Loaded when the view is narrower than |
+|---|---|---|---|
+| 1 | 8 ≤ G < 10 | 15° | about 70° |
+| 2 | 10 ≤ G < 12 | 7.5° | about 25° |
+
+`tiles.json` lists every tile: `{"levels": [{"level", "gmin", "gmax", "size_deg", "stars",
+"tiles": [{"id", "file", "count", "bytes", "centre": [ra, dec], "radius"}]}], "columns": [...]}`.
+Each tile file (`tiles/L<level>/<id>.bin`) uses the same column layout as a band file.
+
+Tile ids: the sky is cut into declination bands of the tile size; band `b` is cut into
+`max(1, floor(360 · cos(centre dec) / size + 0.5))` RA cells; the id is `"<band>-<cell>"`.
+`pipeline/starmap_data/tiles.py` and `web/src/data/tiles.ts` implement the same rule; a test checks they agree.

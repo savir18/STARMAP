@@ -35,8 +35,7 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLSh
 export class StarRenderer {
   readonly gl: WebGL2RenderingContext;
   private prog: WebGLProgram;
-  private vao: WebGLVertexArrayObject;
-  private count = 0;
+  private chunks = new Map<string, { vao: WebGLVertexArrayObject; buffers: WebGLBuffer[]; count: number }>();
   private u: Record<string, WebGLUniformLocation | null> = {};
   private skyProg: WebGLProgram;
   private skyVao: WebGLVertexArrayObject;
@@ -68,7 +67,6 @@ export class StarRenderer {
     this.prog = prog;
     for (const n of ["u_m", "u_mode", "u_k", "u_res", "u_offY", "u_years", "u_limit", "u_dpr", "u_zenith",
       "u_clipHorizon", "u_dim", "u_red", "u_sizeScale"]) this.u[n] = gl.getUniformLocation(prog, n);
-    this.vao = gl.createVertexArray()!;
     this.skyProg = link(gl, SKY_VS, SKY_FS);
     for (const n of ["u_minv", "u_mode", "u_k", "u_res", "u_dpr", "u_offY", "u_dim", "u_red", "u_tex"]) {
       this.su[n] = gl.getUniformLocation(this.skyProg, n);
@@ -76,7 +74,12 @@ export class StarRenderer {
     this.skyVao = gl.createVertexArray()!;
   }
 
-  setCatalog(cat: Catalog): void {
+  /** The always-loaded bright stars. */
+  setCatalog(cat: Catalog): void { this.setChunk("base", cat); }
+
+  /** Add or replace a group of stars (the base set or one sky tile). */
+  setChunk(key: string, cat: Catalog): void {
+    this.removeChunk(key);
     const gl = this.gl, n = cat.count;
     const pos = new Float32Array(3 * n), mu = new Float32Array(3 * n), mag = new Float32Array(n);
     const col = new Uint8Array(3 * n);
@@ -93,9 +96,12 @@ export class StarRenderer {
       const rgb = cat.rgb[i];
       col[3 * i] = (rgb >> 16) & 255; col[3 * i + 1] = (rgb >> 8) & 255; col[3 * i + 2] = rgb & 255;
     }
-    gl.bindVertexArray(this.vao);
+    const vao = gl.createVertexArray()!;
+    const buffers: WebGLBuffer[] = [];
+    gl.bindVertexArray(vao);
     const attr = (loc: number, data: ArrayBufferView, size: number, type: number, norm = false) => {
-      const b = gl.createBuffer();
+      const b = gl.createBuffer()!;
+      buffers.push(b);
       gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(loc);
@@ -106,8 +112,18 @@ export class StarRenderer {
     attr(2, mag, 1, gl.FLOAT);
     attr(3, col, 3, gl.UNSIGNED_BYTE, true);
     gl.bindVertexArray(null);
-    this.count = n;
+    this.chunks.set(key, { vao, buffers, count: n });
   }
+
+  removeChunk(key: string): void {
+    const c = this.chunks.get(key);
+    if (!c) return;
+    for (const b of c.buffers) this.gl.deleteBuffer(b);
+    this.gl.deleteVertexArray(c.vao);
+    this.chunks.delete(key);
+  }
+
+  starCount(): number { let n = 0; for (const c of this.chunks.values()) n += c.count; return n; }
 
   draw(cam: Camera, o: DrawOptions): void {
     const gl = this.gl, dpr = this.canvas.width / Math.max(1, cam.width);
@@ -134,7 +150,7 @@ export class StarRenderer {
       gl.bindVertexArray(this.skyVao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    if (!this.count) return;
+    if (!this.chunks.size) return;
     gl.useProgram(this.prog);
     // GLSL mat3 is column-major: pass the transpose of our row-major matrix.
     gl.uniformMatrix3fv(this.u.u_m, false, new Float32Array(mat3Transpose(m)));
@@ -151,8 +167,10 @@ export class StarRenderer {
     gl.uniform1f(this.u.u_dim, o.dim);
     gl.uniform1i(this.u.u_red, o.red ? 1 : 0);
     gl.uniform1f(this.u.u_sizeScale, Math.max(0.6, Math.min(1, Math.min(cam.width, cam.height) / 700)));
-    gl.bindVertexArray(this.vao);
-    gl.drawArrays(gl.POINTS, 0, this.count);
+    for (const c of this.chunks.values()) {
+      gl.bindVertexArray(c.vao);
+      gl.drawArrays(gl.POINTS, 0, c.count);
+    }
     gl.bindVertexArray(null);
   }
 }
