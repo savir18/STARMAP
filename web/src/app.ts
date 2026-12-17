@@ -11,7 +11,7 @@ import { Camera, type ViewMode } from "./render/camera";
 import { StarRenderer } from "./render/gl";
 import { limitingMag } from "./render/limits";
 import { Overlay, type ConstellationFigure } from "./render/overlay";
-import { SpaceCamera, SpaceRenderer, parseNear, type NearStars } from "./render/space";
+import { Flight, SpaceCamera, SpaceRenderer, parseNear, type NearStars } from "./render/space";
 import { drawSpaceOverlay, pickNear } from "./render/space-overlay";
 import { bodyHtml, detailsHtml, dsoHtml, helpHtml, nearHtml, tonightHtml } from "./ui/panel";
 import { hashForView, viewFromHash } from "./ui/hash";
@@ -53,6 +53,9 @@ const spaceCam = new SpaceCamera(innerWidth, innerHeight);
 let near: NearStars | null = null;
 let nearLoading = false;
 let nearSelected = -1;
+let flight: { f: Flight; start: number; to: number } | null = null;
+let atStar = -1;          // the star the 3D camera has flown to (-1 = the Sun)
+let warp = 0;
 let hasGl = true;
 try {
   renderer = new StarRenderer(glCanvas);
@@ -175,11 +178,20 @@ function frame(): void {
     const now = new Date();
     if (Math.abs(now.getTime() - cam.observer.date.getTime()) > 30000) { cam.observer.date = now; syncWhen(); dirty = true; }
   }
+  if (flight) {
+    const st = flight.f.at((now - flight.start) / 1000);
+    spaceCam.target = st.target;
+    spaceCam.dist = st.dist;
+    spaceCam.fovy = 55 + 25 * st.warp;
+    warp = st.warp;
+    dirty = true;
+    if (st.done) { atStar = flight.to; flight = null; warp = 0; spaceCam.fovy = 55; updateHud(); }
+  }
   if (dirty && settings.view === "space") {
     const dpr = glCanvas.width / Math.max(1, innerWidth);
     space.draw(spaceCam, dpr, settings.red);
     const ctx = ovCanvas.getContext("2d")!;
-    drawSpaceOverlay(ctx, spaceCam, near, (i) => (settings.showNames ? nearName(i) : null), nearSelected, settings.red, dpr, uiRects());
+    drawSpaceOverlay(ctx, spaceCam, near, (i) => (settings.showNames ? nearName(i) : null), nearSelected, settings.red, dpr, uiRects(), warp);
     dirty = false;
   } else if (dirty && cat) {
     if (tileSet) updateTiles(); else maybeLoadDeeper();
@@ -270,6 +282,40 @@ function nearName(i: number): string | null {
     if (e?.name) return e.name;
   }
   return null;
+}
+
+function nearPos(i: number): [number, number, number] {
+  return [near!.xyz[3 * i], near!.xyz[3 * i + 1], near!.xyz[3 * i + 2]];
+}
+
+function nearLabel(i: number): string {
+  const hip = near!.hip[i];
+  return nearName(i) ?? (hip > 0 ? `HIP ${hip}` : `Star ${near!.ids[i]}`);
+}
+
+/** Fly the 3D camera to star i (or back to the Sun with -1). */
+function flyTo(i: number): void {
+  if (!near || flight) return;
+  const to: [number, number, number] = i >= 0 ? nearPos(i) : [0, 0, 0];
+  const dist = Math.hypot(to[0] - spaceCam.target[0], to[1] - spaceCam.target[1], to[2] - spaceCam.target[2]);
+  const seconds = Math.min(6, 2.5 + Math.log10(1 + dist) * 1.5);
+  flight = { f: new Flight([...spaceCam.target] as [number, number, number], spaceCam.dist, to, i >= 0 ? 0.45 : 70, seconds), start: performance.now(), to: i };
+  $<HTMLElement>("#space-hud").hidden = true;
+  document.getElementById("space-hint")?.remove();
+}
+
+function updateHud(): void {
+  const hud = $<HTMLElement>("#space-hud");
+  if (!near || atStar === -1) { hud.hidden = true; return; }
+  const [x, y, z] = atStar >= 0 ? nearPos(atStar) : spaceCam.target;
+  if (atStar === -2) {
+    hud.querySelector("span")!.textContent = `Exploring, ${(Math.hypot(x, y, z) * 3.26156).toFixed(1)} light-years from the Sun`;
+    hud.hidden = false;
+    return;
+  }
+  const ly = Math.hypot(x, y, z) * 3.26156;
+  hud.querySelector("span")!.textContent = `At ${nearLabel(atStar)}, ${ly < 100 ? ly.toFixed(1) : Math.round(ly)} light-years from the Sun`;
+  hud.hidden = false;
 }
 
 async function ensureNear(): Promise<void> {
@@ -776,6 +822,15 @@ searchBox.addEventListener("keydown", (e) => {
 });
 searchBox.addEventListener("blur", () => setTimeout(() => (results.hidden = true), 100));
 
+$<HTMLElement>("#details-body").addEventListener("click", (e) => {
+  if ((e.target as HTMLElement).closest("[data-action=fly]") && nearSelected >= 0) flyTo(nearSelected);
+});
+$<HTMLButtonElement>("#home").addEventListener("click", () => flyTo(-1));
+glCanvas.addEventListener("dblclick", (e) => {
+  if (settings.view !== "space" || !near) return;
+  const i = pickNear(spaceCam, near, e.clientX, e.clientY);
+  if (i >= 0) { nearSelected = i; renderDetails(); flyTo(i); }
+});
 $<HTMLButtonElement>("#close-details").addEventListener("click", () => { select(-1); nearSelected = -1; tonightShown = ""; helpShown = false; renderDetails(); });
 function showHelp(): void { helpShown = !helpShown; renderDetails(); }
 $<HTMLButtonElement>("#help").addEventListener("click", showHelp);
@@ -801,6 +856,12 @@ addEventListener("keydown", (e) => {
   else if (k === "Escape") { select(-1); nearSelected = -1; tonightShown = ""; helpShown = false; renderDetails(); }
   else if (k === "+" || k === "=") { if (settings.view === "space") spaceCam.zoom(1.25); else cam.zoom(1.25); dirty = true; }
   else if (k === "-") { if (settings.view === "space") spaceCam.zoom(0.8); else cam.zoom(0.8); dirty = true; }
+  else if ((k === "w" || k === "s") && settings.view === "space" && !flight) {
+    const { f } = spaceCam.basis();
+    const step = Math.max(0.2, spaceCam.dist * 0.08) * (k === "w" ? 1 : -1);
+    spaceCam.target = [spaceCam.target[0] + f[0] * step, spaceCam.target[1] + f[1] * step, spaceCam.target[2] + f[2] * step];
+    atStar = -2; updateHud(); dirty = true;
+  }
   else if (k.startsWith("Arrow") && settings.view === "space") {
     spaceCam.orbit(k === "ArrowLeft" ? 20 : k === "ArrowRight" ? -20 : 0, k === "ArrowUp" ? 20 : k === "ArrowDown" ? -20 : 0);
     dirty = true; e.preventDefault();
@@ -880,6 +941,7 @@ async function start(): Promise<void> {
       return cam.project(radecToVec(p.ra, p.dec));
     },
     spaceCam, get nearSelected() { return nearSelected; }, get nearCount() { return near?.count ?? 0; },
+    get flying() { return !!flight; }, get atStar() { return atStar; },
   };
   dirty = true;
 }
