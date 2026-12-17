@@ -122,3 +122,15 @@ export function dsoHtml(d: DeepSky, aa: { alt: number; az: number } | null): str
 <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
 <div class="links"><a href="https://simbad.cds.unistra.fr/simbad/sim-id?Ident=${encodeURIComponent(d.id)}" target="_blank" rel="noopener">Look up in SIMBAD ↗</a></div>`;
 }
+
+export function helpHtml(): string {
+  const keys: [string, string][] = [
+    ["/", "Search"], ["1 2 3 4", "Sky map, planetarium, tonight's sky, 3D nearby"], ["c n m g", "Constellations, names, deep sky, grid"],
+    ["r", "Red light"], ["l", "Layers"], ["t", "Time travel"], ["Space", "Play or pause time travel"], ["+ −", "Zoom"],
+    ["Arrow keys", "Move around"], ["Esc", "Close details"], ["?", "This help"],
+  ];
+  return `<h2>Using StarMap</h2><div class="sub">Drag to move, scroll or pinch to zoom, tap a star for details.</div>
+<dl>${keys.map(([k, v]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(v)}</dd>`).join("")}</dl>
+<div class="links">Share a view by adding <code>#map</code>, <code>#planetarium</code>, <code>#tonight</code> or <code>#3d</code> to the address.
+Once loaded, StarMap also works offline, for dark sites with no signal (not inside the Claude preview).</div>`;
+}

@@ -67,7 +67,7 @@ button[aria-pressed="true"], .views button[aria-selected="true"] { background: r
 .details .close { position: absolute; top: 8px; right: 8px; padding: 2px 9px; }
 .dock {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5;
-  display: flex; flex-direction: column; gap: 8px; align-items: center; max-width: calc(100% - 24px);
+  display: flex; flex-direction: column; gap: 8px; align-items: center; width: max-content; max-width: calc(100vw - 24px);
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 8px 10px; backdrop-filter: blur(10px);
 }
 .dock .row[hidden] { display: none; }
@@ -109,3 +109,5 @@ body.mode-space .sky-only, body.mode-space .frame-only { display: none !importan
 body:not(.mode-space) .hint { display: none; }
 .tonight-h { font-size: .9rem; margin: 14px 0 6px; color: var(--muted); font-weight: 600; }
 ul.tonight { margin: 0; padding-left: 18px; font-size: .88rem; display: grid; gap: 4px; }
+kbd { font: inherit; font-size: .8rem; border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; background: rgba(255,255,255,.05); }
+.details code { font-size: .85em; }

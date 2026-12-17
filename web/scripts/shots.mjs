@@ -146,6 +146,29 @@ async function run(width, height, prefix) {
 }
 
 await run(1280, 800, "desktop");
+
+// links to views, help, and offline use (desktop size)
+const errorsBefore = [...errors];
+await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+await page.goto(`${url}#3d`, { waitUntil: "networkidle0" });
+await wait(800);
+check("link #3d opens the 3D view", await page.evaluate(() => document.body.classList.contains("mode-space")));
+await page.keyboard.press("?");
+await wait(200);
+check("? opens help", (await page.$eval("#details h2", (h) => h.textContent).catch(() => null)) === "Using StarMap");
+await page.goto(`${url}#tonight`, { waitUntil: "networkidle0" });
+await page.waitForFunction(() => navigator.serviceWorker?.controller, { timeout: 10000 }).catch(() => {});
+await page.reload({ waitUntil: "networkidle0" });       // fills the cache through the worker
+await wait(800);
+await page.setOfflineMode(true);
+await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {});
+await page.waitForFunction(() => window.starmap?.gmax > 0, { timeout: 15000 }).catch(() => {});
+const offlineOk = await page.evaluate(() => document.querySelector("#status")?.textContent === "" && window.starmap?.gmax > 0).catch(() => false);
+check("works offline after the first visit", offlineOk);
+await page.screenshot({ path: `${out}/offline.png` });
+await page.setOfflineMode(false);
+errors.length = 0; // failed requests while offline are expected
+errors.push(...errorsBefore);
 await run(390, 844, "phone");
 check("no console errors", errors.length === 0, errors.join(" | "));
 await browser.close();

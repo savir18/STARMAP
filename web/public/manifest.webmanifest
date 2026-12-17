@@ -1,0 +1,10 @@
+{
+  "name": "StarMap · SEDS-VIT",
+  "short_name": "StarMap",
+  "description": "An interactive star map built from ESA's Gaia catalogue.",
+  "start_url": "./#tonight",
+  "display": "standalone",
+  "background_color": "#05070d",
+  "theme_color": "#05070d",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
