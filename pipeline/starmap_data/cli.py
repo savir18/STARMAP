@@ -13,7 +13,7 @@ import pandas as pd
 from .density import density_json
 from .near import near_json
 from .select import select_3d
-from .export import export_bands
+from .export import export_bands, export_tiles
 from .hipparcos import merge_hipparcos
 from .probe import probe_schema
 from .select import select_sky
@@ -78,7 +78,7 @@ def cmd_starter(args) -> int:
 
 
 RELEASE_EPOCH = {"gaiadr3": 2016.0, "gaiadr4": 2017.5}
-SKY_SOURCES = ("deep", "bright", "naked_eye")  # deepest pulled slice wins
+SKY_SOURCES = ("g12", "deep", "bright", "naked_eye")  # deepest pulled slice wins
 
 
 def _build_sky(args):
@@ -105,7 +105,7 @@ def _build_sky(args):
 
 def _write_milkyway(df, out) -> None:
     """Density glow from every star the site can show (deepest band)."""
-    stars = df[df["phot_g_mean_mag"] < 10]
+    stars = df[df["phot_g_mean_mag"] < 12]
     Path(out).mkdir(parents=True, exist_ok=True)
     (Path(out) / "milkyway.json").write_text(json.dumps(density_json(stars["ra"].to_numpy(), stars["dec"].to_numpy())))
 
@@ -115,7 +115,10 @@ def cmd_export(args) -> int:
     if built is None:
         return 2
     merged, epoch = built
-    m = export_bands(merged, args.out, args.release, epoch)
+    m = export_bands(merged, args.out, args.release, epoch, bands=(6.5, 8.0))
+    tiles = export_tiles(merged, args.out, args.release, epoch)
+    for lvl in tiles["levels"]:
+        print(f"  tiles L{lvl['level']} (G {lvl['gmin']:g}-{lvl['gmax']:g}): {lvl['stars']:,} stars in {len(lvl['tiles'])} tiles")
     _write_milkyway(merged, args.out)
     near_src = args.data_dir / f"near50pc_{args.release}.parquet"
     near = select_3d(pd.read_parquet(near_src))[0] if near_src.exists() else merged
@@ -146,7 +149,8 @@ def cmd_preview(args) -> int:
     from .preview import HYG_EPOCH, build_names, hyg_to_frame
     hyg = pd.read_csv(args.hyg, low_memory=False)
     frame = hyg_to_frame(hyg)
-    m = export_bands(frame, args.out, "hyg-preview", HYG_EPOCH)
+    m = export_bands(frame, args.out, "hyg-preview", HYG_EPOCH, bands=(6.5, 8.0))
+    export_tiles(frame, args.out, "hyg-preview", HYG_EPOCH)
     _write_milkyway(frame, args.out)
     (Path(args.out) / "near.json").write_text(json.dumps(near_json(frame), separators=(",", ":")))
     (Path(args.out) / "names.json").write_text(json.dumps(build_names(hyg)))
@@ -206,7 +210,7 @@ def cmd_all(args) -> int:
             rc = 3
         else:
             print("\n== 2. Pulling the data (finished chunks are skipped on a re-run)")
-            rc = _pull(list(STARTER) + ["deep", "near50pc"], args)
+            rc = _pull(list(STARTER) + ["g12", "near50pc"], args)
             if rc == 0:
                 print("\n== 3. Applying quality rules and writing the website's files")
                 rc = cmd_export(args)

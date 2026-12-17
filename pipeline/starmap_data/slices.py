@@ -40,6 +40,7 @@ SLICES: dict[str, Slice] = {s.name: s for s in [
     _gaia("naked_eye", "phot_g_mean_mag < 6.5", "The sky as seen by eye (~6-9k stars)"),
     _gaia("bright", "phot_g_mean_mag < 8", "Binocular sky; main 2D dataset (~50k)"),
     _gaia("deep", "phot_g_mean_mag < 10", "Deeper sky; Milky Way band (~400k)", chunks=8),
+    _gaia("g12", "phot_g_mean_mag < 12", "Everything to G 12 (~3M) for the sky tiles", chunks=96),
     _gaia("pleiades",
           "1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', 56.75, 24.12, 2.0)) "
           "AND phot_g_mean_mag < 16",
