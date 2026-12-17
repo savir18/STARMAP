@@ -29,7 +29,7 @@ describe("details panel", () => {
     const i = Array.from(cat.hip).indexOf(32349);
     const html = detailsHtml(i, cat, names, extra);
     expect(html).toContain("<h2>Sirius</h2>");
-    expect(html).toContain("HIP%2032349");
+    expect(html).toContain("Ident=HIP+32349");
     expect(html).toContain("8.6 light-years");
   });
   it("escapes names", () => {
@@ -102,5 +102,19 @@ describe("help panel", () => {
     const { helpHtml } = await import("../src/ui/panel");
     const html = helpHtml();
     for (const k of ["/", "1", "4", "Space", "Esc", "#tonight"]) expect(html).toContain(k);
+  });
+});
+
+describe("external links", () => {
+  it("open in a new tab normally, but not inside a sandboxed preview frame", async () => {
+    const { extLink } = await import("../src/ui/panel");
+    expect(extLink("https://x.test/", "X", false)).toContain('target="_blank"');
+    expect(extLink("https://x.test/", "X", true)).not.toContain("target=");
+  });
+  it("look up Gaia-only stars in SIMBAD by position", async () => {
+    const { simbadUrl } = await import("../src/ui/panel");
+    expect(simbadUrl({ hip: 32349 })).toBe("https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP+32349");
+    expect(simbadUrl({ ra: 10.5, dec: -5.25 })).toBe("https://simbad.cds.unistra.fr/simbad/sim-coo?Coord=10.500000+-5.250000&CooFrame=ICRS&Radius=10&Radius.unit=arcsec");
+    expect(simbadUrl({ id: "M42" })).toBe("https://simbad.cds.unistra.fr/simbad/sim-id?Ident=M42");
   });
 });

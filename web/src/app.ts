@@ -13,7 +13,7 @@ import { limitingMag } from "./render/limits";
 import { Overlay, type ConstellationFigure } from "./render/overlay";
 import { Flight, SpaceCamera, SpaceRenderer, parseNear, type NearStars } from "./render/space";
 import { drawSpaceOverlay, pickNear } from "./render/space-overlay";
-import { bodyHtml, detailsHtml, dsoHtml, helpHtml, nearHtml, tonightHtml } from "./ui/panel";
+import { bodyHtml, detailsHtml, dsoHtml, helpHtml, inFrame, nearHtml, tonightHtml } from "./ui/panel";
 import { hashForView, viewFromHash } from "./ui/hash";
 import { Finder } from "./ui/finder";
 import { animate, describeStar, type Depiction } from "./ui/depict";
@@ -161,7 +161,7 @@ function maybeLoadDeeper(): void {
 /** Screen areas covered by controls, so labels can keep clear of them. */
 function uiRects(): { x: number; y: number; w: number; h: number }[] {
   const out: { x: number; y: number; w: number; h: number }[] = [];
-  for (const sel of [".top .brand", ".top .search", ".top .views", "#find", ".finder", ".dock", "#details", "#banner", "#space-hint"]) {
+  for (const sel of [".topbar .brand", ".topbar .search", "#find", ".place-chips", ".rail", ".pop:not([hidden])", ".finder", "#details", "#banner", "#space-hint", "#space-hud"]) {
     const el = document.querySelector<HTMLElement>(sel);
     if (!el || el.hidden || el.offsetParent === null) continue;
     const r = el.getBoundingClientRect();
@@ -364,7 +364,9 @@ function setMedia(m: MediaSubject | null): void {
       if (w.image) { img.src = w.image; img.alt = w.title; }
       const text = w.extract.length > 420 ? `${w.extract.slice(0, w.extract.lastIndexOf(" ", 410))}…` : w.extract;
       fig.querySelector("figcaption")!.textContent = text;
-      fig.querySelector("a")!.href = w.url;
+      const a = fig.querySelector("a")!;
+      a.href = w.url;
+      if (inFrame()) { a.removeAttribute("target"); a.removeAttribute("rel"); }
       fig.hidden = false;
     });
   }
@@ -635,16 +637,26 @@ const finder = new Finder(() => cat, () => names, (i) => {
 document.body.appendChild(finder.el);
 $<HTMLButtonElement>("#find").addEventListener("click", () => finder.toggle());
 
-// dock panels
+// pop-out panels: one open at a time; click outside or Escape closes
+const pops: [HTMLButtonElement, HTMLElement][] = [];
 function togglePanel(btn: HTMLButtonElement, panel: HTMLElement, open = panel.hidden): void {
+  for (const [b, p] of pops) if (p !== panel && !p.hidden) { p.hidden = true; b.setAttribute("aria-expanded", "false"); }
   panel.hidden = !open;
   btn.setAttribute("aria-expanded", String(open));
   dirty = true;
 }
 const layersBtn = $<HTMLButtonElement>("#layers-btn"), layersPanel = $<HTMLElement>("#layers");
 const timeBtn = $<HTMLButtonElement>("#time-btn"), timePanel = $<HTMLElement>("#timepanel");
-layersBtn.addEventListener("click", () => togglePanel(layersBtn, layersPanel));
-timeBtn.addEventListener("click", () => togglePanel(timeBtn, timePanel));
+const placeBtn = $<HTMLButtonElement>("#place-btn"), placePanel = $<HTMLElement>("#placepanel");
+pops.push([layersBtn, layersPanel], [timeBtn, timePanel], [placeBtn, placePanel]);
+for (const [b, p] of pops) b.addEventListener("click", () => togglePanel(b, p));
+document.addEventListener("pointerdown", (e) => {
+  const t = e.target as Node;
+  for (const [b, p] of pops) if (!p.hidden && !p.contains(t) && !b.contains(t) && p !== timePanel) togglePanel(b, p, false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") for (const [b, p] of pops) if (!p.hidden) togglePanel(b, p, false);
+});
 
 // place and time
 const when = $<HTMLInputElement>("#when");
@@ -652,10 +664,17 @@ function toLocalInput(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
-function syncWhen(): void { when.value = toLocalInput(cam.observer.date); }
+function syncWhen(): void { when.value = toLocalInput(cam.observer.date); syncPlaceChip(); }
+function syncPlaceChip(): void {
+  const c = document.querySelector<HTMLSelectElement>("#city");
+  const place = !c ? "" : c.value === "geo" ? "My location" : c.options[c.selectedIndex]?.text ?? "";
+  const d = cam.observer.date;
+  const t = followNow ? "now" : d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  $<HTMLSpanElement>("#place-text").textContent = `${place} · ${t}`;
+}
 when.addEventListener("change", () => {
   const d = new Date(when.value);
-  if (!Number.isNaN(d.getTime())) { cam.observer.date = d; followNow = false; dirty = true; }
+  if (!Number.isNaN(d.getTime())) { cam.observer.date = d; followNow = false; syncPlaceChip(); dirty = true; }
 });
 $<HTMLButtonElement>("#now").addEventListener("click", () => { cam.observer.date = new Date(); followNow = true; syncWhen(); dirty = true; });
 $<HTMLButtonElement>("#tonight").addEventListener("click", () => {
@@ -685,7 +704,7 @@ city.addEventListener("change", () => {
   }
   const [la, lo] = city.value.split(",").map(Number);
   cam.observer.latDeg = la; cam.observer.lonDeg = lo;
-  settings.city = city.value; saveSettings(settings); dirty = true;
+  settings.city = city.value; saveSettings(settings); syncPlaceChip(); dirty = true;
 });
 
 // time travel
@@ -703,7 +722,7 @@ function syncTravelUi(): void {
   $<HTMLButtonElement>("#play").textContent = tt.playing && tt.direction > 0 ? "❚❚" : "▶";
   $<HTMLButtonElement>("#play-back").textContent = tt.playing && tt.direction < 0 ? "❚❚" : "◀";
   const tb = document.querySelector<HTMLButtonElement>("#time-btn");
-  if (tb) tb.textContent = years ? `Time: ${label.textContent}` : "Time travel";
+  if (tb) { tb.classList.toggle("active", !!years); tb.title = years ? `Time travel: ${label.textContent}` : "Time travel (t)"; }
 }
 travelInput.addEventListener("input", () => { tt.setFromSlider(Number(travelInput.value)); syncTravelUi(); dirty = true; });
 $<HTMLButtonElement>("#play").addEventListener("click", () => {
