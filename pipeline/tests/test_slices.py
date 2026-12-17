@@ -36,3 +36,8 @@ def test_starter_slices_exist():
     assert STARTER == ("naked_eye", "bright", "pleiades", "hipparcos", "gaia_hip_xmatch")
     assert all(name in SLICES for name in STARTER)
     assert SLICES["deep"].chunks == 8
+
+
+def test_g12_slice_for_tiles():
+    s = SLICES["g12"]
+    assert s.where == "phot_g_mean_mag < 12" and s.chunks >= 64

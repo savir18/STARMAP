@@ -78,10 +78,39 @@ def export_bands(df: pd.DataFrame, out_dir: Path, release: str, ref_epoch: float
     return manifest
 
 
+def export_tiles(df: pd.DataFrame, out_dir: Path, release: str, ref_epoch: float) -> dict:
+    """Faint stars cut into sky tiles (see tiles.py). Writes tiles/L<level>/<id>.bin and tiles.json."""
+    from .tiles import LEVELS, all_tiles, tile_ids
+    out_dir = Path(out_dir)
+    df = df.sort_values("phot_g_mean_mag", kind="stable").reset_index(drop=True)
+    levels = []
+    for level, spec in LEVELS.items():
+        sub = df[(df["phot_g_mean_mag"] >= spec["gmin"]) & (df["phot_g_mean_mag"] < spec["gmax"])]
+        folder = out_dir / "tiles" / f"L{level}"
+        folder.mkdir(parents=True, exist_ok=True)
+        ids = pd.Series(tile_ids(level, sub["ra"].to_numpy(), sub["dec"].to_numpy()), index=sub.index)
+        geometry = {t["id"]: t for t in all_tiles(level)}
+        entries = []
+        for tid, part in sub.groupby(ids, sort=True):
+            cols = _columns(part)
+            data = b"".join(cols[n].tobytes() for n, _ in COLUMNS)
+            name = f"tiles/L{level}/{tid}.bin"
+            (out_dir / name).write_bytes(data)
+            g = geometry[tid]
+            entries.append({"id": tid, "file": name, "count": int(len(part)), "bytes": len(data),
+                            "centre": g["centre"], "radius": g["radius"]})
+        levels.append({"level": level, "gmin": spec["gmin"], "gmax": spec["gmax"], "size_deg": spec["size"],
+                       "stars": int(sum(e["count"] for e in entries)), "tiles": entries})
+    manifest = {"release": release, "ref_epoch": ref_epoch, "byte_order": "little",
+                "columns": [{"name": n, "dtype": d} for n, d in COLUMNS], "levels": levels}
+    (out_dir / "tiles.json").write_text(json.dumps(manifest, separators=(",", ":")))
+    return manifest
+
+
 def read_band(path: Path, manifest: dict) -> dict[str, np.ndarray]:
     """Read a band file back (used by tests and for checking an export)."""
     raw = Path(path).read_bytes()
-    entry = next(b for b in manifest["bands"] if b["file"] == Path(path).name)
+    entry = next(b for b in manifest["bands"] if b["file"] == Path(path).name or str(path).endswith(b["file"]))
     n, pos, out = entry["count"], 0, {}
     for c in manifest["columns"]:
         dt = np.dtype(c["dtype"])

@@ -55,7 +55,7 @@ class FakeArchive:
             f = gaia_frame().head(5).copy()
             f["parallax"] = 50.0
             return f
-        if "BETWEEN" in adql and not adql.endswith(f"BETWEEN 0 AND {2**35 * 12 * 4**12 // 8})"):
+        if "BETWEEN" in adql and "BETWEEN 0 AND" not in adql:
             return gaia_frame().iloc[0:0]
         return gaia_frame()
 
