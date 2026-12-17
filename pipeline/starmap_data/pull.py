@@ -17,6 +17,22 @@ def _part_queries(s: Slice, release: str) -> list[str]:
             for a, b in chunk_ranges(s.chunks)]
 
 
+def _run_range(s: Slice, release: str, a: int, b: int, tap, depth: int = 0) -> pd.DataFrame:
+    """Query one source_id range; if the archive keeps aborting it, split it in four."""
+    q = build_query(s, release, extra_where=f"source_id BETWEEN {a} AND {b}")
+    try:
+        return tap.run_async(q)
+    except RuntimeError as e:
+        if depth >= 4 or b - a < 4 or "ABORTED" not in str(e):
+            raise
+    print(f"    range too slow for one job; splitting it in four")
+    edges = [a + i * (b - a) // 4 for i in range(5)]
+    parts = [_run_range(s, release, edges[i] if i == 0 else edges[i] + 1, edges[i + 1], tap, depth + 1)
+             for i in range(4)]
+    parts = [p for p in parts if len(p)]
+    return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
+
+
 def pull_slice(s: Slice, release: str, data_dir: Path, tap) -> Path:
     """Pull every chunk not already on disk, merge them, write a manifest."""
     data_dir = Path(data_dir)
@@ -31,7 +47,11 @@ def pull_slice(s: Slice, release: str, data_dir: Path, tap) -> Path:
             print(f"  {stem} chunk {i + 1}/{len(queries)}: already done")
             continue
         print(f"  {stem} chunk {i + 1}/{len(queries)}: querying")
-        df = tap.run_async(q)
+        if s.chunks > 1:
+            a, b = chunk_ranges(s.chunks)[i]
+            df = _run_range(s, release, a, b, tap)
+        else:
+            df = tap.run_async(q)
         tmp = part.with_suffix(".tmp")
         df.to_parquet(tmp, index=False)
         tmp.rename(part)  # only complete parts ever carry the final name

@@ -64,3 +64,25 @@ def test_single_chunk_slice_has_no_range_clause(tmp_path):
     tap = FakeTap([pd.DataFrame({"source_id": [1]})])
     pull_slice(s, "gaiadr4", tmp_path, tap)
     assert "BETWEEN" not in tap.calls[0]
+
+
+def test_slow_chunk_is_split_into_smaller_ranges(tmp_path):
+    import re
+    import pandas as pd
+    from starmap_data.pull import pull_slice
+    from starmap_data.slices import Slice
+
+    class SlowTap:
+        def __init__(self): self.calls = 0
+        def run_async(self, q):
+            self.calls += 1
+            a, b = map(int, re.search(r"BETWEEN (\d+) AND (\d+)", q).groups())
+            if b - a > 1000:
+                raise RuntimeError("async job failed after 4 tries: job ABORTED by the archive")
+            return pd.DataFrame({"source_id": [a]})
+
+    s = Slice("t", "x", ("source_id",), None, 1, "test")
+    tap = SlowTap()
+    from starmap_data import pull
+    out = pull._run_range(s, "r", 0, 3000, tap)
+    assert len(out) == 4 and out["source_id"].tolist() == sorted(out["source_id"].tolist())
