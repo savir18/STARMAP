@@ -1,13 +1,9 @@
-# Preview data
+# Star data
 
-The files in this folder are **preview data** built from the HYG database v4.1
-(astronexus/HYG-Database), licensed CC BY-SA 4.0. HYG combines Hipparcos, Yale
-Bright Star and Gliese catalogues; it is not Gaia. Magnitudes are Johnson V used
-in place of Gaia G.
+Star positions, motions, parallaxes and photometry: ESA Gaia (gaiadr4), processed by
+the Gaia Data Processing and Analysis Consortium (DPAC). This work has made use of data
+from the European Space Agency (ESA) mission Gaia (https://www.cosmos.esa.int/gaia).
 
-They are replaced by running `starmap-data export` on a real Gaia DR4 pull.
-
-`constellations.json`: constellation lines and names from d3-celestial,
-Copyright (c) 2015, Olaf Frohn, BSD 3-Clause licence (github.com/ofrohn/d3-celestial).
-
-`messier.json`: Messier catalogue data from d3-celestial, Copyright (c) 2015, Olaf Frohn, BSD 3-Clause licence.
+Stars too bright for Gaia: Hipparcos, the new reduction (van Leeuwen 2007).
+Gaia-Hipparcos identification: Gaia DR3 hipparcos2_best_neighbour, carried to DR4
+through dr3_neighbourhood, plus a position-and-brightness match for the rest.

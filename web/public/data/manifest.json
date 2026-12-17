@@ -1,20 +1,20 @@
 {
-  "release": "hyg-preview",
-  "ref_epoch": 2000.0,
-  "created_utc": "2026-12-17T12:25:49+00:00",
+  "release": "gaiadr4",
+  "ref_epoch": 2017.5,
+  "created_utc": "2026-12-17T17:18:19+00:00",
   "byte_order": "little",
   "bands": [
     {
       "gmax": 6.5,
       "file": "stars_g6.5.bin",
-      "count": 8834,
-      "bytes": 538874
+      "count": 11916,
+      "bytes": 726876
     },
     {
       "gmax": 8.0,
       "file": "stars_g8.bin",
-      "count": 41148,
-      "bytes": 2510028
+      "count": 61574,
+      "bytes": 3756014
     }
   ],
   "columns": [

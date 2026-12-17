@@ -157,7 +157,7 @@ body:not(.mode-space) .hint { display: none; }
 #details-media[hidden] + #details-body { padding-top: 18px; }
 .details h2 { margin: 0 0 2px; font: 700 1.6rem/1.1 var(--display); letter-spacing: -.01em; }
 .details .sub { color: var(--muted); font-size: .86rem; margin-bottom: 14px; }
-.details dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin: 0; font-size: .88rem; }
+.details dl { display: grid; grid-template-columns: minmax(6.5em, 40%) minmax(0, 1fr); gap: 7px 16px; margin: 0; font-size: .88rem; }
 .details dt { color: var(--muted); }
 .details dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .details .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; box-shadow: 0 0 6px currentColor; }
