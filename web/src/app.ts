@@ -13,6 +13,7 @@ import { SpaceCamera, SpaceRenderer, parseNear, type NearStars } from "./render/
 import { drawSpaceOverlay, pickNear } from "./render/space-overlay";
 import { bodyHtml, detailsHtml, dsoHtml, helpHtml, nearHtml, tonightHtml } from "./ui/panel";
 import { hashForView, viewFromHash } from "./ui/hash";
+import { TimeTravel } from "./astro/timetravel";
 import { parseDso, searchDso, type DeepSky } from "./data/dso";
 import { tonight } from "./astro/tonight";
 
@@ -63,8 +64,8 @@ let index: SkyIndex | null = null;
 let names: NameEntry[] = [];
 let constellations: ConstellationFigure[] = [];
 let selected = -1;
-let travel = 0;           // extra years from the time-travel slider
-let playing = false;
+const tt = new TimeTravel();   // time-travel slider and playback
+let lastFrame = performance.now();
 let followNow = true;     // horizon clock follows real time
 let dirty = true;
 let bodies: SolarBody[] = [];
@@ -85,11 +86,8 @@ function currentYear(d: Date): number {
   return d.getUTCFullYear() + (d.getTime() - start) / (end - start);
 }
 /** Years from the catalogue epoch to what is on screen. */
-const yearsOffset = () => (cat ? currentYear(cam.observer.date) - cat.refEpoch : 0) + travel;
+const yearsOffset = () => (cat ? currentYear(cam.observer.date) - cat.refEpoch : 0) + tt.years;
 
-function sliderToYears(v: number): number {
-  return Math.sign(v) * Math.round(Math.pow(Math.abs(v) / 100, 3) * 100000);
-}
 
 function resize(): void {
   const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -154,7 +152,9 @@ function uiRects(): { x: number; y: number; w: number; h: number }[] {
 }
 
 function frame(): void {
-  if (playing) { travel = Math.max(-100000, Math.min(100000, travel + 400)); syncTravelUi(); dirty = true; }
+  const now = performance.now();
+  if (tt.tick((now - lastFrame) / 1000)) { syncTravelUi(); dirty = true; }
+  lastFrame = now;
   if (followNow && cam.mode === "horizon") {
     const now = new Date();
     if (Math.abs(now.getTime() - cam.observer.date.getTime()) > 30000) { cam.observer.date = now; syncWhen(); dirty = true; }
@@ -175,7 +175,7 @@ function frame(): void {
       cat, names, constellations, years: yearsOffset(), selected, limitMag: limit,
       showGrid: settings.showGrid, showLines: settings.showLines, showNames: settings.showNames,
       showConstNames: settings.showLines && cam.fieldDeg() > 25, red: settings.red,
-      bodies: travel === 0 ? bodies : [], selectedBody, dso, showDso: settings.showDso, selectedDso,
+      bodies: tt.years === 0 ? bodies : [], selectedBody, dso, showDso: settings.showDso, selectedDso,
       avoid: uiRects(), selectedLabel: selected >= 0 ? starLabel(selected, cat, names) : "",
     });
     dirty = false;
@@ -238,7 +238,7 @@ function renderDetails(): void {
     return;
   }
   const body = bodies.find((b) => b.name === selectedBody);
-  if (body && travel === 0) {
+  if (body && tt.years === 0) {
     const aa = cam.mode === "horizon" ? altAz(radecToVec(body.ra, body.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
     $<HTMLElement>("#details-body").innerHTML = bodyHtml(body, aa);
     panel.hidden = false;
@@ -247,9 +247,9 @@ function renderDetails(): void {
   if (selected < 0 || !cat) { panel.hidden = true; return; }
   const p = starNow(selected);
   const aa = cam.mode === "horizon" ? altAz(radecToVec(p.ra, p.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
-  const yr = Math.round(currentYear(cam.observer.date) + travel);
+  const yr = Math.round(currentYear(cam.observer.date) + tt.years);
   $<HTMLElement>("#details-body").innerHTML = detailsHtml(selected, cat, names, {
-    altAz: aa, ra: p.ra, dec: p.dec, epochLabel: travel ? `year ${yr}` : "now",
+    altAz: aa, ra: p.ra, dec: p.dec, epochLabel: tt.years ? `year ${yr}` : "now",
   });
   panel.hidden = false;
 }
@@ -284,7 +284,7 @@ function pick(px: number, py: number): void {
   if (!cat || !index) return;
   const v = cam.unproject(px, py);
   if (!v) { select(-1); return; }
-  if (travel === 0) {
+  if (tt.years === 0) {
     const hit = bodies.find((b) => {
       const p = cam.project(radecToVec(b.ra, b.dec));
       return p && Math.hypot(p.x - px, p.y - py) < 14;
@@ -311,7 +311,7 @@ function pick(px: number, py: number): void {
     if (d < bestD && Math.hypot(p.x - px, p.y - py) < 22) { bestD = d; best = i; bestPx = Math.hypot(p.x - px, p.y - py); }
   }
   // A deep-sky marker wins only when it is clearly nearer the click than the best star.
-  if (settings.showDso && travel === 0) {
+  if (settings.showDso && tt.years === 0) {
     let hitDso: DeepSky | null = null, dsoPx = 10;
     for (const d of dso) {
       const p = cam.project(radecToVec(d.ra, d.dec));
@@ -477,20 +477,30 @@ city.addEventListener("change", () => {
 const travelInput = $<HTMLInputElement>("#travel");
 function syncTravelUi(): void {
   const label = $<HTMLSpanElement>("#travel-label");
-  if (!travel) label.textContent = "Today";
+  const years = Math.round(tt.years);
+  if (!years) label.textContent = "Today";
   else {
-    const yr = Math.round(currentYear(cam.observer.date) + travel);
-    label.textContent = `${travel > 0 ? "+" : "−"}${Math.abs(travel).toLocaleString("en")} yr · ${yr < 0 ? `${(-yr).toLocaleString("en")} BCE` : `${yr.toLocaleString("en")} CE`}`;
+    const yr = Math.round(currentYear(cam.observer.date) + years);
+    label.textContent = `${years > 0 ? "+" : "−"}${Math.abs(years).toLocaleString("en")} yr · ${yr <= 0 ? `${(1 - yr).toLocaleString("en")} BCE` : `${yr.toLocaleString("en")} CE`}`;
   }
-  const v = Math.sign(travel) * Math.round(Math.cbrt(Math.abs(travel) / 100000) * 100);
-  if (Number(travelInput.value) !== v) travelInput.value = String(v);
-  $<HTMLButtonElement>("#play").textContent = playing ? "❚❚" : "▶";
+  // never fight the user's thumb: only move the slider when they are not dragging it
+  if (document.activeElement !== travelInput || tt.playing) travelInput.value = String(tt.sliderPosition());
+  $<HTMLButtonElement>("#play").textContent = tt.playing && tt.direction > 0 ? "❚❚" : "▶";
+  $<HTMLButtonElement>("#play-back").textContent = tt.playing && tt.direction < 0 ? "❚❚" : "◀";
   const tb = document.querySelector<HTMLButtonElement>("#time-btn");
-  if (tb) tb.textContent = travel ? `Time: ${label.textContent}` : "Time travel";
+  if (tb) tb.textContent = years ? `Time: ${label.textContent}` : "Time travel";
 }
-travelInput.addEventListener("input", () => { travel = sliderToYears(Number(travelInput.value)); syncTravelUi(); dirty = true; });
-$<HTMLButtonElement>("#play").addEventListener("click", () => { playing = !playing; if (playing && travel >= 100000) travel = 0; syncTravelUi(); });
-$<HTMLButtonElement>("#travel-reset").addEventListener("click", () => { travel = 0; playing = false; syncTravelUi(); dirty = true; });
+travelInput.addEventListener("input", () => { tt.setFromSlider(Number(travelInput.value)); syncTravelUi(); dirty = true; });
+$<HTMLButtonElement>("#play").addEventListener("click", () => {
+  if (tt.playing && tt.direction > 0) tt.pause(); else tt.play(1);
+  syncTravelUi();
+});
+$<HTMLButtonElement>("#play-back").addEventListener("click", () => {
+  if (tt.playing && tt.direction < 0) tt.pause(); else tt.play(-1);
+  syncTravelUi();
+});
+$<HTMLSelectElement>("#speed").addEventListener("change", (e) => { tt.speed = Number((e.target as HTMLSelectElement).value); });
+$<HTMLButtonElement>("#travel-reset").addEventListener("click", () => { tt.reset(); syncTravelUi(); dirty = true; });
 
 // search
 const searchBox = $<HTMLInputElement>("#search");
@@ -617,7 +627,7 @@ addEventListener("keydown", (e) => {
   else if (k === "n") toggle("showNames");
   else if (k === "g") toggle("showGrid");
   else if (k === "r") toggle("red");
-  else if (k === " ") { playing = !playing; syncTravelUi(); e.preventDefault(); }
+  else if (k === " ") { tt.toggle(); syncTravelUi(); e.preventDefault(); }
   else if (k === "Escape") { select(-1); nearSelected = -1; tonightShown = ""; helpShown = false; renderDetails(); }
   else if (k === "+" || k === "=") { if (settings.view === "space") spaceCam.zoom(1.25); else cam.zoom(1.25); dirty = true; }
   else if (k === "-") { if (settings.view === "space") spaceCam.zoom(0.8); else cam.zoom(0.8); dirty = true; }

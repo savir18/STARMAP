@@ -46,8 +46,14 @@
       <button data-toggle="galactic" title="Galactic coordinates" class="frame-only">Galactic</button>
     </div>
     <div class="row time sky-only" id="timepanel" hidden>
-      <button id="play" aria-label="Play time travel" title="Play (space)">▶</button>
-      <input id="travel" type="range" min="-100" max="100" value="0" step="1" aria-label="Time travel" />
+      <button id="play-back" aria-label="Play backwards in time" title="Into the past">◀</button>
+      <button id="play" aria-label="Play forwards in time" title="Into the future (space)">▶</button>
+      <input id="travel" type="range" min="-100" max="100" value="0" step="any" aria-label="Time travel" />
+      <select id="speed" aria-label="Playback speed">
+        <option value="4">Slow</option>
+        <option value="12" selected>Normal</option>
+        <option value="30">Fast</option>
+      </select>
       <span id="travel-label" class="travel-label">Today</span>
       <button id="travel-reset" title="Back to today">Reset</button>
     </div>
