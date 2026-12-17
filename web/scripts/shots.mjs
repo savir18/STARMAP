@@ -11,7 +11,8 @@ const browser = await puppeteer.launch({
 });
 const errors = [];
 const page = await browser.newPage();
-page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+// Requests to Wikipedia may be blocked where this runs; those are not the site's errors.
+page.on("console", (m) => { if (m.type() === "error" && !/wikipedia\.org|wikimedia\.org/.test(m.location()?.url ?? "")) errors.push(m.text()); });
 page.on("pageerror", (e) => errors.push(String(e)));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -35,6 +36,8 @@ async function run(width, height, prefix) {
   await wait(400);
   const title = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
   check(`${prefix}: details open for Sirius`, title === "Sirius", title);
+  const depict = await page.$eval("#details-media .depict-label", (e) => e.textContent).catch(() => null);
+  check(`${prefix}: Sirius shown as a white main-sequence star`, /main-sequence/.test(depict ?? ""), depict);
   await page.screenshot({ path: `${out}/${prefix}-2-sirius.png` });
 
   await page.click('[data-view="planetarium"]');

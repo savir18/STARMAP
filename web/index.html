@@ -35,7 +35,17 @@
 
   <aside id="details" class="details" hidden aria-live="polite">
     <button class="close" id="close-details" aria-label="Close details">×</button>
+    <div id="details-media" hidden>
+      <canvas class="depict" aria-hidden="true"></canvas>
+      <div class="depict-label"></div>
+    </div>
     <div id="details-body"></div>
+    <figure id="wiki" hidden>
+      <img alt="" loading="lazy" referrerpolicy="no-referrer" />
+      <figcaption></figcaption>
+      <a target="_blank" rel="noopener">Read more on Wikipedia ↗</a>
+      <small>From Wikipedia, CC BY-SA.</small>
+    </figure>
   </aside>
 
   <section class="dock">

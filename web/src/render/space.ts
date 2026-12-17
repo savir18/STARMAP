@@ -11,6 +11,7 @@ export interface NearStars {
   g: Float32Array;
   absmag: Float32Array;
   rgb: Uint32Array;
+  bpRp: Float32Array;  // NaN when unknown
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -29,6 +30,7 @@ export function parseNear(j: any): NearStars {
     g: Float32Array.from(j.g),
     absmag: Float32Array.from(j.absmag),
     rgb: Uint32Array.from(j.rgb),
+    bpRp: Float32Array.from(Array.isArray(j.bp_rp) && j.bp_rp.length === n ? j.bp_rp.map((v: number | null) => (v === null ? NaN : v)) : new Array(n).fill(NaN)),
   };
 }
 

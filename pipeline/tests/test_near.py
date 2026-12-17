@@ -35,3 +35,8 @@ def test_absolute_magnitude():
 
 def test_ids_are_strings():
     assert near_json(frame(), max_pc=50)["id"] == ["-32349", "-71683"]
+
+
+def test_colour_index_included_for_the_star_picture():
+    j = near_json(frame(), max_pc=50)
+    assert j["bp_rp"] == [0.0, 0.9]

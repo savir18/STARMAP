@@ -33,4 +33,5 @@ def near_json(df: pd.DataFrame, max_pc: float = 50.0) -> dict:
         "x": r(gal[0]), "y": r(gal[1]), "z": r(gal[2]),
         "g": r(g, 2), "absmag": r(g + 5 * np.log10(plx) - 10, 2),
         "rgb": [int(v) for v in rgb],
+        "bp_rp": [round(float(v), 3) if ok and np.isfinite(v) else None for v, ok in zip(d["bp_rp"].to_numpy(float), colour_ok)],
     }

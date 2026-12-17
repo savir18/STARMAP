@@ -16,6 +16,10 @@ import { drawSpaceOverlay, pickNear } from "./render/space-overlay";
 import { bodyHtml, detailsHtml, dsoHtml, helpHtml, nearHtml, tonightHtml } from "./ui/panel";
 import { hashForView, viewFromHash } from "./ui/hash";
 import { Finder } from "./ui/finder";
+import { animate, describeStar, type Depiction } from "./ui/depict";
+import { fetchWiki, wikiCandidates } from "./data/wiki";
+import { spectralClass, starFacts } from "./data/query";
+import { temperatureFromBpRp } from "./ui/format";
 import { TimeTravel } from "./astro/timetravel";
 import { parseDso, searchDso, type DeepSky } from "./data/dso";
 import { tonight } from "./astro/tonight";
@@ -278,15 +282,72 @@ async function ensureNear(): Promise<void> {
   nearLoading = false;
 }
 
+// ---------------------------------------------------------------- picture and Wikipedia summary in the details panel
+let mediaKey = "";
+let stopAnim: (() => void) | null = null;
+let genitives: Record<string, string> = {};
+interface MediaSubject { key: string; depiction: Depiction | null; caption: string; wiki: { cands: string[]; kind: "star" | "planet" | "dso" } | null }
+
+function sizeText(r: number | null): string {
+  if (r === null) return "";
+  if (r >= 1.5) return ` · about ${r >= 100 ? Math.round(r / 10) * 10 : r >= 10 ? Math.round(r) : r.toFixed(1)} times the Sun's width (rough)`;
+  if (r <= 0.7) return ` · about ${Math.max(1, Math.round(r * 100))}% of the Sun's width (rough)`;
+  return " · about the Sun's size";
+}
+
+function setMedia(m: MediaSubject | null): void {
+  if ((m?.key ?? "") === mediaKey) return;
+  mediaKey = m?.key ?? "";
+  stopAnim?.();
+  stopAnim = null;
+  const box = $<HTMLElement>("#details-media"), fig = $<HTMLElement>("#wiki");
+  fig.hidden = true;
+  box.hidden = !m?.depiction;
+  if (!m) return;
+  box.querySelector(".depict-label")!.textContent = m.caption;
+  if (m.depiction) {
+    const dep = m.depiction, key = m.key;
+    requestAnimationFrame(() => { if (mediaKey === key) stopAnim = animate(box.querySelector("canvas")!, dep); });
+  }
+  if (m.wiki?.cands.length) {
+    const key = m.key;
+    void fetchWiki(m.wiki.cands, m.wiki.kind).then((w) => {
+      if (!w || mediaKey !== key) return;
+      const img = fig.querySelector("img")!;
+      img.hidden = !w.image;
+      if (w.image) { img.src = w.image; img.alt = w.title; }
+      const text = w.extract.length > 420 ? `${w.extract.slice(0, w.extract.lastIndexOf(" ", 410))}…` : w.extract;
+      fig.querySelector("figcaption")!.textContent = text;
+      fig.querySelector("a")!.href = w.url;
+      fig.hidden = false;
+    });
+  }
+}
+
+function starMedia(c: Catalog, i: number): MediaSubject {
+  const f = starFacts(c, i);
+  const desc = describeStar(f);
+  const n = c === cat ? names.find((e) => e.index === i) : undefined;
+  const key = `star:${c.ids[i]}`;
+  return {
+    key, caption: desc.label + sizeText(desc.radius),
+    depiction: { type: "star", rgb: (c.flags[i] & 1) ? c.rgb[i] : 0xfff4e8, kind: desc.kind, radius: desc.radius },
+    wiki: n && (n.name || n.bayer) ? { cands: wikiCandidates({ name: n.name, bayer: n.bayer }, genitives), kind: "star" } : null,
+  };
+}
+
 function renderDetails(): void {
   const panel = $<HTMLElement>("#details");
   queueMicrotask(() => document.body.classList.toggle("has-details", !panel.hidden));
+  if (panel.hidden && !helpShown && !tonightShown && !selRef() && !selectedBody && !selectedDso && nearSelected < 0) setMedia(null);
   if (helpShown) {
+    setMedia(null);
     $<HTMLElement>("#details-body").innerHTML = helpHtml();
     panel.hidden = false;
     return;
   }
   if (tonightShown && settings.view === "horizon") {
+    setMedia(null);
     if ($<HTMLElement>("#details-body").innerHTML !== tonightShown) $<HTMLElement>("#details-body").innerHTML = tonightShown;
     panel.hidden = false;
     return;
@@ -294,14 +355,23 @@ function renderDetails(): void {
   const d = dso.find((x) => x.id === selectedDso);
   if (d && settings.view !== "space") {
     const aa = cam.mode === "horizon" ? altAz(radecToVec(d.ra, d.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
+    setMedia({ key: `dso:${d.id}`, depiction: { type: "dso", kind: d.kind }, caption: d.kind[0].toUpperCase() + d.kind.slice(1),
+      wiki: { cands: wikiCandidates({ name: d.name, id: d.id, kind: "dso" }, genitives), kind: "dso" } });
     $<HTMLElement>("#details-body").innerHTML = dsoHtml(d, aa);
     panel.hidden = false;
     return;
   }
   if (settings.view === "space") {
-    if (!near || nearSelected < 0) { panel.hidden = true; return; }
+    if (!near || nearSelected < 0) { setMedia(null); panel.hidden = true; return; }
     const hip = near.hip[nearSelected];
     const label = nearName(nearSelected) ?? (hip > 0 ? `HIP ${hip}` : `Star ${near.ids[nearSelected]}`);
+    const teff = temperatureFromBpRp(near.bpRp[nearSelected]);
+    const desc = describeStar({ absMag: near.absmag[nearSelected], teff, cls: spectralClass(teff) });
+    const nm = nearName(nearSelected);
+    const entry = (namesJson as { hip: number; name: string; bayer: string }[]).find?.((e) => e.hip === hip);
+    setMedia({ key: `near:${near.ids[nearSelected]}`, caption: desc.label + sizeText(desc.radius),
+      depiction: { type: "star", rgb: near.rgb[nearSelected], kind: desc.kind, radius: desc.radius },
+      wiki: nm ? { cands: wikiCandidates({ name: nm, bayer: entry?.bayer }, genitives), kind: "star" } : null });
     $<HTMLElement>("#details-body").innerHTML = nearHtml(nearSelected, near, label);
     panel.hidden = false;
     return;
@@ -309,12 +379,16 @@ function renderDetails(): void {
   const body = bodies.find((b) => b.name === selectedBody);
   if (body && tt.years === 0) {
     const aa = cam.mode === "horizon" ? altAz(radecToVec(body.ra, body.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
+    setMedia({ key: `body:${body.name}`, depiction: { type: "planet", name: body.name, phase: body.phase },
+      caption: body.name === "Sun" ? "Our star" : body.name === "Moon" ? `Moon, ${Math.round(body.phase * 100)}% lit` : `${body.name}, as a disc (not to scale)`,
+      wiki: { cands: wikiCandidates({ name: body.name, kind: "planet" }, genitives), kind: "planet" } });
     $<HTMLElement>("#details-body").innerHTML = bodyHtml(body, aa);
     panel.hidden = false;
     return;
   }
   const ref = selRef();
-  if (!ref || !cat) { panel.hidden = true; return; }
+  if (!ref || !cat) { setMedia(null); panel.hidden = true; return; }
+  setMedia(starMedia(ref.cat, ref.i));
   const p = starNow(ref.i, ref.cat);
   const aa = cam.mode === "horizon" ? altAz(radecToVec(p.ra, p.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
   const yr = Math.round(currentYear(cam.observer.date) + tt.years);
@@ -788,6 +862,8 @@ async function start(): Promise<void> {
   names = parseNames(namesJson, cat);
   if (c.status === "fulfilled") {
     constellations = (c.value.constellations ?? []) as ConstellationFigure[];
+    genitives = Object.fromEntries((c.value.constellations ?? []).filter((f: { genitive?: string }) => f.genitive)
+      .map((f: { id: string; genitive: string }) => [f.id, f.genitive]));
     for (const f of constellations) {
       f.stars = f.lines.map((seg) => seg.map(([ra, dec]) => index!.nearest(ra, dec, 0.3, (i) => cat!.g[i] < 7)));
     }
