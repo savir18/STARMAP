@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { cursorKind, follow } from "../src/ui/cursor";
+import { cursorKind, pointerCss } from "../src/ui/cursor";
 
 const el = (tag: string, attrs: Record<string, string> = {}, parent?: Element): Element => {
   const e = document.createElement(tag);
@@ -26,12 +26,11 @@ describe("custom cursor", () => {
     expect(cursorKind(el("p"))).toBe("plain");
     expect(cursorKind(null)).toBe("plain");
   });
-  it("lets the ring trail the pointer smoothly, whatever the frame rate", () => {
-    const a = follow(0, 100, 16.7);
-    expect(a).toBeGreaterThan(20);
-    expect(a).toBeLessThan(60);
-    // two half-length frames end where one full frame would
-    expect(follow(follow(0, 100, 8.35), 100, 8.35)).toBeCloseTo(a, 6);
-    expect(follow(0, 100, 1000)).toBeCloseTo(100, 3);
+  it("draws the pointer as an image the browser moves itself, with its hot spot at the centre", () => {
+    for (const kind of ["sky", "target"] as const) {
+      const css = pointerCss(kind);
+      expect(css).toMatch(/^url\("data:image\/svg\+xml,.+"\) 16 16, (crosshair|pointer)$/);
+      expect(decodeURIComponent(css)).toContain('viewBox="0 0 32 32"');
+    }
   });
 });
