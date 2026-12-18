@@ -72,3 +72,14 @@ describe("target brackets", () => {
     expect(lines.filter((_, i) => i % 2 === 0)).toEqual([[90, 40], [110, 40], [110, 60], [90, 60]]);
   });
 });
+
+import { nextRes } from "../src/render/model3d";
+describe("adaptive 3D resolution", () => {
+  it("drops the pixel scale when frames are slow and raises it again when there is room, in 0.1 steps between 0.5 and 1", () => {
+    expect(nextRes(1, 40)).toBe(0.9);
+    expect(nextRes(0.5, 40)).toBe(0.5);
+    expect(nextRes(0.6, 10)).toBe(0.7);
+    expect(nextRes(1, 10)).toBe(1);
+    expect(nextRes(0.8, 18)).toBe(0.8); // comfortable: leave it alone
+  });
+});

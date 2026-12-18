@@ -20,11 +20,41 @@ const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); }
 
 async function run(width, height, prefix) {
   await page.setViewport({ width, height, deviceScaleFactor: 1 });
-  await page.goto(url, { waitUntil: "networkidle0" });
+  // the title screen keeps the sky moving, so wait for "load" and the data, not for network quiet
+  await page.goto(url, { waitUntil: "load" });
   await page.evaluate(() => localStorage.clear());
+  await page.goto(url, { waitUntil: "load" });
+  await page.waitForFunction(() => document.querySelector("#status")?.textContent === "", { timeout: 20000 });
+  await wait(700);
+  // title screen first
+  const introUp = await page.$eval("#intro", (e) => !e.hidden);
+  check(`${prefix}: title screen shows first`, introUp);
+  await page.waitForFunction(() => /READY/.test(document.querySelector(".intro-status")?.textContent ?? ""), { timeout: 20000 }).catch(() => {});
+  const introStatus = await page.$eval(".intro-status", (e) => e.textContent);
+  check(`${prefix}: title screen says the data is ready`, /READY/.test(introStatus ?? ""), introStatus);
+  const launchFocused = await page.evaluate(() => document.activeElement?.dataset?.intro === "launch");
+  check(`${prefix}: launch button has focus`, launchFocused);
+  await page.screenshot({ path: `${out}/${prefix}-0-intro.png` });
+  await page.keyboard.press("Escape");
+  await wait(600);
+  check(`${prefix}: Escape closes the title screen`, await page.$eval("#intro", (e) => e.hidden));
+  await page.click(".brand");
+  await wait(300);
+  check(`${prefix}: the logo brings the title screen back`, await page.$eval("#intro", (e) => !e.hidden));
+  await page.click("[data-intro=objects]");
+  await wait(700);
+  check(`${prefix}: "Objects in 3D" on the title screen opens Objects`, await page.evaluate(() => document.body.classList.contains("mode-objects") && location.hash === "#objects"));
+  await page.goto(url, { waitUntil: "load" });
+  await page.waitForSelector("#intro:not([hidden])");
+  await wait(400);
+  await page.click("#intro-skip");
+  await page.click("[data-intro=launch]");
   await page.goto(url, { waitUntil: "networkidle0" });
   await page.waitForFunction(() => document.querySelector("#status")?.textContent === "", { timeout: 20000 });
   await wait(500);
+  check(`${prefix}: "go straight to the map" skips it next time`, await page.$eval("#intro", (e) => e.hidden));
+  const view = await page.evaluate(() => location.hash);
+  if (view === "#objects") { await page.goto(`${url}#map`, { waitUntil: "networkidle0" }); await wait(500); }
   await page.screenshot({ path: `${out}/${prefix}-1-map.png` });
 
   await page.click("#search");

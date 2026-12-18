@@ -2,7 +2,7 @@
    Type: Michroma for titles, Inter for reading, DM Mono for data. */
 :root {
   --bg: #05080c;
-  --glass: rgba(6, 12, 18, 0.8);
+  --glass: rgba(6, 12, 18, 0.9);
   --glass-strong: rgba(7, 14, 20, 0.94);
   --line: #1c2e3a;
   --line-strong: #2b4757;
@@ -14,7 +14,7 @@
   --radius: 3px;
   --rail: 76px;
   --top: 60px;
-  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --display: "Michroma", "Inter", system-ui, sans-serif;
   --mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   color-scheme: dark;
@@ -506,3 +506,73 @@ body.red .details .fly { color: var(--accent); }
 .details .light { background: none; border: 1px dashed var(--line-strong); }
 .kbd, kbd { font-family: var(--mono); }
 .ov-card { border-radius: 3px; }
+
+/* ---------------------------------------------------------------- title screen */
+.intro {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px;
+  background: radial-gradient(ellipse at center, rgba(5, 8, 12, .35) 0%, rgba(5, 8, 12, .78) 60%, rgba(5, 8, 12, .95) 100%);
+  overflow: auto;
+}
+.intro[hidden] { display: none; }
+.intro.leaving { animation: intro-out .45s ease-in forwards; }
+@keyframes intro-out { to { opacity: 0; transform: scale(1.04); } }
+body.intro-open .topbar, body.intro-open .rail, body.intro-open .locator, body.intro-open .details { opacity: 0; pointer-events: none; }
+.topbar, .rail, .locator { transition: opacity .5s ease; }
+.intro-frame {
+  position: relative; width: min(760px, 100%); padding: clamp(28px, 5vw, 52px) clamp(20px, 5vw, 56px);
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px;
+  background: rgba(5, 10, 15, .55); border: 1px solid var(--line); backdrop-filter: blur(6px);
+}
+.intro .ic { position: absolute; width: 18px; height: 18px; border: 0 solid var(--accent); }
+.intro .ic.tl { top: -1px; left: -1px; border-top-width: 2px; border-left-width: 2px; }
+.intro .ic.tr { top: -1px; right: -1px; border-top-width: 2px; border-right-width: 2px; }
+.intro .ic.bl { bottom: -1px; left: -1px; border-bottom-width: 2px; border-left-width: 2px; }
+.intro .ic.br { bottom: -1px; right: -1px; border-bottom-width: 2px; border-right-width: 2px; }
+.intro-top { align-self: stretch; display: flex; justify-content: space-between; gap: 12px; font: 400 .7rem var(--mono); letter-spacing: .12em; color: var(--muted); }
+.intro-status { color: var(--gold); }
+.intro-status.ready { color: var(--accent); }
+.intro-status::before { content: "● "; }
+.intro-logo { width: 72px; height: 72px; filter: drop-shadow(0 0 14px rgba(63, 208, 224, .45)); }
+.intro-logo .ring, .intro-logo .ticks { stroke: var(--accent); fill: none; }
+.intro-logo .star { fill: var(--gold); stroke: none; }
+.intro-logo .moon { fill: var(--accent); stroke: none; transform-origin: 32px 32px; animation: orbit 18s linear infinite; }
+.intro-title { margin: 0; font: 400 clamp(2rem, 7.5vw, 4.6rem)/1 var(--display); letter-spacing: .2em; text-transform: uppercase; padding-left: .2em; }
+.intro-tag { margin: 0; max-width: 34em; font-size: clamp(.95rem, 2.4vw, 1.08rem); line-height: 1.55; color: var(--muted); }
+.intro-stats { margin: 6px 0 4px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-self: stretch; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.intro-stats div { padding: 12px 6px; }
+.intro-stats div + div { border-left: 1px solid var(--line); }
+.intro-stats dt { font: 400 .66rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.intro-stats dd { margin: 4px 0 0; font: 500 1.15rem var(--mono); color: var(--accent); }
+.intro-launch {
+  height: 52px; padding: 0 30px; border-radius: 3px; border: 1px solid var(--accent); background: rgba(63, 208, 224, .16); color: var(--accent);
+  font: 500 .92rem var(--mono); letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 0 28px -6px rgba(63, 208, 224, .55);
+}
+.intro-launch:hover { background: rgba(63, 208, 224, .26); }
+.intro-launch span { display: inline-block; transition: transform .2s ease; }
+.intro-launch:hover span { transform: translateX(4px); }
+.intro-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.intro-more button { height: 40px; padding: 0 14px; border-radius: 3px; border: 1px solid var(--line-strong); background: none; color: var(--text); font: 400 .74rem var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.intro-more button:hover { border-color: var(--accent); color: var(--accent); }
+.intro-foot { align-self: stretch; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: .76rem; color: var(--muted); }
+.intro-skipbox { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-height: 32px; }
+.intro-skipbox input { accent-color: var(--accent); width: 16px; height: 16px; }
+.intro-frame > * { animation: intro-in .6s cubic-bezier(.2, .8, .2, 1) both; }
+.intro-frame > :nth-child(6) { animation-delay: .05s; } .intro-frame > :nth-child(7) { animation-delay: .1s; }
+.intro-frame > :nth-child(8) { animation-delay: .18s; } .intro-frame > :nth-child(9) { animation-delay: .24s; }
+.intro-frame > :nth-child(10) { animation-delay: .3s; } .intro-frame > :nth-child(11) { animation-delay: .36s; }
+@keyframes intro-in { from { opacity: 0; transform: translateY(10px); } }
+.brand[role="button"] { cursor: pointer; }
+@media (max-width: 640px) {
+  .intro-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .intro-stats div:nth-child(3) { border-left: 0; }
+  .intro-stats div:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .intro-launch { align-self: stretch; }
+  .intro-foot { justify-content: center; text-align: center; }
+}
+
+/* Performance: a blur behind panels must be recomputed on every frame the sky moves, which is costly on phones.
+   The console panels are nearly opaque anyway, so draw them solid. */
+*, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.intro-frame { background: rgba(5, 10, 15, .82); }
+.noscript { position: fixed; inset: 0; display: grid; place-content: center; gap: 8px; padding: 24px; max-width: 640px; margin: auto; text-align: center; color: var(--text); }
+.noscript h1 { font: 400 2rem var(--display); letter-spacing: .2em; text-transform: uppercase; margin: 0; }

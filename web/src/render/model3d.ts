@@ -276,6 +276,12 @@ void main() {
   frag = vec4(c, a);
 }`;
 
+/** Pixel scale for the next frames: lower when frames take too long, higher when there is time to spare. */
+export function nextRes(res: number, frameMs: number): number {
+  const r = frameMs > 24 ? res - 0.1 : frameMs < 14 ? res + 0.1 : res;
+  return Math.round(Math.min(1, Math.max(0.5, r)) * 10) / 10;
+}
+
 /** A grid over a picture of the given aspect (width/height): xy in [-aspect/2, aspect/2] × [-1/2, 1/2]. */
 export function photoGrid(n: number, aspect: number): { pos: Float32Array; index: Uint32Array } {
   const pos = new Float32Array((n + 1) * (n + 1) * 2);
@@ -458,7 +464,6 @@ export class ModelViewer {
     return new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = "anonymous";
-      img.referrerPolicy = "no-referrer";
       img.onload = () => {
         try {
           const gl = this.gl;
@@ -524,11 +529,21 @@ export class ModelViewer {
     return [this.dist * cp * Math.sin(this.yaw), this.dist * Math.sin(this.pitch), this.dist * cp * Math.cos(this.yaw)];
   }
 
+  private res = 1;
+  private frameMs = 16.7;
+  private lastDraw = 0;
+  private sinceRes = 0;
+
   draw(now = performance.now()): void {
     const s = this.scene, gl = this.gl, cv = this.canvas;
     if (!s) return;
+    // keep the frame rate up on slower devices by drawing fewer pixels (the picture keeps all its detail, just softer)
+    const gap = now - this.lastDraw;
+    this.lastDraw = now;
+    if (gap > 0 && gap < 250) this.frameMs = this.frameMs * 0.9 + gap * 0.1;
+    if (++this.sinceRes > 30) { this.sinceRes = 0; this.res = nextRes(this.res, this.frameMs); }
     // ray-marched volumes are costly per pixel: draw those scenes at most at 1.25× pixel density
-    const dpr = Math.min(s.volume ? 1.25 : 2, globalThis.devicePixelRatio || 1);
+    const dpr = Math.min(s.volume ? 1.25 : 2, globalThis.devicePixelRatio || 1) * this.res;
     const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const reduce = this.reduce?.matches ?? false;
