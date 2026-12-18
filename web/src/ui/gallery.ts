@@ -1,0 +1,125 @@
+// The "Objects" tab: a gallery of famous objects, each opening in a full 3D viewer.
+import { FAMOUS, type ClusterData, type Famous, type ObjectKind } from "../data/objects";
+import { ModelViewer, webgl2Available } from "../render/model3d";
+import { teffToRgb, type Scene } from "../render/scene";
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const KINDS: [ObjectKind | "all", string][] = [["all", "All"], ["star", "Stars"], ["system", "Star systems"], ["cluster", "Clusters"], ["nebula", "Nebulae"], ["galaxy", "Galaxies"]];
+const KIND_WORD: Record<ObjectKind, string> = { star: "Star", system: "Star system", cluster: "Star cluster", nebula: "Nebula", galaxy: "Galaxy" };
+
+let pleiades: Promise<ClusterData | undefined> | null = null;
+/** The scene for an object, fetching real cluster data where there is some. */
+export function sceneFor(f: Famous, base = "./models"): Promise<Scene> {
+  if (f.id !== "pleiades") return Promise.resolve(f.scene());
+  pleiades ??= fetch(`${base}/pleiades.json`).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined);
+  return pleiades.then((d) => f.scene(d));
+}
+
+function swatch(f: Famous): string {
+  const s = f.scene.length === 0 && (f.kind === "star" || f.kind === "system") ? f.scene() : null;
+  if (s && s.spheres.length) {
+    const [a, b] = s.spheres.map((x) => teffToRgb(x.teff).map((v) => Math.round(v * 255)).join(","));
+    return b && f.kind === "system"
+      ? `radial-gradient(circle at 38% 50%, rgb(${a}) 0 13%, transparent 30%), radial-gradient(circle at 66% 52%, rgb(${b}) 0 9%, transparent 24%), radial-gradient(circle at 50% 50%, rgba(${a},.25), transparent 70%)`
+      : `radial-gradient(circle at 50% 50%, #fff 0 4%, rgb(${a}) 14%, rgba(${a},.35) 32%, transparent 60%)`;
+  }
+  if (f.kind === "galaxy") return "radial-gradient(ellipse 50% 18% at 50% 50%, #ffe9c4 0 8%, rgba(160,180,255,.55) 35%, transparent 70%)";
+  if (f.kind === "nebula") return f.id === "m57"
+    ? "radial-gradient(circle at 50% 50%, transparent 0 12%, rgba(90,230,210,.7) 20%, rgba(255,100,90,.6) 34%, transparent 46%)"
+    : "radial-gradient(circle at 45% 50%, rgba(120,240,220,.7) 0 10%, rgba(255,90,140,.55) 30%, transparent 62%)";
+  return "radial-gradient(circle at 40% 45%, #cfe0ff 0 3%, transparent 6%), radial-gradient(circle at 58% 56%, #cfe0ff 0 2.5%, transparent 5%), radial-gradient(circle at 52% 38%, #fff 0 2%, transparent 4%), radial-gradient(circle at 50% 50%, rgba(120,150,255,.35), transparent 65%)";
+}
+
+export class Gallery {
+  readonly el: HTMLElement;
+  private grid: HTMLElement;
+  private viewerBox: HTMLElement;
+  private viewer: ModelViewer | null = null;
+  private filter: ObjectKind | "all" = "all";
+  current: Famous | null = null;
+
+  constructor(private onSky: (f: Famous) => void, private isRed: () => boolean) {
+    this.el = document.createElement("section");
+    this.el.id = "objects-view";
+    this.el.hidden = true;
+    this.el.innerHTML = `
+<div class="ov-list">
+  <div class="ov-head"><h2>Objects in 3D</h2><p>Famous stars, star systems, clusters, nebulae and galaxies. Pick one to explore it.</p>
+  <div class="ov-chips" role="tablist">${KINDS.map(([k, t]) => `<button role="tab" data-kind="${k}" aria-selected="${k === "all"}">${t}</button>`).join("")}</div></div>
+  <div class="ov-grid"></div>
+</div>
+<div class="ov-viewer" hidden>
+  <div class="ov-stage"><canvas class="ov-gl" aria-label="3D model"></canvas><canvas class="ov-labels" aria-hidden="true"></canvas>
+    <div class="ov-hint">Drag to turn · scroll or pinch to zoom · double-click to reset</div></div>
+  <aside class="ov-info"></aside>
+</div>`;
+    this.grid = this.el.querySelector(".ov-grid")!;
+    this.viewerBox = this.el.querySelector(".ov-viewer")!;
+    this.renderGrid();
+    this.el.querySelector(".ov-chips")!.addEventListener("click", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>("[data-kind]");
+      if (!b) return;
+      this.filter = b.dataset.kind as ObjectKind | "all";
+      this.el.querySelectorAll(".ov-chips button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+      this.renderGrid();
+    });
+    this.grid.addEventListener("click", (e) => {
+      const c = (e.target as HTMLElement).closest<HTMLElement>("[data-id]");
+      if (c) this.open(c.dataset.id!);
+    });
+    this.viewerBox.addEventListener("click", (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest("[data-act=back]")) this.close();
+      if (t.closest("[data-act=sky]") && this.current) this.onSky(this.current);
+    });
+  }
+
+  private renderGrid(): void {
+    this.grid.innerHTML = FAMOUS.filter((f) => this.filter === "all" || f.kind === this.filter).map((f) => `
+<button class="ov-card" data-id="${f.id}">
+  <span class="orb" style="background:${swatch(f)}"></span>
+  <span class="kind">${KIND_WORD[f.kind]}</span>
+  <b>${esc(f.name)}</b>
+  <span class="tag">${esc(f.tagline)}</span>
+</button>`).join("");
+  }
+
+  show(): void { this.el.hidden = false; if (this.current && !this.viewerBox.hidden) this.viewer?.start(); }
+  hide(): void { this.el.hidden = true; this.viewer?.stop(); }
+
+  async open(id: string): Promise<void> {
+    const f = FAMOUS.find((x) => x.id === id);
+    if (!f) return;
+    this.current = f;
+    this.viewerBox.hidden = false;
+    this.el.classList.add("viewing");
+    this.viewerBox.querySelector(".ov-info")!.innerHTML = `
+<button class="ov-back" data-act="back">← All objects</button>
+<div class="kind">${KIND_WORD[f.kind]}</div>
+<h2>${esc(f.name)}</h2>
+<p class="tag">${esc(f.tagline)}</p>
+<p>${esc(f.text)}</p>
+<dl>${f.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+<p class="note"></p>
+${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}`;
+    if (!webgl2Available()) { this.viewerBox.querySelector(".ov-hint")!.textContent = "3D needs WebGL 2, which this browser lacks."; return; }
+    if (!this.viewer) {
+      try {
+        this.viewer = new ModelViewer(this.el.querySelector(".ov-gl")!, { interactive: true, labels: this.el.querySelector<HTMLCanvasElement>(".ov-labels"), red: this.isRed() });
+      } catch { this.viewerBox.querySelector(".ov-hint")!.textContent = "Couldn't start 3D on this device."; return; }
+    }
+    this.viewer.red = this.isRed();
+    const scene = await sceneFor(f);
+    if (this.current !== f) return;
+    this.viewer.setScene(scene);
+    this.viewerBox.querySelector(".note")!.textContent = scene.note ?? "";
+    if (!this.el.hidden) this.viewer.start();
+  }
+
+  close(): void {
+    this.current = null;
+    this.viewer?.stop();
+    this.viewerBox.hidden = true;
+    this.el.classList.remove("viewing");
+  }
+}

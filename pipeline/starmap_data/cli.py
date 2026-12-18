@@ -309,7 +309,24 @@ def build_parser() -> argparse.ArgumentParser:
     co.add_argument("--src", type=Path, required=True, help="d3-celestial data/ folder")
     co.add_argument("--out", type=Path, default=Path("../web/public/data"))
     co.set_defaults(func=cmd_constellations)
+    cl = sub.add_parser("clusters", help="write 3D member stars of the Pleiades for the object viewer")
+    cl.add_argument("--release", default="gaiadr4")
+    cl.add_argument("--out", type=Path, default=Path("../web/public/models"))
+    cl.set_defaults(func=cmd_clusters)
     return p
+
+
+def cmd_clusters(args) -> int:
+    from .clusters import cluster_json, cluster_members
+    src = args.data_dir / f"pleiades_{args.release}.parquet"
+    if not src.exists():
+        print(f"{src} is missing: run `starmap-data pull pleiades` first.")
+        return 1
+    m = cluster_members(pd.read_parquet(src), plx=(6.6, 8.2), pmra=(15, 25), pmdec=(-51, -39))
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "pleiades.json").write_text(json.dumps(cluster_json(m, "Pleiades"), separators=(",", ":")))
+    print(f"Pleiades: {len(m)} members -> {args.out / 'pleiades.json'}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

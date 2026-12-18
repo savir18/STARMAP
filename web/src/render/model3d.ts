@@ -1,0 +1,414 @@
+// A small WebGL2 viewer for one object at a time: ray-traced star surfaces with boiling
+// granulation, limb darkening, spots and glow; additive point clouds for clusters, nebulae and
+// galaxies; rings for scale. Drag to turn, scroll or pinch to zoom; it turns slowly on its own.
+import { sphereAt, teffToRgb, type Scene, type V3 } from "./scene";
+
+const SPHERE_VS = `#version 300 es
+in vec2 corner;
+uniform vec3 uCentre, uRight, uUp;
+uniform float uExtent;
+uniform mat4 uViewProj;
+out vec3 vWorld;
+void main() {
+  vec3 p = uCentre + (uRight * corner.x + uUp * corner.y) * uExtent;
+  vWorld = p;
+  gl_Position = uViewProj * vec4(p, 1.0);
+}`;
+
+const SPHERE_FS = `#version 300 es
+precision highp float;
+in vec3 vWorld;
+uniform vec3 uEye, uCentre, uColor;
+uniform float uR, uDrawR, uOblate, uSpin, uTime, uCell, uSpots, uFlare, uGlow, uHot, uContrast, uWarm;
+out vec4 frag;
+
+float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * noise(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
+
+void main() {
+  vec3 rd = normalize(vWorld - uEye);
+  vec3 ro = uEye - uCentre;
+  float sy = 1.0 - uOblate;                    // poles shorter than the equator
+  vec3 ros = vec3(ro.x, ro.y / sy, ro.z), rds = normalize(vec3(rd.x, rd.y / sy, rd.z));
+  float b = dot(ros, rds), c = dot(ros, ros) - uDrawR * uDrawR, h = b * b - c;
+  vec3 glowCol = mix(uColor, vec3(1.0), 0.25);
+  if (h > 0.0 && -b - sqrt(h) > 0.0) {
+    vec3 p = ros + rds * (-b - sqrt(h));       // point on the (squashed) surface
+    vec3 n = normalize(vec3(p.x, p.y * sy, p.z));
+    float mu = clamp(dot(n, -rd), 0.0, 1.0);
+    float a = uSpin * uTime * 6.2831853;
+    vec3 q = vec3(cos(a) * n.x - sin(a) * n.z, n.y, sin(a) * n.x + cos(a) * n.z);
+    float g = fbm(q * uCell + vec3(0.0, uTime * 0.04, uTime * 0.03));
+    float cells = smoothstep(0.25, 0.75, g);
+    float spot = uSpots * smoothstep(0.6, 0.74, fbm(q * 3.0 + 3.1)) * (1.0 - 0.6 * abs(q.y));
+    float flare = uFlare * pow(max(0.0, fbm(q * 3.0 + vec3(uTime * 0.6)) - 0.55), 2.0) * 25.0 * (0.5 + 0.5 * sin(uTime * 1.7));
+    float limb = 1.0 - 0.62 * (1.0 - mu) - 0.12 * (1.0 - mu * mu);
+    vec3 col = uColor * (1.0 - uContrast * 0.5 + uContrast * cells) * limb * (1.0 - 0.7 * spot) * 1.25;
+    col = mix(col, vec3(1.0), uHot * (0.35 + 0.45 * mu)) + vec3(1.0, 0.85, 0.7) * flare;
+    col *= mix(vec3(1.0), vec3(1.08, 0.93, 0.72), uWarm);   // how a yellow star looks to the eye
+    // a thin bright rim of glow over the limb
+    col += glowCol * pow(1.0 - mu, 6.0) * 0.35 * uGlow;
+    frag = vec4(col, 1.0);
+    return;
+  }
+  // halo and soft corona streaks around the disc
+  vec3 cp = cross(ros, rds);
+  float d = length(cp) / uDrawR;
+  if (d < 1.0) d = 1.0;
+  float ang = atan(dot(cp, vec3(0.0, 1.0, 0.0)), dot(cp, vec3(1.0, 0.0, 0.0)));
+  float rays = 0.55 + 0.45 * noise(vec3(ang * 3.0, uTime * 0.15, 0.0));
+  float glow = uGlow * (exp(-(d - 1.0) * 3.2) * 0.75 + exp(-(d - 1.0) * 0.9) * 0.18 * rays);
+  frag = vec4(glowCol * glow, 0.0);
+}`;
+
+const POINT_VS = `#version 300 es
+in vec3 pos; in vec3 col; in float size;
+uniform mat4 uViewProj;
+uniform float uScale, uAngle;
+out vec3 vCol;
+void main() {
+  float c = cos(uAngle), s = sin(uAngle);
+  vec3 p = vec3(c * pos.x - s * pos.z, pos.y, s * pos.x + c * pos.z);
+  vec4 clip = uViewProj * vec4(p, 1.0);
+  gl_Position = clip;
+  gl_PointSize = clamp(size * uScale / max(clip.w, 0.001), 1.0, 64.0);
+  float dim = clamp(size * uScale / max(clip.w, 0.001), 0.0, 1.0);
+  vCol = col * max(dim, 0.25);
+}`;
+const POINT_FS = `#version 300 es
+precision mediump float;
+in vec3 vCol;
+out vec4 frag;
+void main() {
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  float r2 = dot(d, d);
+  if (r2 > 1.0) discard;
+  float a = exp(-r2 * 3.5);
+  frag = vec4(vCol * a, 0.0);
+}`;
+
+const LINE_VS = `#version 300 es
+in vec3 pos;
+uniform mat4 uViewProj;
+void main() { gl_Position = uViewProj * vec4(pos, 1.0); }`;
+const LINE_FS = `#version 300 es
+precision mediump float;
+uniform vec4 uColor;
+out vec4 frag;
+void main() { frag = uColor; }`;
+
+type Mat4 = Float32Array;
+function perspective(fovy: number, aspect: number, near: number, far: number): Mat4 {
+  const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+}
+function mul(a: Mat4, b: Mat4): Mat4 {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+    let s = 0;
+    for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
+    o[c * 4 + r] = s;
+  }
+  return o;
+}
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
+  const p = gl.createProgram()!;
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+    const s = gl.createShader(type)!;
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? "shader");
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? "link");
+  return p;
+}
+
+export interface ViewerOptions { interactive?: boolean; labels?: HTMLCanvasElement | null; red?: boolean }
+
+export class ModelViewer {
+  private gl: WebGL2RenderingContext;
+  private sphereProg: WebGLProgram;
+  private pointProg: WebGLProgram;
+  private lineProg: WebGLProgram;
+  private quad: WebGLVertexArrayObject;
+  private clouds: { vao: WebGLVertexArrayObject; n: number; spin: number; bufs: WebGLBuffer[] }[] = [];
+  private rings: { vao: WebGLVertexArrayObject; n: number; rgb: V3; buf: WebGLBuffer }[] = [];
+  private lineBuf: WebGLBuffer;
+  private lineVao: WebGLVertexArrayObject;
+  private raf = 0;
+  private t0 = performance.now();
+  private lastInput = -1e9;
+  private scene: Scene | null = null;
+  yaw = 0.6;
+  pitch = 0.25;
+  dist = 10;
+  private ptr = new Map<number, { x: number; y: number }>();
+  private pinch = 0;
+  private cleanup: (() => void)[] = [];
+  red: boolean;
+
+  constructor(private canvas: HTMLCanvasElement, private opts: ViewerOptions = {}) {
+    const gl = canvas.getContext("webgl2", { antialias: true, premultipliedAlpha: true, alpha: true });
+    if (!gl) throw new Error("WebGL2 is not available");
+    this.gl = gl;
+    this.red = !!opts.red;
+    this.sphereProg = compile(gl, SPHERE_VS, SPHERE_FS);
+    this.pointProg = compile(gl, POINT_VS, POINT_FS);
+    this.lineProg = compile(gl, LINE_VS, LINE_FS);
+    this.quad = gl.createVertexArray()!;
+    gl.bindVertexArray(this.quad);
+    const qb = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(this.sphereProg, "corner");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    this.lineVao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.lineVao);
+    this.lineBuf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf);
+    const ll = gl.getAttribLocation(this.lineProg, "pos");
+    gl.enableVertexAttribArray(ll);
+    gl.vertexAttribPointer(ll, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    if (opts.interactive) this.bindInput();
+  }
+
+  setScene(s: Scene): void {
+    const gl = this.gl;
+    for (const c of this.clouds) { gl.deleteVertexArray(c.vao); c.bufs.forEach((b) => gl.deleteBuffer(b)); }
+    for (const r of this.rings) { gl.deleteVertexArray(r.vao); gl.deleteBuffer(r.buf); }
+    this.clouds = []; this.rings = [];
+    this.scene = s;
+    this.dist = s.dist;
+    this.pitch = ((s.pitch ?? 18) * Math.PI) / 180;
+    this.yaw = 0.6;
+    this.t0 = performance.now();
+    for (const c of s.clouds) {
+      const vao = gl.createVertexArray()!;
+      gl.bindVertexArray(vao);
+      const bufs: WebGLBuffer[] = [];
+      for (const [name, data, n] of [["pos", c.pos, 3], ["col", c.col, 3], ["size", c.size, 1]] as const) {
+        const b = gl.createBuffer()!;
+        gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(this.pointProg, name);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0);
+        bufs.push(b);
+      }
+      this.clouds.push({ vao, n: c.size.length, spin: c.spin ?? 0, bufs });
+    }
+    for (const r of s.rings) {
+      const pts = new Float32Array(129 * 3);
+      const tilt = ((r.tilt ?? 0) * Math.PI) / 180;
+      for (let i = 0; i <= 128; i++) {
+        const a = (i / 128) * Math.PI * 2, x = Math.cos(a) * r.radius, z = Math.sin(a) * r.radius;
+        pts.set([x, z * Math.sin(tilt), z * Math.cos(tilt)], i * 3);
+      }
+      const vao = gl.createVertexArray()!;
+      gl.bindVertexArray(vao);
+      const b = gl.createBuffer()!;
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, pts, gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(this.lineProg, "pos");
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+      this.rings.push({ vao, n: 129, rgb: r.rgb, buf: b });
+    }
+    gl.bindVertexArray(null);
+  }
+
+  start(): void {
+    if (this.raf) return;
+    const loop = () => { this.raf = requestAnimationFrame(loop); this.draw(); };
+    this.raf = requestAnimationFrame(loop);
+  }
+  stop(): void { cancelAnimationFrame(this.raf); this.raf = 0; }
+  dispose(): void {
+    this.stop();
+    this.cleanup.forEach((f) => f());
+    this.gl.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+
+  private eye(): V3 {
+    const cp = Math.cos(this.pitch);
+    return [this.dist * cp * Math.sin(this.yaw), this.dist * Math.sin(this.pitch), this.dist * cp * Math.cos(this.yaw)];
+  }
+
+  draw(now = performance.now()): void {
+    const s = this.scene, gl = this.gl, cv = this.canvas;
+    if (!s) return;
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const dt = (now - this.t0) / 1000;
+    const t = reduce ? 0 : dt * (s.timeScale ?? 1);
+    if (!reduce && now - this.lastInput > 2500) this.yaw += ((s.autoSpin ?? 1.2) / 60) * 2 * Math.PI / 60;
+
+    const eye = this.eye();
+    const fwd = norm(sub([0, 0, 0], eye));
+    const right = norm(cross(fwd, [0, 1, 0]));
+    const up = cross(right, fwd);
+    const view = new Float32Array([right[0], up[0], -fwd[0], 0, right[1], up[1], -fwd[1], 0, right[2], up[2], -fwd[2], 0,
+      -dot(right, eye), -dot(up, eye), dot(fwd, eye), 1]);
+    const fovy = (40 * Math.PI) / 180;
+    const proj = perspective(fovy, w / h, this.dist * 0.002, this.dist * 50);
+    const vp = mul(proj, view);
+    const pxPerUnitAt1 = h / 2 / Math.tan(fovy / 2);
+
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    const tint = (c: V3): V3 => (this.red ? [Math.max(c[0], c[1], c[2]) * 0.9, 0.05, 0.05] : c);
+
+    // pulsar beams
+    if (s.beams?.length) {
+      gl.bindVertexArray(this.lineVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf);
+      for (const b of s.beams) {
+        const a = t * b.turns * Math.PI * 2, tl = (b.tilt * Math.PI) / 180;
+        const dir: V3 = [Math.sin(tl) * Math.cos(a), Math.cos(tl), Math.sin(tl) * Math.sin(a)];
+        const pts: number[] = [];
+        for (const sg of [1, -1]) for (let k = 0; k < 18; k++) {
+          const off = (k - 8.5) * 0.004 * b.length;
+          pts.push(b.at[0], b.at[1], b.at[2], b.at[0] + sg * dir[0] * b.length + off, b.at[1] + sg * dir[1] * b.length, b.at[2] + sg * dir[2] * b.length - off);
+        }
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.DYNAMIC_DRAW);
+        const c = tint([0.55, 0.75, 1]);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.uniform4f(gl.getUniformLocation(this.lineProg, "uColor"), c[0] * 0.12, c[1] * 0.12, c[2] * 0.12, 0);
+        gl.drawArrays(gl.LINES, 0, pts.length / 3);
+      }
+    }
+    // clouds of points
+    gl.useProgram(this.pointProg);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.pointProg, "uViewProj"), false, vp);
+    gl.uniform1f(gl.getUniformLocation(this.pointProg, "uScale"), pxPerUnitAt1);
+    for (const c of this.clouds) {
+      gl.uniform1f(gl.getUniformLocation(this.pointProg, "uAngle"), reduce ? 0 : dt * c.spin * Math.PI * 2);
+      gl.bindVertexArray(c.vao);
+      gl.drawArrays(gl.POINTS, 0, c.n);
+    }
+    // stars, far to near
+    gl.useProgram(this.sphereProg);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(this.quad);
+    const U = (n: string) => gl.getUniformLocation(this.sphereProg, n);
+    gl.uniformMatrix4fv(U("uViewProj"), false, vp);
+    gl.uniform3fv(U("uEye"), eye);
+    gl.uniform3fv(U("uRight"), right);
+    gl.uniform3fv(U("uUp"), up);
+    gl.uniform1f(U("uTime"), reduce ? 0 : dt);
+    const placed = s.spheres.map((sp) => ({ sp, at: sphereAt(sp, t) }))
+      .sort((a, b) => Math.hypot(...sub(b.at, eye)) - Math.hypot(...sub(a.at, eye)));
+    for (const { sp, at } of placed) {
+      const range = Math.hypot(...sub(at, eye));
+      const minR = ((sp.minPx ?? 0) * range) / pxPerUnitAt1;
+      const r = Math.max(sp.r, minR);
+      gl.uniform3fv(U("uCentre"), at);
+      gl.uniform3fv(U("uColor"), tint(teffToRgb(sp.teff)));
+      gl.uniform1f(U("uR"), sp.r);
+      gl.uniform1f(U("uDrawR"), r);
+      gl.uniform1f(U("uExtent"), r * ((sp.glow ?? 1) > 0 ? 4.2 : 1.3));
+      gl.uniform1f(U("uOblate"), sp.oblate ?? 0);
+      gl.uniform1f(U("uSpin"), sp.spin ?? 0.02);
+      gl.uniform1f(U("uCell"), sp.r > 100 ? 3.0 : sp.r > 8 ? 5.0 : 16.0);
+      gl.uniform1f(U("uSpots"), sp.spots ?? 0);
+      gl.uniform1f(U("uFlare"), sp.flare ?? 0);
+      gl.uniform1f(U("uGlow"), sp.glow ?? 1);
+      gl.uniform1f(U("uHot"), sp.teff > 9000 ? 1 : sp.teff > 6500 ? 0.5 : 0);
+      gl.uniform1f(U("uContrast"), sp.teff > 7500 ? 0.12 : sp.teff > 4800 ? 0.3 : 0.55);
+      gl.uniform1f(U("uWarm"), sp.teff > 4800 && sp.teff < 7000 ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    // rings for scale, on top so orbits inside a giant still show
+    gl.useProgram(this.lineProg);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.lineProg, "uViewProj"), false, vp);
+    for (const r of this.rings) {
+      const c = tint(r.rgb);
+      gl.uniform4f(gl.getUniformLocation(this.lineProg, "uColor"), c[0] * 0.45, c[1] * 0.45, c[2] * 0.45, 0.45);
+      gl.bindVertexArray(r.vao);
+      gl.drawArrays(gl.LINE_STRIP, 0, r.n);
+    }
+    gl.bindVertexArray(null);
+    this.drawLabels(vp, w, h, dpr, t);
+  }
+
+  private drawLabels(vp: Mat4, w: number, h: number, dpr: number, t: number): void {
+    const cv = this.opts.labels;
+    if (!cv || !this.scene) return;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const ctx = cv.getContext("2d")!;
+    ctx.clearRect(0, 0, w, h);
+    const s = this.scene;
+    const items: { at: V3; text: string }[] = [...(s.labels ?? [])];
+    for (const sp of s.spheres) if (sp.label) items.push({ at: sphereAt(sp, t), text: sp.label });
+    for (const r of s.rings) if (r.label) items.push({ at: [r.radius * 0.71, 0, r.radius * 0.71], text: r.label });
+    ctx.font = `${11 * dpr}px Inter, system-ui, sans-serif`;
+    ctx.fillStyle = this.red ? "rgba(255,110,110,.85)" : "rgba(225,232,250,.85)";
+    ctx.textAlign = "left";
+    for (const it of items) {
+      const p = it.at;
+      const cx = vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12];
+      const cy = vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13];
+      const cw = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
+      if (cw <= 0) continue;
+      const x = (cx / cw * 0.5 + 0.5) * w, y = (1 - (cy / cw * 0.5 + 0.5)) * h;
+      ctx.fillText(it.text, x + 8 * dpr, y - 8 * dpr);
+    }
+  }
+
+  private bindInput(): void {
+    const cv = this.canvas;
+    const on = <K extends keyof HTMLElementEventMap>(k: K, f: (e: HTMLElementEventMap[K]) => void, o?: AddEventListenerOptions) => {
+      cv.addEventListener(k, f as EventListener, o);
+      this.cleanup.push(() => cv.removeEventListener(k, f as EventListener));
+    };
+    on("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); this.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.lastInput = performance.now(); });
+    on("pointermove", (e) => {
+      const p = this.ptr.get(e.pointerId);
+      if (!p) return;
+      const cur = { x: e.clientX, y: e.clientY };
+      this.ptr.set(e.pointerId, cur);
+      this.lastInput = performance.now();
+      if (this.ptr.size === 1) {
+        this.yaw -= (cur.x - p.x) * 0.008;
+        this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + (cur.y - p.y) * 0.008));
+      } else if (this.ptr.size === 2) {
+        const [a, b] = [...this.ptr.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (this.pinch > 0) this.zoom(this.pinch / d);
+        this.pinch = d;
+      }
+    });
+    const end = (e: PointerEvent) => { this.ptr.delete(e.pointerId); if (this.ptr.size < 2) this.pinch = 0; };
+    on("pointerup", end); on("pointercancel", end);
+    on("wheel", (e) => { e.preventDefault(); this.lastInput = performance.now(); this.zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+    on("dblclick", () => { if (this.scene) { this.dist = this.scene.dist; this.pitch = ((this.scene.pitch ?? 18) * Math.PI) / 180; } });
+  }
+
+  private zoom(f: number): void {
+    const base = this.scene?.dist ?? 10;
+    this.dist = Math.max(base * 0.08, Math.min(base * 6, this.dist * f));
+  }
+}
+
+export const webgl2Available = (): boolean => typeof WebGL2RenderingContext !== "undefined";

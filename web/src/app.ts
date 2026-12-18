@@ -26,12 +26,16 @@ import { Glide, Slew, prefersReducedMotion } from "./render/motion";
 import { drawHR } from "./ui/learn";
 import { TOURS, TourPlayer } from "./ui/tour";
 import { StarHunt, quizPool } from "./ui/quiz";
+import { Gallery, sceneFor } from "./ui/gallery";
+import { dsoScene, findByBody, findByDso, findByHip, starScene, type Famous } from "./data/objects";
+import { ModelViewer, webgl2Available } from "./render/model3d";
+import type { Scene } from "./render/scene";
 import { tonight } from "./astro/tonight";
 
 const DATA = "./data";
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
-type View = ViewMode | "space";
+type View = ViewMode | "space" | "objects";
 interface Settings { view: View; showDso: boolean; showLines: boolean; showNames: boolean; showGrid: boolean; galactic: boolean; red: boolean; city: string }
 const DEFAULTS: Settings = { view: "map", showDso: true, showLines: true, showNames: true, showGrid: false, galactic: false, red: false, city: "12.9165,79.1325" };
 
@@ -193,6 +197,7 @@ function frame(): void {
     dirty = true;
     if (st.done) { atStar = flight.to; flight = null; warp = 0; spaceCam.fovy = 55; updateHud(); renderDetails(); }
   }
+  if (settings.view === "objects") { requestAnimationFrame(frame); return; }
   if (dirty && settings.view === "space") {
     const dpr = glCanvas.width / Math.max(1, innerWidth);
     space.draw(spaceCam, dpr, settings.red);
@@ -345,7 +350,7 @@ function ensureNear(): Promise<void> {
 let mediaKey = "";
 let stopAnim: (() => void) | null = null;
 let genitives: Record<string, string> = {};
-interface MediaSubject { key: string; depiction: Depiction | null; caption: string; wiki: { cands: string[]; kind: "star" | "planet" | "dso" } | null }
+interface MediaSubject { key: string; depiction: Depiction | null; caption: string; wiki: { cands: string[]; kind: "star" | "planet" | "dso" } | null; scene?: () => Promise<Scene>; famous?: Famous }
 
 function sizeText(r: number | null): string {
   if (r === null) return "";
@@ -363,10 +368,41 @@ function setMedia(m: MediaSubject | null): void {
   fig.hidden = true;
   box.hidden = !m?.depiction;
   if (!m) return;
-  box.querySelector(".depict-label")!.textContent = m.caption;
+  const label = box.querySelector<HTMLElement>(".depict-label")!;
+  label.textContent = m.caption;
+  if (m.famous) {
+    const b = document.createElement("button");
+    b.className = "open3d"; b.dataset.action = "open3d"; b.dataset.id = m.famous.id; b.textContent = "Explore in 3D ⤢";
+    label.append(" ", b);
+  }
+  // a fresh canvas each time: a canvas cannot switch between 2D and WebGL
+  const old = box.querySelector<HTMLCanvasElement>("canvas.depict")!;
+  const canvas = old.cloneNode() as HTMLCanvasElement;
+  old.replaceWith(canvas);
+  box.querySelector(".depict-labels")?.remove();
+  const key = m.key;
+  if (m.scene && webgl2Available()) {
+    const labels = document.createElement("canvas");
+    labels.className = "depict-labels";
+    canvas.after(labels);
+    box.classList.add("is3d");
+    let viewer: ModelViewer | null = null;
+    try { viewer = new ModelViewer(canvas, { interactive: true, labels, red: settings.red }); } catch { viewer = null; }
+    if (viewer) {
+      const v = viewer;
+      stopAnim = () => v.dispose();
+      void m.scene().then((sc) => {
+        if (mediaKey !== key) return;
+        v.setScene(sc);
+        v.start();
+      });
+    }
+    if (viewer || !m.depiction) return;
+  }
+  box.classList.remove("is3d");
   if (m.depiction) {
-    const dep = m.depiction, key = m.key;
-    requestAnimationFrame(() => { if (mediaKey === key) stopAnim = animate(box.querySelector("canvas")!, dep); });
+    const dep = m.depiction;
+    requestAnimationFrame(() => { if (mediaKey === key) stopAnim = animate(canvas, dep); });
   }
   if (m.wiki?.cands.length) {
     const key = m.key;
@@ -390,8 +426,10 @@ function starMedia(c: Catalog, i: number): MediaSubject {
   const desc = describeStar(f);
   const n = c === cat ? names.find((e) => e.index === i) : undefined;
   const key = `star:${c.ids[i]}`;
+  const famous = c.hip[i] > 0 ? findByHip(c.hip[i]) : undefined;
   return {
-    key, caption: desc.label + sizeText(desc.radius),
+    key, caption: desc.label + sizeText(desc.radius), famous,
+    scene: famous ? () => sceneFor(famous) : f.teff && desc.radius ? () => Promise.resolve(starScene(f.teff!, desc.radius!)) : undefined,
     depiction: { type: "star", rgb: (c.flags[i] & 1) ? c.rgb[i] : 0xfff4e8, kind: desc.kind, radius: desc.radius },
     wiki: n && (n.name || n.bayer) ? { cands: wikiCandidates({ name: n.name, bayer: n.bayer }, genitives), kind: "star" } : null,
   };
@@ -448,6 +486,7 @@ function renderDetails(): void {
     panel.hidden = false;
     return;
   }
+  if (settings.view === "objects") { setMedia(null); panel.hidden = true; return; }
   if (tonightShown && settings.view === "horizon") {
     setMedia(null);
     setBody(tonightShown);
@@ -457,7 +496,9 @@ function renderDetails(): void {
   const d = dso.find((x) => x.id === selectedDso);
   if (d && settings.view !== "space") {
     const aa = cam.mode === "horizon" ? altAz(radecToVec(d.ra, d.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
+    const famousDso = findByDso(d.id);
     setMedia({ key: `dso:${d.id}`, depiction: { type: "dso", kind: d.kind }, caption: d.kind[0].toUpperCase() + d.kind.slice(1),
+      famous: famousDso, scene: famousDso ? () => sceneFor(famousDso) : () => Promise.resolve(dsoScene(d.kind, Number(d.id.replace(/\D/g, "")) || 7)),
       wiki: { cands: wikiCandidates({ name: d.name, id: d.id, kind: "dso" }, genitives), kind: "dso" } });
     setBody(dsoHtml(d, aa));
     panel.hidden = false;
@@ -471,7 +512,9 @@ function renderDetails(): void {
     const desc = describeStar({ absMag: near.absmag[nearSelected], teff, cls: spectralClass(teff) });
     const nm = nearName(nearSelected);
     const entry = (namesJson as { hip: number; name: string; bayer: string }[]).find?.((e) => e.hip === hip);
-    setMedia({ key: `near:${near.ids[nearSelected]}`, caption: desc.label + sizeText(desc.radius),
+    const famousNear = hip > 0 ? findByHip(hip) : undefined;
+    setMedia({ key: `near:${near.ids[nearSelected]}`, caption: desc.label + sizeText(desc.radius), famous: famousNear,
+      scene: famousNear ? () => sceneFor(famousNear) : teff && desc.radius ? () => Promise.resolve(starScene(teff, desc.radius!)) : undefined,
       depiction: { type: "star", rgb: near.rgb[nearSelected], kind: desc.kind, radius: desc.radius },
       wiki: nm ? { cands: wikiCandidates({ name: nm, bayer: entry?.bayer }, genitives), kind: "star" } : null });
     setBody(nearHtml(nearSelected, near, label, atStar === nearSelected && !flight));
@@ -481,7 +524,9 @@ function renderDetails(): void {
   const body = bodies.find((b) => b.name === selectedBody);
   if (body && tt.years === 0) {
     const aa = cam.mode === "horizon" ? altAz(radecToVec(body.ra, body.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
-    setMedia({ key: `body:${body.name}`, depiction: { type: "planet", name: body.name, phase: body.phase },
+    const famousBody = findByBody(body.name);
+    setMedia({ key: `body:${body.name}`, depiction: { type: "planet", name: body.name, phase: body.phase }, famous: famousBody,
+      scene: famousBody ? () => sceneFor(famousBody) : undefined,
       caption: body.name === "Sun" ? "Our star" : body.name === "Moon" ? `Moon, ${Math.round(body.phase * 100)}% lit` : `${body.name}, as a disc (not to scale)`,
       wiki: { cands: wikiCandidates({ name: body.name, kind: "planet" }, genitives), kind: "planet" } });
     setBody(bodyHtml(body, aa));
@@ -688,7 +733,30 @@ glCanvas.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 // ---------------------------------------------------------------- UI wiring
+// the Objects tab
+const gallery = new Gallery((f) => showInSky(f), () => settings.red);
+document.body.appendChild(gallery.el);
+function showInSky(f: Famous): void {
+  setView("planetarium");
+  const k = f.hip?.length ? hipIndex(f.hip[0]) : -1;
+  if (k >= 0) { select(k); const p = starNow(k); goTo(p.ra, p.dec, 40); return; }
+  if (f.dso) {
+    const d = dso.find((o) => o.id === f.dso);
+    if (d) { chooseDso(d); return; }
+  }
+  if (f.body) { const b = bodies.find((x) => x.name === f.body); if (b) { chooseBody(b); return; } }
+  if (f.sky) goTo(f.sky[0], f.sky[1], 40);
+}
+function openObject(id: string): void {
+  setView("objects");
+  void gallery.open(id);
+}
+
 function setView(v: View): void {
+  if (v === "objects" || settings.view === "objects") {
+    gallery[v === "objects" ? "show" : "hide"]();
+    document.body.classList.toggle("mode-objects", v === "objects");
+  }
   if (settings.view !== v && !prefersReducedMotion()) {
     for (const c of [glCanvas, ovCanvas]) c.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
   }
@@ -699,6 +767,14 @@ function setView(v: View): void {
   }
   document.body.classList.toggle("mode-space", v === "space");
   document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  if (v === "objects") {
+    tours.stop();
+    if (hunt) endHunt();
+    document.body.classList.remove("mode-horizon");
+    saveSettings(settings);
+    renderDetails();
+    return;
+  }
   if (v === "space") {
     document.body.classList.remove("mode-horizon");
     void ensureNear();
@@ -854,6 +930,7 @@ function bodyHits(q: string): SolarBody[] {
   return t.length >= 2 ? bodies.filter((b) => b.name.toLowerCase().startsWith(t)) : [];
 }
 function chooseBody(b: SolarBody): void {
+  if (settings.view === "objects") setView("planetarium");
   if (settings.view === "space") setView("planetarium");
   results.hidden = true;
   searchBox.blur();
@@ -864,6 +941,7 @@ function chooseBody(b: SolarBody): void {
   renderDetails();
 }
 function chooseDso(d: DeepSky): void {
+  if (settings.view === "objects") setView("planetarium");
   if (settings.view === "space") setView("planetarium");
   results.hidden = true;
   searchBox.blur();
@@ -914,6 +992,7 @@ function showResults(): void {
   }
 }
 function choose(i: number): void {
+  if (settings.view === "objects") setView("planetarium");
   results.hidden = true;
   searchBox.blur();
   if (settings.view === "space" && near && cat) {
@@ -941,6 +1020,10 @@ searchBox.addEventListener("keydown", (e) => {
 });
 searchBox.addEventListener("blur", () => setTimeout(() => (results.hidden = true), 100));
 
+$<HTMLElement>("#details-media").addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>("[data-action=open3d]");
+  if (b?.dataset.id) openObject(b.dataset.id);
+});
 $<HTMLElement>("#details-body").addEventListener("click", (e) => {
   const term = (e.target as HTMLElement).closest<HTMLElement>(".term");
   if (term?.dataset.term) {

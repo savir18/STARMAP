@@ -1,6 +1,6 @@
-export type ViewName = "map" | "planetarium" | "horizon" | "space";
+export type ViewName = "map" | "planetarium" | "horizon" | "space" | "objects";
 
-const NAMES: Record<ViewName, string> = { map: "#map", planetarium: "#planetarium", horizon: "#tonight", space: "#3d" };
+const NAMES: Record<ViewName, string> = { map: "#map", planetarium: "#planetarium", horizon: "#tonight", space: "#3d", objects: "#objects" };
 
 export function hashForView(v: ViewName): string { return NAMES[v]; }
 
