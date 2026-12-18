@@ -11,11 +11,22 @@ const KIND_WORD: Record<ObjectKind, string> = { star: "Star", system: "Star syst
 const CLUSTER_DATA: Record<string, string> = { pleiades: "pleiades.json", hyades: "hyades.json" };
 const clusterCache = new Map<string, Promise<ClusterData | undefined>>();
 /** The scene for an object, fetching real Gaia cluster members where there are some. */
+const sceneCache = new Map<string, Promise<Scene>>();
+
+/** The 3D model for an object, built once and kept (building the bigger ones takes a moment). */
 export function sceneFor(f: Famous, base = "./models"): Promise<Scene> {
+  const hit = sceneCache.get(f.id);
+  if (hit) return hit;
   const file = CLUSTER_DATA[f.id];
-  if (!file) return Promise.resolve(f.scene());
-  if (!clusterCache.has(file)) clusterCache.set(file, fetch(`${base}/${file}`).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined));
-  return clusterCache.get(file)!.then((d) => f.scene(d));
+  let p: Promise<Scene>;
+  if (!file) p = Promise.resolve().then(() => f.scene());
+  else {
+    if (!clusterCache.has(file)) clusterCache.set(file, fetch(`${base}/${file}`).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined));
+    p = clusterCache.get(file)!.then((d) => f.scene(d));
+  }
+  sceneCache.set(f.id, p);
+  p.catch(() => sceneCache.delete(f.id));
+  return p;
 }
 
 function swatch(f: Famous): string {
@@ -69,6 +80,14 @@ export class Gallery {
       this.el.querySelectorAll(".ov-chips button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
       this.renderGrid();
     });
+    // start building a model as soon as the pointer or focus lands on its card
+    const prefetch = (e: Event) => {
+      const id = (e.target as HTMLElement).closest<HTMLElement>(".ov-card")?.dataset.id;
+      const f = id ? FAMOUS.find((x) => x.id === id) : undefined;
+      if (f) void sceneFor(f);
+    };
+    this.grid.addEventListener("pointerover", prefetch, { passive: true });
+    this.grid.addEventListener("focusin", prefetch);
     this.grid.addEventListener("click", (e) => {
       const c = (e.target as HTMLElement).closest<HTMLElement>("[data-id]");
       if (c) this.open(c.dataset.id!);
@@ -95,6 +114,14 @@ export class Gallery {
   show(): void { this.el.hidden = false; if (this.current && !this.viewerBox.hidden) this.viewer?.start(); }
   hide(): void { this.el.hidden = true; this.viewer?.stop(); }
 
+  /** Set up the 3D viewer ahead of time (shader compiling is the slow part), so the first object opens quickly. */
+  prewarm(): void {
+    if (this.viewer || !webgl2Available()) return;
+    try {
+      this.viewer = new ModelViewer(this.el.querySelector(".ov-gl")!, { interactive: true, labels: this.el.querySelector<HTMLCanvasElement>(".ov-labels"), red: this.isRed() });
+    } catch { /* tried again, with a message, when an object is opened */ }
+  }
+
   async open(id: string): Promise<void> {
     const f = FAMOUS.find((x) => x.id === id);
     if (!f) return;
@@ -119,7 +146,9 @@ ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : 
       } catch { this.viewerBox.querySelector(".ov-hint")!.textContent = "Couldn't start 3D on this device."; return; }
     }
     this.viewer.red = this.isRed();
-    const scene = await sceneFor(f);
+    const gl = this.el.querySelector<HTMLElement>(".ov-gl")!;
+    gl.classList.add("loading");
+    const [scene] = await Promise.all([sceneFor(f), this.viewer.ready]);
     if (this.current !== f) return;
     this.viewer.clearPhoto();
     this.viewer.photoMode = false;
@@ -128,6 +157,7 @@ ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : 
     this.viewer.setScene(scene);
     this.viewerBox.querySelector(".note")!.textContent = scene.note ?? "";
     if (!this.el.hidden) this.viewer.start();
+    requestAnimationFrame(() => requestAnimationFrame(() => gl.classList.remove("loading"))); // fade in once drawn
   }
 
   /** The real photograph from the object's Wikipedia article (live; needs a connection). */

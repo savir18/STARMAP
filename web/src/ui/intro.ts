@@ -24,17 +24,65 @@ function safeStorage(): Storage | null {
 /** "3052326" → "3,052,326" */
 export const thousands = (n: number): string => Math.round(n).toLocaleString("en-US");
 
-export type IntroAction = "launch" | "objects" | "tour" | "hunt" | "tonight";
+export type IntroAction = "launch" | "map" | "objects" | "tour" | "hunt" | "tonight" | "space" | "time" | "find";
+
+/** One dot of the halftone sky globe: screen offset from the centre (in radii), size and brightness (0..1). */
+export interface GlobeDot { x: number; y: number; v: number }
+
+/**
+ * A halftone celestial sphere seen from outside: a grid of dots whose size follows the Milky Way's
+ * brightness, shaded towards the limb. `spin` turns the sphere (radians).
+ */
+export function globeDots(n: number, spin: number): GlobeDot[] {
+  const dots: GlobeDot[] = [];
+  const tilt = 0.3, roll = -0.5, cr = Math.cos(roll), sr = Math.sin(roll), ct = Math.cos(tilt), st = Math.sin(tilt);
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+    const x = i / n, y = j / n, r2 = x * x + y * y;
+    if (r2 > 1) continue;
+    const z = Math.sqrt(1 - r2);
+    const nx = x * cr - y * sr, ny = -(x * sr + y * cr);
+    const y1 = ny * ct - z * st, z1 = ny * st + z * ct;
+    const lat = Math.asin(Math.max(-1, Math.min(1, y1))), lon = Math.atan2(nx, z1) + spin;
+    const band = Math.exp(-((lat / 0.22) ** 2)) * (0.55 + 0.45 * Math.cos(lon));
+    const grain = 0.5 + 0.5 * Math.sin(lon * 9.1 + lat * 13.7) * Math.cos(lon * 4.3 - lat * 7.9);
+    dots.push({ x, y, v: Math.min(1, band * (0.75 + 0.5 * grain) + 0.16) * (0.35 + 0.65 * z) });
+  }
+  return dots;
+}
+
+const HIDDEN_KEY = "starmap.hiddenStars";
+
+export interface IntroInfo { place: string; lst: string; tonight: string }
 
 export class Intro {
   private launchBtn: HTMLButtonElement;
   private lastFocus: Element | null = null;
+  private globe: HTMLCanvasElement | null;
+  private globeRaf = 0;
+  private globeLast = 0;
+  private spin = 0;
+  private infoTimer = 0;
+  private info: (() => IntroInfo) | null = null;
+  private observer: IntersectionObserver | null = null;
+  isBooted = false;
+
   constructor(private el: HTMLElement, private onAction: (a: IntroAction) => void) {
     this.launchBtn = el.querySelector<HTMLButtonElement>("[data-intro=launch]")!;
+    this.globe = el.querySelector<HTMLCanvasElement>(".lp-globe");
     el.addEventListener("click", (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLElement>("[data-intro]");
-      if (b) this.choose(b.dataset.intro as IntroAction);
+      const t = e.target as HTMLElement;
+      const b = t.closest<HTMLElement>("[data-intro]");
+      if (b) { this.choose(b.dataset.intro as IntroAction); return; }
+      const a = t.closest<HTMLAnchorElement>('a[href^="#lp-"]');
+      if (a) { // in-page links scroll the entry page without touching the address (the hash picks the map view)
+        e.preventDefault();
+        el.querySelector(a.getAttribute("href")!)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        return;
+      }
+      const h = t.closest<HTMLElement>("[data-hidden]");
+      if (h) this.findHidden(h);
     });
+    this.restoreHidden();
     el.addEventListener("keydown", (e) => {
       if (e.key === "Escape") { e.preventDefault(); this.choose("launch"); }
       if (e.key === "Tab") { // keep focus inside the title screen while it is open
@@ -54,8 +102,124 @@ export class Intro {
     this.lastFocus = document.activeElement;
     this.el.hidden = false;
     this.el.classList.remove("leaving");
+    this.el.classList.toggle("booted", this.isBooted);
+    this.el.scrollTop = 0;
     document.body.classList.add("intro-open");
     requestAnimationFrame(() => this.launchBtn.focus({ preventScroll: true }));
+    this.startGlobe();
+    this.watchReveals();
+    this.tickInfo();
+  }
+
+  /** The strip of live facts at the top: your place, sidereal time, what's up tonight. */
+  setInfo(f: () => IntroInfo): void { this.info = f; if (this.open) this.tickInfo(); }
+
+  private tickInfo(): void {
+    clearTimeout(this.infoTimer);
+    if (!this.open || !this.info) return;
+    try {
+      const i = this.info();
+      const set = (sel: string, v: string) => { const e = this.el.querySelector(sel); if (e && e.textContent !== v) e.textContent = v; };
+      set(".lp-place", i.place); set(".lp-lst", i.lst); set(".lp-tonight", i.tonight);
+    } catch { /* the facts are a nicety */ }
+    this.infoTimer = window.setTimeout(() => this.tickInfo(), 1000);
+  }
+
+  /** Mark a start-up step as running ("on") or done, with a short detail. */
+  bootStep(key: string, detail = "", done = true): void {
+    const li = this.el.querySelector<HTMLElement>(`[data-step="${key}"]`);
+    if (!li) return;
+    li.classList.add("on");
+    li.classList.toggle("ok", done);
+    li.querySelector("em")!.textContent = detail;
+    li.querySelector("b")!.textContent = done ? "ok" : "…";
+    const all = [...this.el.querySelectorAll("[data-step]")];
+    const bar = this.el.querySelector<HTMLElement>(".lp-bar i");
+    if (bar) bar.style.width = `${(100 * all.filter((x) => x.classList.contains("ok")).length) / all.length}%`;
+  }
+
+  /** Count the stars up to `n` on the start-up screen. */
+  bootCount(n: number): void {
+    const out = this.el.querySelector<HTMLElement>(".lp-count");
+    if (!out) return;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const from = Number((out.textContent ?? "0").replace(/,/g, "")) || 0, t0 = performance.now(), ms = reduce ? 0 : 700;
+    const step = (t: number) => {
+      const k = ms ? Math.min(1, (t - t0) / ms) : 1;
+      out.textContent = thousands(from + (n - from) * (1 - (1 - k) ** 3));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /** Start-up is over: fade the boot screen into the entry page. */
+  booted(): void {
+    this.isBooted = true;
+    setTimeout(() => this.el.classList.add("booted"), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450);
+  }
+
+  private startGlobe(): void {
+    const cv = this.globe;
+    if (!cv || this.globeRaf) return;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const draw = (t: number) => {
+      this.globeRaf = 0;
+      if (!this.open) return;
+      if (!reduce) this.globeRaf = requestAnimationFrame(draw);
+      if (t - this.globeLast < 33 && !reduce) return; // 30 frames a second is plenty for a slow turn
+      const dt = Math.min(100, t - (this.globeLast || t));
+      this.globeLast = t;
+      const rect = cv.getBoundingClientRect();
+      if (rect.bottom < 0 || rect.width === 0) return; // scrolled away
+      const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(rect.width * dpr);
+      if (cv.width !== w) { cv.width = w; cv.height = w; }
+      const ctx = cv.getContext("2d")!;
+      ctx.clearRect(0, 0, w, w);
+      this.spin += dt * 0.00006;
+      const n = w > 900 ? 34 : 26, R = w / 2 - 2, cell = R / n;
+      ctx.fillStyle = "#c9d3d9";
+      for (const d of globeDots(n, this.spin)) {
+        ctx.globalAlpha = 0.22 + 0.78 * d.v;
+        ctx.beginPath();
+        ctx.arc(R + 2 + d.x * R, R + 2 + d.y * R, 0.25 * cell + d.v * cell * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    };
+    this.globeLast = 0;
+    this.globeRaf = requestAnimationFrame(draw);
+  }
+
+  private watchReveals(): void {
+    const items = [...this.el.querySelectorAll<HTMLElement>(".rv:not(.in)")];
+    if (!items.length) return;
+    if (typeof IntersectionObserver === "undefined") { items.forEach((x) => x.classList.add("in")); return; }
+    this.observer ??= new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add("in"); this.observer!.unobserve(e.target); }
+    }), { root: this.el, threshold: 0.15 });
+    items.forEach((x) => this.observer!.observe(x));
+  }
+
+  private findHidden(b: HTMLElement): void {
+    b.classList.add("found");
+    const found = [...this.el.querySelectorAll(".lp-hidden.found")].map((x) => (x as HTMLElement).dataset.hidden);
+    try { localStorage.setItem(HIDDEN_KEY, found.join(",")); } catch { /* fine */ }
+    this.showFound();
+  }
+
+  private restoreHidden(): void {
+    let got: string[] = [];
+    try { got = (localStorage.getItem(HIDDEN_KEY) ?? "").split(",").filter(Boolean); } catch { /* fine */ }
+    for (const id of got) this.el.querySelector(`[data-hidden="${id}"]`)?.classList.add("found");
+    this.showFound();
+  }
+
+  private showFound(): void {
+    const total = this.el.querySelectorAll(".lp-hidden").length, n = this.el.querySelectorAll(".lp-hidden.found").length;
+    const out = this.el.querySelector<HTMLElement>(".lp-found");
+    if (!out) return;
+    out.textContent = n === total && total ? `All ${total} hidden stars found. A true star hunter.` : `${n} / ${total} hidden stars found`;
+    out.classList.toggle("all", n === total && total > 0);
   }
 
   hide(): void {

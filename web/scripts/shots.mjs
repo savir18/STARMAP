@@ -30,6 +30,8 @@ async function run(width, height, prefix) {
   const introUp = await page.$eval("#intro", (e) => !e.hidden);
   check(`${prefix}: title screen shows first`, introUp);
   await page.waitForFunction(() => /READY/.test(document.querySelector(".intro-status")?.textContent ?? ""), { timeout: 20000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector("#intro")?.classList.contains("booted"), { timeout: 20000 }).catch(() => {});
+  await wait(600);
   const introStatus = await page.$eval(".intro-status", (e) => e.textContent);
   check(`${prefix}: title screen says the data is ready`, /READY/.test(introStatus ?? ""), introStatus);
   const launchFocused = await page.evaluate(() => document.activeElement?.dataset?.intro === "launch");
@@ -45,8 +47,8 @@ async function run(width, height, prefix) {
   await wait(700);
   check(`${prefix}: "Objects in 3D" on the title screen opens Objects`, await page.evaluate(() => document.body.classList.contains("mode-objects") && location.hash === "#objects"));
   await page.goto(url, { waitUntil: "load" });
-  await page.waitForSelector("#intro:not([hidden])");
-  await wait(400);
+  await page.waitForSelector("#intro.booted");
+  await wait(700);
   await page.click("#intro-skip");
   await page.click("[data-intro=launch]");
   await page.goto(url, { waitUntil: "networkidle0" });

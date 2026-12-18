@@ -56,3 +56,13 @@ describe("generators", () => {
     expect(dsoScene("globular cluster", 3).clouds.length).toBeGreaterThan(0);
   });
 });
+
+import { sceneFor } from "../src/ui/gallery";
+describe("object models are built once", () => {
+  it("hands back the same model when an object is opened again", async () => {
+    const f = FAMOUS.find((x) => x.id === "m31")!;
+    const a = await sceneFor(f);
+    const b = await sceneFor(f);
+    expect(b).toBe(a);
+  });
+});
