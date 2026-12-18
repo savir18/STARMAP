@@ -2,7 +2,7 @@
 import { FAMOUS, type ClusterData, type Famous, type ObjectKind } from "../data/objects";
 import { ModelViewer, webgl2Available } from "../render/model3d";
 import { teffToRgb, type Scene } from "../render/scene";
-import { fetchWiki } from "../data/wiki";
+import { fetchWiki, wikiImage } from "../data/wiki";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const KINDS: [ObjectKind | "all", string][] = [["all", "All"], ["star", "Stars"], ["system", "Star systems"], ["cluster", "Clusters"], ["nebula", "Nebulae"], ["galaxy", "Galaxies"]];
@@ -109,7 +109,7 @@ export class Gallery {
 <p>${esc(f.text)}</p>
 <dl>${f.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
 <p class="note"></p>
-<figure class="ov-photo" hidden><img alt="" referrerpolicy="no-referrer" /><figcaption>The real thing. <a target="_blank" rel="noopener">Photo and credit on Wikipedia ↗</a></figcaption></figure>
+<figure class="ov-photo" hidden><img alt="" /><figcaption>The real thing. <a target="_blank" rel="noopener">Photo and credit on Wikipedia ↗</a></figcaption></figure>
 ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}`;
     void this.showPhoto(f);
     if (!webgl2Available()) { this.viewerBox.querySelector(".ov-hint")!.textContent = "3D needs WebGL 2, which this browser lacks."; return; }
@@ -135,20 +135,24 @@ ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : 
     const kind = f.kind === "star" || f.kind === "system" ? "star" : "dso";
     const w = await fetchWiki([f.wiki ?? f.name, f.name], f.id === "sun" ? "planet" : kind).catch(() => null);
     if (!w?.image || this.current !== f) return;
-    // nebulae, galaxies and clusters: also offer the photograph itself as a 3D relief
-    if (f.kind !== "star" && f.kind !== "system" && this.viewer) {
-      const ok = await this.viewer.setPhoto(w.image.replace(/\/(\d+)px-/, "/1280px-"));
-      if (ok && this.current === f) (this.viewerBox.querySelector(".ov-mode") as HTMLElement).hidden = false;
-    }
+    // a bigger copy made by Wikipedia's API; the summary's own small thumbnail is the fallback
+    const big = (await wikiImage(w.title, 960)) ?? w.image;
+    if (this.current !== f) return;
     const fig = this.viewerBox.querySelector<HTMLElement>(".ov-photo");
     if (!fig) return;
     const img = fig.querySelector("img")!;
-    img.src = w.image.replace(/\/(\d+)px-/, "/640px-");   // a sharper copy than the default thumbnail
+    img.onload = () => { fig.hidden = false; };
+    img.onerror = () => { if (img.src !== w.image && w.image) img.src = w.image; };
+    img.src = big;
     img.alt = `Photo of ${f.name}`;
     const a = fig.querySelector("a")!;
     a.href = w.url;
     if (window.top !== window.self) { a.removeAttribute("target"); a.removeAttribute("rel"); }
-    img.onload = () => { fig.hidden = false; };
+    // nebulae, galaxies and clusters: also offer the photograph itself as a 3D relief
+    if (f.kind !== "star" && f.kind !== "system" && this.viewer) {
+      const ok = (await this.viewer.setPhoto(big)) || (big !== w.image && await this.viewer.setPhoto(w.image));
+      if (ok && this.current === f) (this.viewerBox.querySelector(".ov-mode") as HTMLElement).hidden = false;
+    }
   }
 
   private setMode(photo: boolean): void {

@@ -1,3 +1,8 @@
+import "@fontsource/michroma/400.css";
+import "@fontsource/dm-mono/400.css";
+import "@fontsource/dm-mono/500.css";
+import "@fontsource-variable/inter/index.css";
+import { Intro, introSkipped, shouldShowIntro, type IntroAction } from "./ui/intro";
 import { deeperBand, isPreview, loadCatalog, loadManifest, type Catalog, type Manifest } from "./data/catalog";
 import { SkyIndex } from "./data/index";
 import { TileSet, type TileEntry } from "./data/tiles";
@@ -84,6 +89,7 @@ let cat: Catalog | null = null;
 let manifest: Manifest | null = null;
 let namesJson: unknown = [];
 let upgrading = false;
+let introDrift = 0;
 let index: SkyIndex | null = null;
 let names: NameEntry[] = [];
 let constellations: ConstellationFigure[] = [];
@@ -199,6 +205,12 @@ function frame(): void {
   if (tt.tick((now - lastFrame) / 1000)) { syncTravelUi(); dirty = true; }
   lastFrame = now;
   stepMotion(now, dtMs);
+  // behind the title screen the sky turns slowly
+  // (about 20 updates a second is plenty for so slow a turn, and spares phones a full redraw every frame)
+  if (intro.open && settings.view !== "space" && settings.view !== "objects" && !prefersReducedMotion()) {
+    introDrift += dtMs;
+    if (introDrift > 50) { cam.centre.lon = (cam.centre.lon + introDrift * 0.0016) % 360; introDrift = 0; dirty = true; }
+  }
   if (followNow && cam.mode === "horizon") {
     const now = new Date();
     if (Math.abs(now.getTime() - cam.observer.date.getTime()) > 30000) { cam.observer.date = now; syncWhen(); dirty = true; }
@@ -1122,6 +1134,7 @@ $<HTMLButtonElement>("#help").addEventListener("click", showHelp);
 $<HTMLButtonElement>("#help-2").addEventListener("click", () => { togglePanel(layersBtn, layersPanel, false); showHelp(); });
 
 addEventListener("keydown", (e) => {
+  if (intro.open) return; // the title screen handles its own keys
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
   const k = e.key;
   if (k === "/") { searchBox.focus(); e.preventDefault(); }
@@ -1385,10 +1398,31 @@ function updateLocator(): void {
   });
 }
 
+// ---------------------------------------------------------------- title screen
+let markDataReady: () => void = () => {};
+const dataReady = new Promise<void>((r) => { markDataReady = r; });
+const intro = new Intro($<HTMLElement>("#intro"), (a: IntroAction) => {
+  const sky = (v: View) => { if (settings.view !== v) setView(v); };
+  if (a === "launch") { if (settings.view === "objects") sky("map"); }
+  else if (a === "tonight") sky("horizon");
+  else if (a === "objects") sky("objects");
+  else if (a === "tour") { if (settings.view === "objects") sky("map"); toursBtn.click(); }
+  else if (a === "hunt") { if (settings.view === "objects" || settings.view === "space") sky("map"); void dataReady.then(() => { if (!hunt) startHunt(); }); }
+  if (location.hash === "" || location.hash === "#intro") { try { history.replaceState(null, "", hashForView(settings.view)); } catch { /* ignore */ } }
+  dirty = true;
+});
+const brandEl = $<HTMLElement>(".brand");
+const openIntro = () => { if (!intro.open) { tours.stop(); intro.show(); } };
+brandEl.addEventListener("click", openIntro);
+brandEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openIntro(); } });
+document.fonts?.ready.then(() => { dirty = true; }).catch(() => {});
+
 // ---------------------------------------------------------------- start
 async function start(): Promise<void> {
   resize();
-  setView(viewFromHash(location.hash) ?? settings.view);
+  const arrivedWith = location.hash; // setView rewrites the hash, so decide about the title screen first
+  setView(viewFromHash(arrivedWith) ?? settings.view);
+  if (shouldShowIntro(arrivedWith, introSkipped())) intro.show();
   syncToggles();
   document.body.classList.toggle("red", settings.red);
   syncWhen();
@@ -1396,12 +1430,21 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
   try {
     manifest = await loadManifest(DATA);
-    cat = await loadCatalog(DATA, 8, manifest);
+    // the brightest stars first (a fifth of the bytes), so the sky appears quickly; the fuller band follows
+    const first = manifest.bands.reduce((a, b) => (b.gmax < a.gmax ? b : a));
+    cat = await loadCatalog(DATA, Math.min(first.gmax, 8), manifest);
   } catch (err) {
     status.textContent = `Couldn't load the star data. ${(err as Error).message}`;
+    intro.setStatus("STAR DATA UNAVAILABLE", false);
     return;
   }
   renderer.setCatalog(cat);
+  intro.setStatus("STAR DATA READY", true);
+  let fullerBand: Promise<unknown> = Promise.resolve();
+  if (cat.gmax < 8 && manifest.bands.some((b) => b.gmax === 8)) {
+    upgrading = true;
+    fullerBand = loadCatalog(DATA, 8, manifest).then(useCatalog).catch(() => { /* keep the bright band */ }).finally(() => { upgrading = false; });
+  }
   index = new SkyIndex(cat.ra, cat.dec);
   const bright: { ra: number; dec: number; g: number }[] = [];
   for (let i = 0; i < cat.count; i++) if (cat.g[i] < 3.6) bright.push({ ra: cat.ra[i], dec: cat.dec[i], g: cat.g[i] });
@@ -1426,7 +1469,8 @@ async function start(): Promise<void> {
     .then((d) => { if (d) { renderer.setMilkyWay(d); dirty = true; } })
     .catch(() => { /* the glow is optional */ });
   const model = (f: string) => fetch(`./models/${f}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  void Promise.all([model("starprops.json"), model("blackholes.json"), model("exoplanets.json")]).then(([sp, bh, ex]) => {
+  // Gaia's extra measurements (1.4 MB) wait until the stars themselves have arrived
+  void fullerBand.then(() => Promise.all([model("starprops.json"), model("blackholes.json"), model("exoplanets.json")])).then(([sp, bh, ex]) => {
     gaia = new GaiaExtras(sp, bh ?? [], ex);
     marksCache = { all: gaia.markers(true), few: gaia.markers(false) };
     dirty = true;
@@ -1449,6 +1493,7 @@ async function start(): Promise<void> {
       f.stars = f.lines.map((seg) => seg.map(([ra, dec]) => index!.nearest(ra, dec, 0.3, (i) => cat!.g[i] < 7)));
     }
   }
+  markDataReady();
   (window as unknown as { starmap: unknown }).starmap = {
     cam, select, search: (q: string) => search(q, cat!, names),
     get selected() { return selected; }, get gmax() { return Math.max(cat?.gmax ?? 0, ...[...loadedTiles.values()].map((t) => t.entry.gmax)); },
