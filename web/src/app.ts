@@ -6,7 +6,7 @@ import { parseNames, search, starLabel, type NameEntry } from "./data/search";
 import { altAz } from "./astro/time";
 import { solarSystem, type SolarBody } from "./astro/planets";
 import { propagate } from "./astro/motion";
-import { angSepDeg, radecToVec, vecToRadec, type Vec3 } from "./astro/vec";
+import { DEG, angSepDeg, radecToVec, vecToRadec, type Vec3 } from "./astro/vec";
 import { Camera, type ViewMode } from "./render/camera";
 import { StarRenderer } from "./render/gl";
 import { limitingMag } from "./render/limits";
@@ -30,6 +30,8 @@ import { Gallery, sceneFor } from "./ui/gallery";
 import { dsoScene, findByBody, findByDso, findByHip, starScene, type Famous } from "./data/objects";
 import { ModelViewer, webgl2Available } from "./render/model3d";
 import type { Scene } from "./render/scene";
+import { Locator, facing, galacticDirection, nearestConstellation } from "./ui/locator";
+import { mollweideInverse } from "./astro/projections";
 import { tonight } from "./astro/tonight";
 
 const DATA = "./data";
@@ -152,6 +154,9 @@ function useCatalog(next: Catalog): void {
     f.stars = f.lines.map((seg) => seg.map(([ra, dec]) => index!.nearest(ra, dec, 0.3, (i) => cat!.g[i] < 7)));
   }
   if (keepId !== null) selected = cat.ids.indexOf(keepId);
+  const bright: { ra: number; dec: number; g: number }[] = [];
+  for (let i = 0; i < cat.count; i++) if (cat.g[i] < 3.6) bright.push({ ra: cat.ra[i], dec: cat.dec[i], g: cat.g[i] });
+  locator.setBrightStars(bright);
   dirty = true;
 }
 
@@ -169,7 +174,7 @@ function maybeLoadDeeper(): void {
 /** Screen areas covered by controls, so labels can keep clear of them. */
 function uiRects(): { x: number; y: number; w: number; h: number }[] {
   const out: { x: number; y: number; w: number; h: number }[] = [];
-  for (const sel of [".topbar .brand", ".topbar .search", "#find", ".place-chips", ".rail", ".pop:not([hidden])", ".finder", "#details", "#banner", "#space-hint", "#space-hud", "#tourcard:not([hidden])", "#huntcard:not([hidden])"]) {
+  for (const sel of [".topbar .brand", ".topbar .search", "#find", ".place-chips", ".rail", ".pop:not([hidden])", ".finder", "#details", "#banner", "#space-hint", "#space-hud", "#tourcard:not([hidden])", "#huntcard:not([hidden])", "#locator"]) {
     const el = document.querySelector<HTMLElement>(sel);
     if (!el || el.hidden || el.offsetParent === null) continue;
     const r = el.getBoundingClientRect();
@@ -203,6 +208,7 @@ function frame(): void {
     space.draw(spaceCam, dpr, settings.red);
     const ctx = ovCanvas.getContext("2d")!;
     drawSpaceOverlay(ctx, spaceCam, near, (i) => (settings.showNames ? nearName(i) : null), nearSelected, settings.red, dpr, uiRects(), warp);
+    updateLocator();
     dirty = false;
   } else if (dirty && cat) {
     if (tileSet) updateTiles(); else maybeLoadDeeper();
@@ -217,6 +223,7 @@ function frame(): void {
       bodies: tt.years === 0 ? bodies : [], selectedBody, dso, showDso: settings.showDso, selectedDso,
       highlights: finder.matches, avoid: uiRects(), selectedLabel: selRef() ? starLabel(selRef()!.i, selRef()!.cat, selRef()!.cat === cat ? names : []) : "",
     });
+    updateLocator();
     dirty = false;
     if (selRef() || selectedBody || tonightShown || selectedDso) renderDetails();
   }
@@ -619,7 +626,7 @@ function pick(px: number, py: number): void {
   if (!cat || !index) return;
   const v = cam.unproject(px, py);
   if (!v) { select(-1); return; }
-  if (tt.years === 0) {
+  if (tt.years === 0 && !hunt) { // in the star hunt a planet next to the target must not steal the tap
     const hit = bodies.find((b) => {
       const p = cam.project(radecToVec(b.ra, b.dec));
       return p && Math.hypot(p.x - px, p.y - py) < 14;
@@ -1052,6 +1059,7 @@ addEventListener("keydown", (e) => {
   else if (k === "2") setView("planetarium");
   else if (k === "3") setView("horizon");
   else if (k === "4") setView("space");
+  else if (k === "5") setView("objects");
   else if (k === "c") toggle("showLines");
   else if (k === "m") toggle("showDso");
   else if (k === "?") showHelp();
@@ -1238,6 +1246,64 @@ $<HTMLButtonElement>("#hunt-hint").addEventListener("click", () => {
 $<HTMLButtonElement>("#hunt-skip").addEventListener("click", () => revealHunt(hunt?.target ? `Here's ${hunt.target.name}.` : ""));
 $<HTMLButtonElement>("#hunt-exit").addEventListener("click", () => endHunt());
 
+// ---------------------------------------------------------------- where am I?
+const locator = new Locator(() => resetView(), (ra, dec) => {
+  if (settings.view === "space" || settings.view === "objects") return;
+  goTo(ra, dec);
+});
+document.body.appendChild(locator.el);
+function resetView(): void {
+  if (settings.view === "space") { flyTo(-1); return; }
+  if (cam.mode === "map") { cam.setMode("map"); cam.centre = { lon: 0, lat: 0 }; dirty = true; return; }
+  if (cam.mode === "horizon") { slew = { s: new Slew(cam.centre, { lon: 180, lat: 35 }, cam.fovDeg, 120, prefersReducedMotion() ? 0 : 900, performance.now()) }; return; }
+  goTo(83.8, 0, 90);
+}
+const raText = (ra: number) => { const h = ((ra / 15) % 24 + 24) % 24; return `${Math.floor(h)}h ${String(Math.floor((h % 1) * 60)).padStart(2, "0")}m`; };
+const decText = (d: number) => `${d >= 0 ? "+" : "−"}${Math.abs(Math.round(d))}°`;
+function updateLocator(): void {
+  if (settings.view === "objects") return;
+  if (settings.view === "space") {
+    const t = spaceCam.target;
+    const pc = Math.hypot(...t), ly = pc * 3.26156;
+    const dir = pc > 0.05 ? galacticDirection(t) : null;
+    const con = dir ? nearestConstellation(dir.ra, dir.dec, constellations, 40) : null;
+    const where = atStar >= 0 && near ? nearLabel(atStar) : pc < 0.05 ? "the Sun" : "open space";
+    const look = Math.atan2(Math.sin(spaceCam.yaw * DEG), -Math.cos(spaceCam.yaw * DEG));
+    locator.drawSpace(t, look, 50, `At ${where}`,
+      pc < 0.05 ? "Home. Every dot is a real star within 163 light-years." : `${ly < 100 ? ly.toFixed(1) : Math.round(ly)} light-years from the Sun${con ? `, towards ${con}` : ""}`,
+      settings.red, () => flyTo(-1));
+    return;
+  }
+  const c = vecToRadec(cam.centreVec());
+  const whole = cam.mode === "map" && cam.mapScale <= 1.15;
+  let border: { ra: number; dec: number }[] | null = null;
+  if (!whole && !(cam.mode === "horizon" && cam.fovDeg > 100)) {
+    border = [];
+    const W = innerWidth, H = innerHeight, n = 18;
+    const edge: [number, number][] = [];
+    for (let i = 0; i < n; i++) edge.push([(W * i) / n, 0]);
+    for (let i = 0; i < n; i++) edge.push([W, (H * i) / n]);
+    for (let i = 0; i < n; i++) edge.push([W - (W * i) / n, H]);
+    for (let i = 0; i < n; i++) edge.push([0, H - (H * i) / n]);
+    for (const [x, y] of edge) { const v = cam.unproject(x, y); if (v) border.push(vecToRadec(v)); }
+    if (border.length < 8) border = null;
+  }
+  const con = whole ? null : nearestConstellation(c.ra, c.dec, constellations);
+  let title = whole ? "The whole sky" : con ? `Looking at ${con}` : "Looking at open sky";
+  let sub = `RA ${raText(c.ra)} · Dec ${decText(c.dec)} · ${Math.round(cam.fieldDeg())}° across`;
+  if (cam.mode === "horizon") {
+    const aa = altAz(cam.centreVec(), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date);
+    sub = facing(aa.az, aa.alt);
+    if (!con) title = "Your sky right now";
+  }
+  if (whole) sub = "Drag to turn the sky; scroll or pinch to zoom in";
+  locator.drawSky({ centre: c, border, northUp: null }, title, sub, settings.red, (x, y, w, h) => {
+    const k = Math.min(w / (4 * Math.SQRT2), h / (2 * Math.SQRT2)) * 0.96;
+    const inv = mollweideInverse((w / 2 - x) / k, (h / 2 - y) / k);
+    return inv ? { ra: (inv.lon + 360) % 360, dec: inv.lat } : null;
+  });
+}
+
 async function start(): Promise<void> {
   resize();
   setView(viewFromHash(location.hash) ?? settings.view);
@@ -1255,6 +1321,11 @@ async function start(): Promise<void> {
   }
   renderer.setCatalog(cat);
   index = new SkyIndex(cat.ra, cat.dec);
+  {
+    const bright: { ra: number; dec: number; g: number }[] = [];
+    for (let i = 0; i < cat.count; i++) if (cat.g[i] < 3.6) bright.push({ ra: cat.ra[i], dec: cat.dec[i], g: cat.g[i] });
+    locator.setBrightStars(bright);
+  }
   status.textContent = "";
   if (isPreview(cat.release)) {
     const b = $<HTMLDivElement>("#banner");
@@ -1284,7 +1355,7 @@ async function start(): Promise<void> {
   namesJson = n.status === "fulfilled" ? n.value : [];
   names = parseNames(namesJson, cat);
   if (c.status === "fulfilled") {
-    constellations = (c.value.constellations ?? []) as ConstellationFigure[];
+    constellations = ((c.value.constellations ?? []) as ConstellationFigure[]).map((f) => ({ ...f, name: f.name.replace(/\s+/g, " ") }));
     genitives = Object.fromEntries((c.value.constellations ?? []).filter((f: { genitive?: string }) => f.genitive)
       .map((f: { id: string; genitive: string }) => [f.id, f.genitive]));
     for (const f of constellations) {
