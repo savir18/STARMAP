@@ -586,33 +586,13 @@ body.red .logo .star { fill: var(--accent); }
 .intro-logo .star { transform-origin: 32px 15px; animation: twinkle 4s ease-in-out infinite; }
 @keyframes twinkle { 50% { transform: scale(.82); opacity: .85; } }
 
-/* ---------------------------------------------------------------- console pointer (mouse and trackpad only) */
-html.cc-on, html.cc-on * { cursor: none !important; }
-html.cc-on input:not([type="checkbox"]):not([type="range"]), html.cc-on textarea { cursor: text !important; }
-.cc { position: fixed; inset: 0; pointer-events: none; z-index: 1000; opacity: 0; transition: opacity .2s ease; }
-.cc.shown { opacity: 1; }
-.cc > span { position: absolute; left: 0; top: 0; will-change: transform; }
-.cc-dot { width: 0; height: 0; }
-.cc-dot::before, .cc-dot::after { content: ""; position: absolute; background: var(--text); }
-.cc-dot::before { width: 11px; height: 1px; left: -5px; top: 0; }
-.cc-dot::after { width: 1px; height: 11px; left: 0; top: -5px; }
-.cc-ring { width: 0; height: 0; }
-.cc-ring i {
-  position: absolute; width: 8px; height: 8px; border: 0 solid var(--accent); opacity: .85;
-  transition: transform .22s cubic-bezier(.2, .8, .2, 1), border-color .2s ease;
+/* ---------------------------------------------------------------- console pointer (mouse and trackpad only)
+   The pointer images are set from src/ui/cursor.ts; this is the fixed coordinate readout. */
+.pointer-readout {
+  position: fixed; right: 16px; bottom: 14px; z-index: 6; pointer-events: none;
+  padding: 5px 9px; border: 1px solid var(--line); background: rgba(5, 8, 12, .82);
+  font: 400 .7rem var(--mono); letter-spacing: .06em; color: var(--accent); white-space: nowrap;
+  opacity: 0; transition: opacity .15s ease;
 }
-/* four corner brackets of a 28px target box, drawn from the centre */
-.cc-ring i:nth-child(1) { left: -14px; top: -14px; border-top-width: 1.5px; border-left-width: 1.5px; }
-.cc-ring i:nth-child(2) { left: 6px; top: -14px; border-top-width: 1.5px; border-right-width: 1.5px; }
-.cc-ring i:nth-child(3) { left: 6px; top: 6px; border-bottom-width: 1.5px; border-right-width: 1.5px; }
-.cc-ring i:nth-child(4) { left: -14px; top: 6px; border-bottom-width: 1.5px; border-left-width: 1.5px; }
-.cc[data-kind="target"] .cc-ring i { border-color: var(--gold); }
-.cc[data-kind="target"] .cc-ring i:nth-child(1) { transform: translate(-5px, -5px); }
-.cc[data-kind="target"] .cc-ring i:nth-child(2) { transform: translate(5px, -5px); }
-.cc[data-kind="target"] .cc-ring i:nth-child(3) { transform: translate(5px, 5px); }
-.cc[data-kind="target"] .cc-ring i:nth-child(4) { transform: translate(-5px, 5px); }
-.cc.down .cc-ring i { transform: scale(.6) !important; }
-.cc[data-kind="text"] .cc-ring, .cc[data-kind="text"] .cc-dot { opacity: 0; }
-.cc-label { font: 400 .66rem var(--mono); letter-spacing: .06em; color: var(--accent); white-space: nowrap; text-shadow: 0 0 4px #000, 0 0 8px #000; }
-body.red .cc-dot::before, body.red .cc-dot::after { background: var(--accent); }
-@media (hover: none), (pointer: coarse) { .cc { display: none; } }
+.pointer-readout.shown { opacity: 1; }
+body.intro-open .pointer-readout { display: none; }

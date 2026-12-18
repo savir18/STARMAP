@@ -1,7 +1,7 @@
 /**
- * A console-style pointer for mice and trackpads: a crosshair dot, a target ring that trails it, amber
- * brackets that lock on to buttons, and the sky coordinates under the pointer. Touch screens and
- * keyboard users are left alone, and text boxes keep the normal text cursor.
+ * A console-style pointer for mice and trackpads. The pointer itself is an image the browser draws and
+ * moves (so it never lags behind the mouse, however busy the page is); the sky coordinates under it
+ * are shown in a fixed readout. Touch screens are left alone and text boxes keep the text cursor.
  */
 
 export type CursorKind = "target" | "text" | "sky" | "plain";
@@ -16,80 +16,65 @@ export function cursorKind(el: Element | null): CursorKind {
   return "plain";
 }
 
-/** Move `from` towards `to` as if eased for `dtMs`; frame-rate independent (half-life about 45 ms). */
-export function follow(from: number, to: number, dtMs: number): number {
-  return to + (from - to) * Math.pow(0.5, dtMs / 45);
+const CYAN = "#3fd0e0", AMBER = "#f2b33d";
+
+/** Corner brackets around the centre of a 32×32 image, at `r` px out, `len` px long. */
+function brackets(r: number, len: number, colour: string): string {
+  const c = 16, d = [];
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    d.push(`M${c + sx * r} ${c + sy * (r - len)}V${c + sy * r}H${c + sx * (r - len)}`);
+  }
+  const path = d.join("");
+  return `<path d="${path}" stroke="#000" stroke-width="3.5" stroke-opacity=".55"/><path d="${path}" stroke="${colour}" stroke-width="1.6"/>`;
+}
+
+/** The pointer image for a kind, as a CSS `cursor` value with its hot spot at the centre. */
+export function pointerCss(kind: "sky" | "target"): string {
+  const cross = kind === "sky"
+    ? `<path d="M16 10v12M10 16h12" stroke="#000" stroke-width="3.2" stroke-opacity=".6"/><path d="M16 10v12M10 16h12" stroke="#eef3f6" stroke-width="1.3"/>`
+    : `<circle cx="16" cy="16" r="2.6" fill="#000" fill-opacity=".55"/><circle cx="16" cy="16" r="1.8" fill="${AMBER}"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke-linecap="square">`
+    + cross + brackets(kind === "sky" ? 10 : 13, kind === "sky" ? 3.5 : 4.5, kind === "sky" ? CYAN : AMBER) + `</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 16 16, ${kind === "sky" ? "crosshair" : "pointer"}`;
 }
 
 export interface SkyReadout { (x: number, y: number): string | null }
 
 export class Cursor {
-  private root: HTMLElement;
-  private dot: HTMLElement;
-  private ring: HTMLElement;
-  private label: HTMLElement;
-  private x = -100; private y = -100; private rx = -100; private ry = -100;
-  private kind: CursorKind = "plain";
-  private last = 0;
-  private lastLabel = 0;
-  private visible = false;
-  private raf = 0;
+  private readoutEl: HTMLElement;
+  private px = 0; private py = 0;
+  private pending = false;
+  private overSky = false;
 
   constructor(private readout: SkyReadout) {
-    this.root = document.createElement("div");
-    this.root.className = "cc";
-    this.root.setAttribute("aria-hidden", "true");
-    this.root.innerHTML = '<span class="cc-ring"><i></i><i></i><i></i><i></i></span><span class="cc-dot"></span><span class="cc-label"></span>';
-    this.dot = this.root.querySelector(".cc-dot")!;
-    this.ring = this.root.querySelector(".cc-ring")!;
-    this.label = this.root.querySelector(".cc-label")!;
+    this.readoutEl = document.createElement("div");
+    this.readoutEl.className = "pointer-readout";
+    this.readoutEl.setAttribute("aria-hidden", "true");
   }
 
   /** Only for a real mouse or trackpad; returns false (and does nothing) on touch screens. */
   start(): boolean {
     if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return false;
-    document.body.appendChild(this.root);
+    const style = document.createElement("style");
+    style.textContent = `html.cc-on { cursor: ${pointerCss("sky")}; }
+html.cc-on :is(${PRESSABLE}) { cursor: ${pointerCss("target")}; }`;
+    document.head.appendChild(style);
     document.documentElement.classList.add("cc-on");
+    document.body.appendChild(this.readoutEl);
     addEventListener("pointermove", (e) => {
       if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
-      this.x = e.clientX; this.y = e.clientY;
-      if (!this.visible) { this.rx = this.x; this.ry = this.y; this.show(true); }
-      const k = cursorKind(e.target as Element);
-      if (k !== this.kind) { this.kind = k; this.root.dataset.kind = k; if (k !== "sky") this.label.textContent = ""; }
-      this.wake();
+      this.overSky = cursorKind(e.target as Element) === "sky";
+      this.px = e.clientX; this.py = e.clientY;
+      if (!this.pending) { this.pending = true; requestAnimationFrame(() => this.update()); }
     }, { passive: true });
-    addEventListener("pointerdown", () => this.root.classList.add("down"), { passive: true });
-    addEventListener("pointerup", () => this.root.classList.remove("down"), { passive: true });
-    document.addEventListener("pointerleave", () => this.show(false));
-    addEventListener("blur", () => this.show(false));
-    addEventListener("keydown", (e) => { if (e.key === "Tab") this.show(false); }); // keyboard users see focus rings, not a stray pointer
+    document.addEventListener("pointerleave", () => this.readoutEl.classList.remove("shown"));
     return true;
   }
 
-  private show(on: boolean): void {
-    this.visible = on;
-    this.root.classList.toggle("shown", on);
-  }
-
-  private wake(): void {
-    if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame((t) => this.frame(t)); }
-  }
-
-  private frame(now: number): void {
-    const dt = Math.min(64, now - this.last);
-    this.last = now;
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.rx = reduce ? this.x : follow(this.rx, this.x, dt);
-    this.ry = reduce ? this.y : follow(this.ry, this.y, dt);
-    this.dot.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`;
-    this.ring.style.transform = `translate3d(${this.rx}px, ${this.ry}px, 0)`;
-    this.label.style.transform = `translate3d(${this.x + 18}px, ${this.y + 16}px, 0)`;
-    if (this.kind === "sky" && now - this.lastLabel > 90) { // about ten readings a second is plenty
-      this.lastLabel = now;
-      this.label.textContent = this.readout(this.x, this.y) ?? "";
-    }
-    const settled = Math.abs(this.rx - this.x) < 0.3 && Math.abs(this.ry - this.y) < 0.3;
-    this.raf = settled ? 0 : requestAnimationFrame((t) => this.frame(t));
-    if (settled && this.kind === "sky") this.label.textContent = this.readout(this.x, this.y) ?? "";
+  private update(): void {
+    this.pending = false;
+    const text = this.overSky ? this.readout(this.px, this.py) : null;
+    this.readoutEl.classList.toggle("shown", !!text);
+    if (text && this.readoutEl.textContent !== text) this.readoutEl.textContent = text;
   }
 }
