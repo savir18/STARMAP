@@ -38,7 +38,8 @@ describe("star scenes", () => {
     const small = starScene(9600, 2.6);
     expect(small.spheres.some((s) => s.label?.startsWith("Sun"))).toBe(true);
     const huge = starScene(3600, 764);
-    expect(huge.rings.map((r) => r.label)).toContain("Earth's orbit (inside the star)");
+    // the buried inner orbits share one label, so they don't pile on top of each other
+    expect(huge.rings.map((r) => r.label).filter(Boolean)).toEqual(["Mercury to Mars orbits (inside the star)", "Jupiter's orbit"]);
     expect(huge.rings.map((r) => r.label)).toContain("Jupiter's orbit");
     expect(huge.dist).toBeGreaterThan(764 * 2);
   });

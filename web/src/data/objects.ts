@@ -41,6 +41,7 @@ class CloudBuilder {
 }
 
 // ---------------------------------------------------------------- stars
+const planetOf = (orbitLabel: string): string => orbitLabel.replace(/'s orbit$/, "");
 const RINGS_AU: [number, string][] = [[0.39, "Mercury's orbit"], [1, "Earth's orbit"], [1.52, "Mars's orbit"], [5.2, "Jupiter's orbit"]];
 
 /** One star, with the Sun beside it for scale, or planet orbits if it is huge. */
@@ -55,8 +56,12 @@ export function starScene(teff: number, radius: number, extra: Partial<Sphere> =
     const sun: Sphere = { pos: [gap, 0, 0], r: 1, teff: 5772, spin: 0.01, spots: 0.1, glow: 0.7, label: "Sun, for scale" };
     return { spheres: [{ ...star, pos: [-(gap - r) * 0.15, 0, 0] }, sun], clouds: [], rings: [], dist: Math.max(6, (gap + r) * 2.6), note: "Sizes to scale." };
   }
-  const rings: Ring[] = RINGS_AU.filter(([a]) => a * AU > r * 0.08 && a * AU < r * 6)
-    .map(([a, label]) => ({ radius: a * AU, rgb: [0.6, 0.75, 1] as V3, label: a * AU < r ? `${label} (inside the star)` : label }));
+  const kept = RINGS_AU.filter(([a]) => a * AU > r * 0.08 && a * AU < r * 6);
+  // orbits buried inside the star sit almost on top of each other: label only the outermost of them
+  const inner = kept.filter(([a]) => a * AU < r);
+  const lastInner = inner.length ? inner[inner.length - 1][0] : -1;
+  const rings: Ring[] = kept.map(([a, label]) => ({ radius: a * AU, rgb: [0.6, 0.75, 1] as V3,
+    label: a * AU >= r ? label : a === lastInner ? (inner.length > 1 ? `${planetOf(inner[0][1])} to ${planetOf(label)} orbits (inside the star)` : `${label} (inside the star)`) : undefined }));
   const far = Math.max(r, ...rings.map((g) => g.radius));
   return { spheres: [star], clouds: [], rings, dist: far * 3.1, pitch: 22, note: rings.length ? "To scale: if it sat where the Sun is, these are the planets' orbits." : "" };
 }
