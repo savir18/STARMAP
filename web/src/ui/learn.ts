@@ -17,6 +17,12 @@ export const GLOSSARY: Record<string, { title: string; text: string }> = {
   hip: { title: "Hipparcos", text: "ESA's first star-mapping satellite (1989–1993). It catalogued 118,000 stars and still supplies the very brightest ones, which are too bright for Gaia to measure well." },
   gaia: { title: "Gaia", text: "ESA's star-mapping satellite (2013–2025). It measured the positions, distances, motions and colours of nearly two billion stars. This map uses its fourth data release, DR4." },
   galactic: { title: "Galactic position", text: "Where the star sits relative to the Sun, in parsecs: x points to the centre of the Milky Way, y in the direction we orbit, z out of the galaxy's disc." },
+  mass: { title: "Mass", text: "How much matter the star holds, compared with the Sun. Mass decides almost everything about a star: how hot it burns, how long it lives and how it dies." },
+  age: { title: "Age", text: "Gaia estimates ages by comparing a star's temperature and brightness with computer models of how stars change over time. The Sun is 4.6 billion years old." },
+  stage: { title: "Life stage", text: "Where the star is in its life. Most stars spend 90% of their lives on the main sequence, then swell into giants when the hydrogen in their core runs out." },
+  vari: { title: "Variable star", text: "A star whose brightness changes. Gaia measured each star about 70 times over 5.5 years, enough to catch pulsing stars, eclipsing pairs and spotted stars." },
+  bh: { title: "Black hole", text: "What is left when a very heavy star collapses: so dense that not even light escapes. Gaia finds 'dormant' black holes by the wobble they give a companion star." },
+  exo: { title: "Exoplanet", text: "A planet orbiting another star. Gaia finds them by the tiny wobble a planet gives its star (astrometry) or by the dip in light as the planet crosses in front (transit)." },
   phase: { title: "Phase", text: "How much of the lit half of the Moon or a planet faces us. It changes as they move around their orbits." },
 };
 
@@ -26,6 +32,8 @@ const RULES: [RegExp, string][] = [
   [/^(altitude|azimuth)/i, "altaz"], [/^(ra|dec) /i, "radec"], [/^proper motion/i, "pm"],
   [/^radial velocity/i, "rv"], [/^hipparcos/i, "hip"], [/^gaia/i, "gaia"],
   [/^position \(galactic\)/i, "galactic"], [/^phase/i, "phase"],
+  [/^mass/i, "mass"], [/^age/i, "age"], [/^life stage/i, "stage"], [/^variable/i, "vari"],
+  [/^black hole/i, "bh"], [/^planet|^found by/i, "exo"], [/^(temperature|size|luminosity) \(gaia\)/i, "lum"],
 ];
 
 export function termFor(label: string): string | null {

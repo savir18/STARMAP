@@ -45,6 +45,9 @@ export interface OverlayState {
   dso: DeepSky[];
   showDso: boolean;
   selectedDso: string;
+  /** Black holes and planets found by Gaia. */
+  marks?: { kind: "bh" | "planet"; key: string; label: string; ra: number; dec: number }[];
+  selectedMark?: string;
 }
 
 const PLANET_COLOURS: Record<string, string> = {
@@ -98,6 +101,7 @@ export class Overlay {
     if (s.showLines && s.cat) this.constellationLines(cam, proj, s);
     if (s.showConstNames && cam.effectiveFieldDeg() < 200) this.constellationNames(cam, projLabel, s, labels);
     if (s.showDso) this.deepSky(cam, projLabel, s, labels);
+    if (s.marks?.length) this.gaiaMarks(cam, projLabel, s, labels);
     this.solarSystem(cam, proj, projLabel, s, labels);
     if (cam.mode === "horizon") this.horizon(cam, proj);
     if (s.showNames && s.cat) this.starLabels(cam, projLabel, s, labels);
@@ -316,6 +320,28 @@ export class Overlay {
         ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, 2 * Math.PI); ctx.stroke();
         ctx.strokeStyle = colour;
       }
+    }
+  }
+
+  private gaiaMarks(cam: Camera, projLabel: (v: Vec3) => Pt, s: OverlayState, labels: LabelPlacer): void {
+    const ctx = this.ctx;
+    const f = cam.effectiveFieldDeg();
+    const bhCol = this.redMode ? "rgba(255,110,90,.9)" : "rgba(255,190,110,.9)";
+    const plCol = this.redMode ? "rgba(220,70,70,.75)" : "rgba(150,200,255,.75)";
+    for (const m of s.marks!) {
+      const p = projLabel(radecToVec(m.ra, m.dec));
+      if (!p || p.x < -10 || p.y < -10 || p.x > cam.width + 10 || p.y > cam.height + 10) continue;
+      const sel = m.key === s.selectedMark;
+      if (m.kind === "bh") {
+        ctx.fillStyle = "#000"; ctx.strokeStyle = bhCol; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+        if (f < 120 || sel) labels.add({ text: m.label, x: p.x, y: p.y, priority: 150, font: "10px 'Inter', system-ui, sans-serif", colour: bhCol });
+      } else {
+        ctx.strokeStyle = plCol; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, f < 30 ? 3 : 2, 0, 2 * Math.PI); ctx.stroke();
+        if (f < 20 || sel) labels.add({ text: m.label, x: p.x, y: p.y, priority: 260, font: "10px 'Inter', system-ui, sans-serif", colour: plCol });
+      }
+      if (sel) { ctx.strokeStyle = this.colour("sel"); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, 2 * Math.PI); ctx.stroke(); }
     }
   }
 

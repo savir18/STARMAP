@@ -309,6 +309,11 @@ def build_parser() -> argparse.ArgumentParser:
     co.add_argument("--src", type=Path, required=True, help="d3-celestial data/ folder")
     co.add_argument("--out", type=Path, default=Path("../web/public/data"))
     co.set_defaults(func=cmd_constellations)
+    xt = sub.add_parser("extras", help="Gaia black holes, planet candidates, bright-star properties, Hyades")
+    xt.add_argument("--release", default="gaiadr4")
+    xt.add_argument("--props-mag", type=float, default=6.5)
+    xt.add_argument("--out", type=Path, default=Path("../web/public/models"))
+    xt.set_defaults(func=cmd_extras)
     cl = sub.add_parser("clusters", help="write 3D member stars of the Pleiades for the object viewer")
     cl.add_argument("--release", default="gaiadr4")
     cl.add_argument("--out", type=Path, default=Path("../web/public/models"))
@@ -326,6 +331,47 @@ def cmd_clusters(args) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "pleiades.json").write_text(json.dumps(cluster_json(m, "Pleiades"), separators=(",", ":")))
     print(f"Pleiades: {len(m)} members -> {args.out / 'pleiades.json'}")
+    return 0
+
+
+BH_QUERY = ("SELECT b.gaia_black_hole_name, b.source_id, b.m1, b.m2, b.period, b.eccentricity, b.inclination, b.ra, b.dec, "
+            "b.parallax, g.phot_g_mean_mag, g.bp_rp FROM {r}.bh_two_body_orbit AS b JOIN {r}.gaia_source AS g "
+            "ON g.source_id = b.source_id WHERE b.gaia_black_hole_name IS NOT NULL AND b.refute_reason IS NULL")
+EXO_QUERY = ("SELECT e.source_id, e.gaia_confirmed_id, e.gaia_candidate_id, e.known_system, e.solution_type, g.ra, g.dec, "
+             "g.parallax, g.phot_g_mean_mag, g.bp_rp FROM {r}.gaia_exoplanet_candidates AS e JOIN {r}.gaia_source AS g "
+             "ON g.source_id = e.source_id")
+AP_COLS = ["source_id", "teff_gspphot", "radius_flame", "radius_gspphot", "lum_flame", "mass_flame", "age_flame",
+           "evolstage_flame", "spectraltype_espels"]
+
+
+def cmd_extras(args) -> int:
+    """Black holes and planets found by Gaia, Gaia's measurements of bright stars, and the Hyades."""
+    from .clusters import cluster_json
+    from .extras import batched_id_queries, blackholes_json, exoplanets_json, hyades_members, starprops_json
+    tap = TapClient()
+    out = args.out
+    out.mkdir(parents=True, exist_ok=True)
+    write = lambda name, obj: (out / name).write_text(json.dumps(obj, separators=(",", ":")))
+    bh = tap.run_async(BH_QUERY.format(r=args.release))
+    write("blackholes.json", blackholes_json(bh))
+    print(f"black holes: {len(bh)}")
+    exo = tap.run_async(EXO_QUERY.format(r=args.release))
+    write("exoplanets.json", exoplanets_json(exo))
+    print(f"planet candidates: {len(exo)} ({int(exo.gaia_confirmed_id.notna().sum())} confirmed)")
+    g = pd.read_parquet(args.data_dir / f"g12_{args.release}.parquet", columns=["source_id", "phot_g_mean_mag"])
+    ids = g[g.phot_g_mean_mag < args.props_mag].source_id.tolist()
+    ap = pd.concat([tap.run_async(q) for q in batched_id_queries(f"{args.release}.ap_xp", AP_COLS, ids)], ignore_index=True)
+    va = pd.concat([tap.run_async(q) for q in batched_id_queries(
+        f"{args.release}.vari_classifier_result", ["source_id", "classifier_best_class_name", "classifier_best_class_prob"], ids)],
+        ignore_index=True)
+    write("starprops.json", starprops_json(ap, va))
+    sure = int((va.classifier_best_class_prob >= 0.7).sum())
+    print(f"star properties: {len(ap)} of {len(ids)} stars brighter than G {args.props_mag}; {sure} confidently classed as variable")
+    near = args.data_dir / f"near50pc_{args.release}.parquet"
+    if near.exists():
+        hy = hyades_members(pd.read_parquet(near))
+        write("hyades.json", cluster_json(hy, "Hyades"))
+        print(f"Hyades: {len(hy)} members")
     return 0
 
 

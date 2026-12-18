@@ -211,6 +211,21 @@ async function run(width, height, prefix) {
   await page.screenshot({ path: `${out}/${prefix}-10-learn.png` });
   await page.click("#close-details");
 
+  // Gaia's measurements and discoveries
+  for (const [q, want, re] of [["schedar", "Schedar", /Temperature \(Gaia\)/], ["gaia bh3", "Gaia BH3", /Black hole mass/]]) {
+    await page.click("#search", { clickCount: 3 });
+    await page.type("#search", q);
+    await wait(250);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => !window.starmap.slewing, { timeout: 5000 }).catch(() => {});
+    await wait(700);
+    const h = await page.$eval("#details h2", (e) => e.textContent).catch(() => null);
+    const body = await page.$eval("#details-body", (e) => e.textContent).catch(() => "");
+    check(`${prefix}: ${want} shows Gaia data`, h === want && re.test(body ?? ""), `${h}`);
+    await page.screenshot({ path: `${out}/${prefix}-10b-${q.replace(/ /g, "")}.png` });
+  }
+  await page.click("#close-details");
+
   // guided tour
   await page.click("#tours-btn");
   await wait(250);
@@ -254,7 +269,7 @@ async function run(width, height, prefix) {
   const ovTitle = await page.$eval(".ov-info h2", (e) => e.textContent);
   check(`${prefix}: Betelgeuse opens in 3D`, ovTitle === "Betelgeuse", ovTitle);
   await page.screenshot({ path: `${out}/${prefix}-13b-betelgeuse-3d.png` });
-  for (const id of ["algol", "pleiades", "m42", "m31"]) {
+  for (const id of ["algol", "pleiades", "m42", "m31", "trappist1", "sgra", "gaiabh3", "mira", "hyades", "m16", "etacar", "m104"]) {
     await page.click(".ov-back");
     await wait(200);
     await page.click(`.ov-card[data-id="${id}"]`);

@@ -1,7 +1,7 @@
 // What the 3D object viewer draws: glowing star spheres, point clouds, rings for scale, labels.
 export type V3 = [number, number, number];
 
-export interface Orbit { a: number; period: number; phase: number; incl?: number }
+export interface Orbit { a: number; period: number; phase: number; incl?: number; ecc?: number }
 export interface Sphere {
   pos: V3; r: number; teff: number;
   spin?: number;     // turns per second shown
@@ -12,6 +12,9 @@ export interface Sphere {
   minPx?: number;    // never draw smaller than this many pixels (tiny companions)
   orbit?: Orbit;     // moves around `pos`
   label?: string;
+  planet?: V3;       // a planet: this colour, lit by the scene's first star
+  blackHole?: boolean;
+  pulse?: { amp: number; period: number }; // radius swells by ±amp (fraction) every period seconds
 }
 export interface Cloud { pos: Float32Array; col: Float32Array; size: Float32Array; spin?: number }
 export interface Ring { radius: number; rgb: V3; label?: string; tilt?: number }
@@ -37,9 +40,13 @@ export function teffToRgb(teff: number): V3 {
   return [c(r), c(g), c(b)];
 }
 
+/** Position on an orbit after time t, by Kepler's equation; periastron is at +x when t = 0, phase = 0. */
 export function orbitPos(o: Orbit, t: number): V3 {
-  const ang = o.phase * 2 * Math.PI + (2 * Math.PI * t) / o.period;
-  const x = o.a * Math.cos(ang), z = o.a * Math.sin(ang);
+  const e = Math.min(0.97, Math.max(0, o.ecc ?? 0));
+  const M = o.phase * 2 * Math.PI + (2 * Math.PI * t) / o.period;
+  let E = M;
+  for (let k = 0; k < 8; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  const x = o.a * (Math.cos(E) - e), z = o.a * Math.sqrt(1 - e * e) * Math.sin(E);
   const i = ((o.incl ?? 0) * Math.PI) / 180;
   return [x, z * Math.sin(i), z * Math.cos(i)];
 }

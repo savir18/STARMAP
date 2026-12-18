@@ -32,14 +32,18 @@ import { ModelViewer, webgl2Available } from "./render/model3d";
 import type { Scene } from "./render/scene";
 import { Locator, facing, galacticDirection, nearestConstellation } from "./ui/locator";
 import { mollweideInverse } from "./astro/projections";
+import { GaiaExtras, type Marker } from "./data/gaia-extras";
+import { blackHoleBinary, planetSystem } from "./data/objects";
+import { blackHoleHtml, planetHtml } from "./ui/panel";
+import { radiusSun } from "./ui/depict";
 import { tonight } from "./astro/tonight";
 
 const DATA = "./data";
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
 type View = ViewMode | "space" | "objects";
-interface Settings { view: View; showDso: boolean; showLines: boolean; showNames: boolean; showGrid: boolean; galactic: boolean; red: boolean; city: string }
-const DEFAULTS: Settings = { view: "map", showDso: true, showLines: true, showNames: true, showGrid: false, galactic: false, red: false, city: "12.9165,79.1325" };
+interface Settings { view: View; showDso: boolean; showLines: boolean; showNames: boolean; showGrid: boolean; showGaia: boolean; galactic: boolean; red: boolean; city: string }
+const DEFAULTS: Settings = { view: "map", showDso: true, showLines: true, showNames: true, showGrid: false, showGaia: true, galactic: false, red: false, city: "12.9165,79.1325" };
 
 function loadSettings(): Settings {
   // On a phone the all-sky map is tiny, so start in the planetarium.
@@ -101,6 +105,10 @@ let tonightShown = "";   // HTML of the "What's up tonight?" panel while it is o
 let helpShown = false;
 let dso: DeepSky[] = [];
 let selectedDso = "";
+let gaia: GaiaExtras | null = null;   // black holes, planets and bright-star measurements from Gaia DR4
+let selectedMark = "";                // "bh:<name>" or "planet:<name>"
+let marksCache: { all: Marker[]; few: Marker[] } = { all: [], few: [] };
+const visibleMarks = (): Marker[] => (!settings.showGaia || !gaia ? [] : cam.effectiveFieldDeg() < 40 ? marksCache.all : marksCache.few);
 
 function updateBodies(): void {
   const key = `${cam.observer.date.getTime()}|${cam.observer.latDeg}|${cam.observer.lonDeg}`;
@@ -223,11 +231,12 @@ function frame(): void {
       showGrid: settings.showGrid, showLines: settings.showLines, showNames: settings.showNames,
       showConstNames: settings.showLines && cam.fieldDeg() > 25, red: settings.red,
       bodies: tt.years === 0 ? bodies : [], selectedBody, dso, showDso: settings.showDso, selectedDso,
+      marks: tt.years === 0 ? visibleMarks() : [], selectedMark,
       highlights: finder.matches, avoid: uiRects(), selectedLabel: selRef() ? starLabel(selRef()!.i, selRef()!.cat, selRef()!.cat === cat ? names : []) : "",
     });
     updateLocator();
     dirty = false;
-    if (selRef() || selectedBody || tonightShown || selectedDso) renderDetails();
+    if (selRef() || selectedBody || tonightShown || selectedDso || selectedMark) renderDetails();
   }
   requestAnimationFrame(frame);
 }
@@ -375,7 +384,7 @@ function setMedia(m: MediaSubject | null): void {
   stopAnim = null;
   const box = $<HTMLElement>("#details-media"), fig = $<HTMLElement>("#wiki");
   fig.hidden = true;
-  box.hidden = !m?.depiction;
+  box.hidden = !m?.depiction && !m?.scene;
   if (!m) return;
   const label = box.querySelector<HTMLElement>(".depict-label")!;
   label.textContent = m.caption;
@@ -436,9 +445,12 @@ function starMedia(c: Catalog, i: number): MediaSubject {
   const n = c === cat ? names.find((e) => e.index === i) : undefined;
   const key = `star:${c.ids[i]}`;
   const famous = c.hip[i] > 0 ? findByHip(c.hip[i]) : undefined;
+  // Gaia's own temperature and size, where it measured them, beat our estimate from colour and brightness
+  const gp = gaia?.props(c.ids[i]);
+  const teff = gp?.teff ?? f.teff, radius = gp?.r ?? desc.radius;
   return {
-    key, caption: desc.label + sizeText(desc.radius), famous,
-    scene: famous ? () => sceneFor(famous) : f.teff && desc.radius ? () => Promise.resolve(starScene(f.teff!, desc.radius!)) : undefined,
+    key, caption: desc.label + (gp?.r ? ` · ${radius! >= 1.5 ? `${radius! >= 10 ? Math.round(radius!) : radius!.toFixed(1)} times the Sun's width` : radius! <= 0.7 ? `${Math.round(radius! * 100)}% of the Sun's width` : "about the Sun's size"} (Gaia)` : sizeText(desc.radius)), famous,
+    scene: famous ? () => sceneFor(famous) : teff && radius ? () => Promise.resolve(starScene(teff, radius)) : undefined,
     depiction: { type: "star", rgb: (c.flags[i] & 1) ? c.rgb[i] : 0xfff4e8, kind: desc.kind, radius: desc.radius },
     wiki: n && (n.name || n.bayer) ? { cands: wikiCandidates({ name: n.name, bayer: n.bayer }, genitives), kind: "star" } : null,
   };
@@ -477,7 +489,7 @@ async function drawStarTypes(canvas: HTMLCanvasElement): Promise<void> {
 let lastSubject = "";
 function renderDetails(): void {
   const panel = $<HTMLElement>("#details");
-  const subject = `${helpShown}|${tonightShown ? 1 : 0}|${selected}|${selTile ? selTile.i : ""}|${selectedBody}|${selectedDso}|${nearSelected}`;
+  const subject = `${helpShown}|${tonightShown ? 1 : 0}|${selected}|${selTile ? selTile.i : ""}|${selectedBody}|${selectedDso}|${nearSelected}|${selectedMark}`;
   if (subject !== lastSubject) {
     lastSubject = subject;
     openTerms.clear();
@@ -490,7 +502,7 @@ function renderDetails(): void {
   queueMicrotask(() => document.body.classList.toggle("has-details", !panel.hidden));
   // the details card is hidden during the game and tours: don't build pictures nobody sees
   if (hunt || tours.tour) { setMedia(null); panel.hidden = true; return; }
-  if (panel.hidden && !helpShown && !tonightShown && !selRef() && !selectedBody && !selectedDso && nearSelected < 0) setMedia(null);
+  if (panel.hidden && !helpShown && !tonightShown && !selRef() && !selectedBody && !selectedDso && !selectedMark && nearSelected < 0) setMedia(null);
   if (helpShown) {
     setMedia(null);
     setBody(helpHtml());
@@ -532,6 +544,28 @@ function renderDetails(): void {
     panel.hidden = false;
     return;
   }
+  if (selectedMark && gaia) {
+    const [kind, name] = [selectedMark.slice(0, selectedMark.indexOf(":")), selectedMark.slice(selectedMark.indexOf(":") + 1)];
+    const bh = kind === "bh" ? gaia.blackHole(name) : undefined;
+    const pl = kind === "planet" ? gaia.planet(name) : undefined;
+    if (bh) {
+      const teff = temperatureFromBpRp(bh.bp_rp ?? NaN) ?? 5000;
+      const abs = bh.g !== null && bh.ly ? bh.g - 5 * Math.log10(bh.ly / 3.26156 / 10) : null;
+      const rStar = Math.max(1, Math.min(8, radiusSun(abs, teff) ?? 2));
+      setMedia({ key: selectedMark, depiction: null, caption: "A star circling an unseen black hole (illustration)", wiki: null,
+        scene: () => Promise.resolve(blackHoleBinary({ teff, rStar, mStar: bh.m_star ?? 1, mBh: bh.m_bh ?? 10, ecc: bh.ecc ?? 0.3, a: 60, name: bh.name })) });
+      setBody(blackHoleHtml(bh));
+      panel.hidden = false;
+      return;
+    }
+    if (pl) {
+      setMedia({ key: selectedMark, depiction: null, caption: `How Gaia found it (illustration)`, wiki: null,
+        scene: () => Promise.resolve(planetSystem({ teff: 5400, transit: pl.transit, name: pl.name })) });
+      setBody(planetHtml(pl));
+      panel.hidden = false;
+      return;
+    }
+  }
   const body = bodies.find((b) => b.name === selectedBody);
   if (body && tt.years === 0) {
     const aa = cam.mode === "horizon" ? altAz(radecToVec(body.ra, body.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
@@ -551,7 +585,7 @@ function renderDetails(): void {
   const aa = cam.mode === "horizon" ? altAz(radecToVec(p.ra, p.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
   const yr = Math.round(currentYear(cam.observer.date) + tt.years);
   setBody(detailsHtml(ref.i, ref.cat, ref.cat === cat ? names : [], {
-    altAz: aa, ra: p.ra, dec: p.dec, epochLabel: tt.years ? `year ${yr}` : "now",
+    altAz: aa, ra: p.ra, dec: p.dec, epochLabel: tt.years ? `year ${yr}` : "now", gaia: gaia?.props(ref.cat.ids[ref.i]),
   }));
   panel.hidden = false;
 }
@@ -608,6 +642,7 @@ function stepMotion(now: number, dtMs: number): void {
 function select(i: number, centre = false): void {
   selected = i;
   selTile = null;
+  selectedMark = "";
   helpShown = false;
   selectedBody = "";
   selectedDso = "";
@@ -677,6 +712,16 @@ function pick(px: number, py: number): void {
       if (dist < dsoPx) { dsoPx = dist; hitDso = d; }
     }
     if (hitDso && (!best || dsoPx + 3 < bestPx)) { select(-1); selectedDso = hitDso.id; dirty = true; renderDetails(); return; }
+  }
+  // A Gaia black hole or planet marker wins when it is clearly nearer the click than the best star.
+  if (!hunt && tt.years === 0) {
+    let hit: Marker | null = null, mPx = 9;
+    for (const m of visibleMarks()) {
+      const p = cam.project(radecToVec(m.ra, m.dec));
+      const dd = p ? Math.hypot(p.x - px, p.y - py) : Infinity;
+      if (dd < mPx) { mPx = dd; hit = m; }
+    }
+    if (hit && (!best || mPx + 3 < bestPx)) { select(-1); selectedMark = hit.key; dirty = true; renderDetails(); return; }
   }
   if (hunt) { if (best && best.cat === cat) { select(best.i); huntGuess(best.i); } return; }
   if (!best || best.cat === cat) { select(best ? best.i : -1); return; }
@@ -804,7 +849,7 @@ function setView(v: View): void {
 }
 document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view as View)));
 
-type ToggleKey = "showLines" | "showNames" | "showGrid" | "galactic" | "red" | "showDso";
+type ToggleKey = "showLines" | "showNames" | "showGrid" | "galactic" | "red" | "showDso" | "showGaia";
 function toggle(key: ToggleKey, value = !settings[key]): void {
   settings[key] = value;
   if (key === "galactic" && cam.mode !== "horizon" && settings.view !== "space") {
@@ -962,11 +1007,22 @@ function chooseDso(d: DeepSky): void {
   dirty = true;
   renderDetails();
 }
+function chooseMark(m: Marker): void {
+  toSkyView();
+  results.hidden = true;
+  searchBox.blur();
+  select(-1);
+  selectedMark = m.key;
+  if (!settings.showGaia) toggle("showGaia", true);
+  goTo(m.ra, m.dec, cam.mode === "planetarium" ? Math.min(cam.fovDeg, 30) : undefined);
+  renderDetails();
+}
 function showResults(): void {
   if (!cat) return;
   updateBodies();
   const planetHits = bodyHits(searchBox.value);
   const dsoHits = searchDso(searchBox.value, dso).slice(0, 4);
+  const markHits = gaia?.search(searchBox.value) ?? [];
   const hits = search(searchBox.value, cat, names);
   results.innerHTML = "";
   planetHits.forEach((b) => {
@@ -986,6 +1042,14 @@ function showResults(): void {
     li.addEventListener("mousedown", (e) => { e.preventDefault(); chooseDso(d); });
     results.appendChild(li);
   });
+  markHits.forEach((m) => {
+    const li = document.createElement("li");
+    li.setAttribute("role", "option");
+    li.innerHTML = `<span></span><span class="mag">${m.kind === "bh" ? "black hole (Gaia)" : "planet (Gaia)"}</span>`;
+    (li.firstChild as HTMLElement).textContent = m.label;
+    li.addEventListener("mousedown", (e) => { e.preventDefault(); chooseMark(m); });
+    results.appendChild(li);
+  });
   hits.forEach((h, k) => {
     const li = document.createElement("li");
     li.setAttribute("role", "option");
@@ -995,8 +1059,8 @@ function showResults(): void {
     li.addEventListener("mousedown", (e) => { e.preventDefault(); choose(h.index); });
     results.appendChild(li);
   });
-  results.hidden = hits.length + planetHits.length + dsoHits.length === 0;
-  if (searchBox.value.trim() && !hits.length && !planetHits.length && !dsoHits.length) {
+  results.hidden = hits.length + planetHits.length + dsoHits.length + markHits.length === 0;
+  if (searchBox.value.trim() && !hits.length && !planetHits.length && !dsoHits.length && !markHits.length) {
     results.innerHTML = `<li class="none">No match</li>`;
     results.hidden = false;
   }
@@ -1023,6 +1087,8 @@ searchBox.addEventListener("keydown", (e) => {
     if (ph.length && active === 0) { chooseBody(ph[0]); return; }
     const dh = searchDso(searchBox.value, dso);
     if (dh.length && active === 0) { chooseDso(dh[0]); return; }
+    const mh = gaia?.search(searchBox.value) ?? [];
+    if (mh.length && active === 0 && !search(searchBox.value, cat, names).length) { chooseMark(mh[0]); return; }
     const hits = search(searchBox.value, cat, names);
     if (hits[active]) choose(hits[active].index);
   }
@@ -1359,6 +1425,13 @@ async function start(): Promise<void> {
   fetch(`${DATA}/milkyway.json`).then((r) => (r.ok ? r.json() : null))
     .then((d) => { if (d) { renderer.setMilkyWay(d); dirty = true; } })
     .catch(() => { /* the glow is optional */ });
+  const model = (f: string) => fetch(`./models/${f}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  void Promise.all([model("starprops.json"), model("blackholes.json"), model("exoplanets.json")]).then(([sp, bh, ex]) => {
+    gaia = new GaiaExtras(sp, bh ?? [], ex);
+    marksCache = { all: gaia.markers(true), few: gaia.markers(false) };
+    dirty = true;
+    lastBody = ""; renderDetails(); // show Gaia's measurements for a star that is already open
+  });
   fetch(`${DATA}/messier.json`).then((r) => (r.ok ? r.json() : null))
     .then((j) => { dso = parseDso(j); dirty = true; })
     .catch(() => { /* deep-sky layer is optional */ });

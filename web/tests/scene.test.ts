@@ -28,3 +28,12 @@ describe("orbits", () => {
     expect(sphereAt(s, 0)).toEqual([7, 0, 0]);
   });
 });
+
+describe("elliptical orbits", () => {
+  it("swings close at periastron and slow far out", () => {
+    const o = { a: 10, period: 10, phase: 0, ecc: 0.8 };
+    const near = Math.hypot(...orbitPos(o, 0)), far = Math.hypot(...orbitPos(o, 5));
+    expect(near).toBeCloseTo(2, 1);
+    expect(far).toBeCloseTo(18, 1);
+  });
+});

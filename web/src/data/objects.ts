@@ -182,6 +182,128 @@ function clusterFromData(d: ClusterData | undefined, seed: number): Scene {
     note: d?.stars.length ? `${stars.length} member stars placed in 3D from Gaia DR4 positions and distances (distances along our line of sight are less certain).` : "Illustration." };
 }
 
+// ---------------------------------------------------------------- black holes and planets
+/** A star and a dark companion orbiting their shared centre; separation `a` in scene units. */
+export function blackHoleBinary(o: { teff: number; rStar: number; mStar: number; mBh: number; ecc: number; a: number; name?: string }): Scene {
+  const M = o.mStar + o.mBh;
+  const period = 14;
+  return {
+    spheres: [
+      { pos: [0, 0, 0], r: o.rStar, teff: o.teff, spots: 0.25, orbit: { a: (o.a * o.mBh) / M, period, phase: 0, ecc: o.ecc, incl: 25 }, label: "star" },
+      { pos: [0, 0, 0], r: Math.max(0.35, o.rStar * 0.5), teff: 0, blackHole: true, glow: 1.2, minPx: 5,
+        orbit: { a: (o.a * o.mStar) / M, period, phase: 0.5, ecc: o.ecc, incl: 25 }, label: o.name ?? "black hole" },
+    ],
+    clouds: [background(91, 600, o.a * 6)], rings: [], dist: o.a * 3.2, pitch: 22, autoSpin: 0.5,
+    note: "The black hole is drawn far bigger than it is: its edge (event horizon) is only a few hundred km across. It gives off no light; Gaia found it from the star's wobble. Orbit sped up; distances shrunk.",
+  };
+}
+
+/** A host star with one planet; seen edge-on for a transiting planet. */
+export function planetSystem(o: { teff: number; transit: boolean; name: string }): Scene {
+  return {
+    spheres: [
+      { pos: [0, 0, 0], r: 1, teff: o.teff, spots: 0.2 },
+      { pos: [0, 0, 0], r: 0.18, teff: 0, planet: [0.55, 0.62, 0.8], minPx: 3, orbit: { a: 5, period: 9, phase: 0.1, incl: o.transit ? 2 : 35 }, label: o.name },
+    ],
+    clouds: [background(17, 500, 40)], rings: [{ radius: 5, rgb: [0.5, 0.6, 0.9], tilt: o.transit ? 2 : 35 }],
+    dist: 15, pitch: o.transit ? 3 : 25, autoSpin: 0.4,
+    note: o.transit
+      ? "Illustration. Found by the transit method: the planet passes in front of its star and dims it slightly."
+      : "Illustration. Found by astrometry: Gaia saw the star wobble as the planet pulls on it.",
+  };
+}
+
+function trappist1(): Scene {
+  const P = [1.51, 2.42, 4.05, 6.1, 9.21, 12.35, 18.77], A = [0.0115, 0.0158, 0.0223, 0.0293, 0.0385, 0.0469, 0.0619];
+  const R = [1.12, 1.1, 0.79, 0.92, 1.05, 1.13, 0.76]; // Earth radii
+  const col: V3[] = [[0.75, 0.6, 0.5], [0.7, 0.6, 0.55], [0.6, 0.65, 0.75], [0.45, 0.6, 0.85], [0.5, 0.65, 0.8], [0.6, 0.7, 0.85], [0.7, 0.75, 0.85]];
+  const planets: Sphere[] = P.map((p, k) => ({ pos: [0, 0, 0], r: R[k] * 0.0092, teff: 0, planet: col[k], minPx: 3.5,
+    orbit: { a: A[k] * AU, period: p * 1.2, phase: k * 0.37 }, label: "bcdefgh"[k] }));
+  return {
+    spheres: [{ pos: [0, 0, 0], r: 0.119, teff: 2566, spots: 0.4, flare: 0.5, label: "TRAPPIST-1" }, ...planets],
+    clouds: [background(1, 500, 60)],
+    rings: A.map((a, k) => ({ radius: a * AU, rgb: (k >= 3 && k <= 5 ? [0.45, 0.95, 0.6] : [0.5, 0.6, 0.9]) as V3 })),
+    dist: 40, pitch: 35, autoSpin: 0.3,
+    note: "Orbits to scale (green: the habitable zone, where water could be liquid). Planets drawn bigger than scale; a year here lasts 1.5 to 19 days.",
+  };
+}
+
+function sagittariusA(): Scene {
+  // S2 orbits the Milky Way's central black hole every 16 years, coming within 120 AU of it
+  const stars: Sphere[] = [
+    { pos: [0, 0, 0], r: 6, teff: 22000, glow: 1.2, minPx: 3, orbit: { a: 60, period: 16, phase: 0.5, ecc: 0.88, incl: 40 }, label: "S2" },
+    { pos: [0, 0, 0], r: 6, teff: 20000, glow: 1.2, minPx: 3, orbit: { a: 85, period: 22, phase: 0.2, ecc: 0.6, incl: -60 }, label: "S29" },
+    { pos: [0, 0, 0], r: 6, teff: 21000, glow: 1.2, minPx: 3, orbit: { a: 110, period: 30, phase: 0.7, ecc: 0.4, incl: 75 } },
+  ];
+  const r = rng(7), disk = new CloudBuilder();
+  for (let i = 0; i < 9000; i++) {
+    const rad = 7 + Math.pow(r(), 2) * 14, th = r() * Math.PI * 2;
+    disk.add([rad * Math.cos(th), gauss(r) * 0.4, rad * Math.sin(th)], [0.9, 0.45, 0.15].map((v) => v * 0.12 * (21 - rad) / 14) as V3, 0.9);
+  }
+  return {
+    spheres: [{ pos: [0, 0, 0], r: 5, teff: 0, blackHole: true, glow: 1.4, minPx: 6, label: "Sagittarius A*" }, ...stars],
+    clouds: [background(3, 900, 900), disk.build(0.08)], rings: [], dist: 330, pitch: 25, autoSpin: 0.4,
+    note: "Illustration. Stars race round a black hole of 4 million Suns; tracking them earned the 2020 Nobel Prize. One year here is one second.",
+  };
+}
+
+function bipolar(seed: number, n: number, colour: V3, size: number): Cloud {
+  const r = rng(seed), c = new CloudBuilder();
+  for (let i = 0; i < n; i++) {
+    const side = r() < 0.5 ? -1 : 1, t = Math.pow(r(), 0.7);
+    const rad = Math.sin(Math.PI * t) * 0.9 * (0.85 + 0.15 * r());
+    const th = r() * Math.PI * 2;
+    c.add([rad * Math.cos(th), side * (t * 2.2), rad * Math.sin(th)], colour.map((v) => v * (0.02 + 0.04 * r())) as V3, size);
+  }
+  return c.build(0.003);
+}
+
+function pillars(): Scene {
+  const r = rng(16), gas = new CloudBuilder(), glow = new CloudBuilder();
+  const cols: [number, number, number][] = [[-1.6, 3.2, 0.55], [0.2, 2.2, 0.45], [1.6, 1.4, 0.35]];
+  for (const [x0, h, w] of cols) {
+    for (let i = 0; i < 6000; i++) {
+      const y = -2 + r() * h, rr = w * (1 - (y + 2) / (h * 1.6)) * Math.sqrt(r());
+      const th = r() * Math.PI * 2, tip = y > -2 + h * 0.85;
+      gas.add([x0 + rr * Math.cos(th), y, rr * Math.sin(th)], tip ? [0.022, 0.014, 0.007] : [0.011, 0.006, 0.004], 0.18);
+    }
+  }
+  for (let i = 0; i < 16000; i++) glow.add([gauss(r) * 3, gauss(r) * 2.4 + 0.5, gauss(r) * 1.5 - 1.5], r() < 0.5 ? [0.004, 0.012, 0.01] : [0.01, 0.004, 0.006], 0.45);
+  return { spheres: [], clouds: [background(16, 700, 50), glow.build(), gas.build()], rings: [], dist: 11, pitch: 5, autoSpin: 0.4,
+    note: "Illustration of the 'Pillars of Creation': columns of cold gas and dust, 4 to 5 light-years tall, being worn away by nearby hot stars while new stars form inside." };
+}
+
+function sombrero(): Scene {
+  const clouds = spiralGalaxy(104, { arms: 2, n: 32000, tilt: 2 }); // disc nearly level: seen edge-on
+  const r = rng(104), halo = new CloudBuilder();
+  for (let i = 0; i < 14000; i++) {
+    const rad = Math.abs(gauss(r)) * 2.4, th = r() * Math.PI * 2, ph = Math.acos(2 * r() - 1);
+    halo.add([rad * Math.sin(ph) * Math.cos(th), rad * Math.cos(ph) * 0.75, rad * Math.sin(ph) * Math.sin(th)], [0.5, 0.42, 0.3], 0.1);
+  }
+  return { spheres: [], clouds: [...clouds, halo.build(0.004)], rings: [], dist: 30, pitch: 4, autoSpin: 0.3,
+    note: "Illustration: nearly edge-on, with a huge glowing bulge and a dusty rim." };
+}
+
+function whirlpool(): Scene {
+  const main = spiralGalaxy(51, { arms: 2, n: 40000, tilt: 20 });
+  const r = rng(5195), comp = new CloudBuilder();
+  for (let i = 0; i < 6000; i++) comp.add([9 + gauss(r) * 1.1, -2 + gauss(r) * 0.7, 6 + gauss(r) * 1.1], [0.6, 0.5, 0.38], 0.08);
+  return { spheres: [], clouds: [...main, comp.build()], rings: [], dist: 36, pitch: 35, autoSpin: 0.3,
+    labels: [{ at: [9, -2, 6], text: "NGC 5195" }], note: "Illustration: a spiral galaxy pulled into shape by a smaller galaxy passing by." };
+}
+
+function magellanic(): Scene {
+  const r = rng(50), c = new CloudBuilder(), neb = new CloudBuilder();
+  for (let i = 0; i < 26000; i++) {
+    const bar = r() < 0.4;
+    const x = bar ? gauss(r) * 3.5 : gauss(r) * 5.5, z = bar ? gauss(r) * 0.9 : gauss(r) * 4.5 + (r() < 0.3 ? 3 : 0);
+    c.add([x, gauss(r) * 0.5, z], r() < 0.3 ? [0.38, 0.45, 0.6] : [0.55, 0.5, 0.42], 0.07 + r() * 0.04);
+  }
+  for (let i = 0; i < 2500; i++) neb.add([4.5 + gauss(r) * 0.6, gauss(r) * 0.4, 3 + gauss(r) * 0.6], [0.3, 0.06, 0.12], 0.35);
+  return { spheres: [], clouds: [background(50, 600, 60), c.build(0.003), neb.build(0.003)], rings: [], dist: 30, pitch: 40, autoSpin: 0.3,
+    labels: [{ at: [4.5, 0, 3], text: "Tarantula Nebula" }], note: "Illustration: a small galaxy orbiting ours, with a central bar and the huge Tarantula star nursery." };
+}
+
 // ---------------------------------------------------------------- the catalogue
 const system = (spheres: Sphere[], dist: number, note: string, extra: Partial<Scene> = {}): Scene =>
   ({ spheres, clouds: [background(3, 500, dist * 6)], rings: [], dist, note, ...extra });
@@ -274,12 +396,58 @@ export const FAMOUS: Famous[] = [
   { id: "m31", name: "Andromeda Galaxy", kind: "galaxy", dso: "M31", sky: [10.68, 41.27], tagline: "Our big neighbour galaxy",
     text: "A spiral galaxy of about a trillion stars, 2.5 million light-years away. It is coming towards us and will merge with the Milky Way in about 4.5 billion years.",
     facts: [["Distance", "2.5 million light-years"], ["Width", "about 220,000 light-years"], ["Stars", "about 1 trillion"]],
-    scene: () => ({ spheres: [], clouds: spiralGalaxy(31, { arms: 2, n: 45000, tilt: 77 }), rings: [], dist: 30, pitch: 8, autoSpin: 0.4, note: "Illustration, tilted as we see it from Earth." }) },
+    scene: () => ({ spheres: [], clouds: spiralGalaxy(31, { arms: 2, n: 45000, tilt: 5 }), rings: [], dist: 30, pitch: 8, autoSpin: 0.4, note: "Illustration, tilted as we see it from Earth." }) },
   { id: "milkyway", name: "The Milky Way", kind: "galaxy", tagline: "Our home galaxy",
     text: "A barred spiral of 100 to 400 billion stars, about 100,000 light-years wide. The Sun is about halfway out, in a minor arm, and takes 230 million years to go round once. Every star on this map is in it.",
     facts: [["Width", "about 100,000 light-years"], ["Stars", "100 to 400 billion"], ["Sun's orbit", "230 million years"]],
     scene: () => ({ spheres: [], clouds: spiralGalaxy(1, { arms: 4, n: 50000, tilt: 0, bar: 1.2, sunAt: 6.9 }), rings: [], dist: 30, pitch: 50, autoSpin: 0.4,
       labels: [{ at: [6.9, 0, 0], text: "Sun (you are here)" }], note: "Illustration. All the stars in this map are within a few thousand light-years of the Sun." }) },
+  { id: "mira", name: "Mira", kind: "star", hip: [10826], sky: [34.84, -2.98], tagline: "The wonderful star that breathes",
+    text: "A red giant that swells and shrinks every 11 months, brightening a hundredfold: from naked-eye bright to invisible and back. As it moves it sheds a tail of gas 13 light-years long.",
+    facts: [["Temperature", "about 2,900 K"], ["Radius", "330 to 400 Suns"], ["Cycle", "332 days"], ["Distance", "about 300 light-years"]],
+    scene: () => starScene(2900, 360, { spots: 0.5, pulse: { amp: 0.1, period: 6 }, spin: 0.004 }) },
+  { id: "etacar", name: "Eta Carinae", kind: "star", sky: [161.27, -59.68], tagline: "A giant about to blow",
+    text: "One of the most massive and luminous stars known, around 100 Suns of mass in a close pair. In the 1840s it erupted, briefly becoming the second-brightest star, and threw off the two-lobed Homunculus cloud around it.",
+    facts: [["Mass", "about 100 Suns (main star)"], ["Luminosity", "about 5 million Suns"], ["Distance", "about 7,500 light-years"]],
+    scene: () => ({ spheres: [{ pos: [0, 0, 0], r: 0.09, teff: 36000, glow: 2, minPx: 4, label: "Eta Carinae" }],
+      clouds: [background(130, 700, 40), bipolar(130, 22000, [0.6, 0.35, 0.22], 0.12)], rings: [], dist: 8, pitch: 10, autoSpin: 0.5,
+      note: "Illustration of the Homunculus: two lobes of gas and dust thrown off in the Great Eruption of the 1840s." }) },
+  { id: "gaiabh3", name: "Gaia BH3", kind: "system", sky: [294.83, 14.93], tagline: "A black hole found by Gaia",
+    text: "In 2024 Gaia caught an old star wobbling around something unseen: a dormant black hole of over 30 Suns, the heaviest known from a star in our galaxy, under 2,000 light-years away. It gives off no light; only its pull gives it away.",
+    facts: [["Black hole mass", "about 31 Suns (Gaia DR4)"], ["Companion", "an old giant star, 0.8 Suns"], ["Orbit", "about 12 years, very stretched"], ["Distance", "about 1,950 light-years"]],
+    scene: () => blackHoleBinary({ teff: 5200, rStar: 5, mStar: 0.81, mBh: 31.1, ecc: 0.74, a: 60, name: "Gaia BH3" }) },
+  { id: "sgra", name: "Sagittarius A*", kind: "system", sky: [266.42, -29.01], tagline: "The black hole at the heart of the Milky Way",
+    text: "26,000 light-years away, at the centre of our galaxy, sits a black hole of 4 million Suns. Astronomers proved it is there by following stars whipping round it; in 2022 the Event Horizon Telescope photographed its shadow.",
+    facts: [["Mass", "4.3 million Suns"], ["Distance", "26,000 light-years"], ["Star S2's orbit", "16 years, within 120 AU of it"]],
+    scene: sagittariusA },
+  { id: "trappist1", name: "TRAPPIST-1", kind: "system", sky: [346.62, -5.04], tagline: "Seven Earth-sized worlds",
+    text: "A cool red dwarf 40 light-years away with seven rocky planets packed closer to it than Mercury is to the Sun. Three are in the zone where liquid water could exist.",
+    facts: [["Star", "2,570 K, 12% of the Sun's width"], ["Planets", "7, all about Earth's size"], ["Distance", "40 light-years"]],
+    scene: trappist1 },
+  { id: "hyades", name: "The Hyades", kind: "cluster", sky: [66.75, 15.87], tagline: "The nearest star cluster, in 3D from Gaia",
+    text: "The V-shaped face of Taurus is a real cluster, about 150 light-years away and 625 million years old. Gaia's distances are good enough here to see its true 3D shape, including a halo of stars drifting away.",
+    facts: [["Distance", "about 150 light-years"], ["Age", "about 625 million years"], ["Members", "several hundred"]],
+    scene: (d) => clusterFromData(d, 66) },
+  { id: "omegacen", name: "Omega Centauri", kind: "cluster", sky: [201.7, -47.48], tagline: "The biggest globular cluster",
+    text: "About 10 million stars in a ball 150 light-years wide. It may be the leftover core of a small galaxy the Milky Way swallowed, and seems to hold a middleweight black hole.",
+    facts: [["Stars", "about 10 million"], ["Distance", "about 17,000 light-years"], ["Age", "about 12 billion years"]],
+    scene: () => ({ spheres: [], clouds: [background(5139, 600, 60), globularCluster(5139, 42000)], rings: [], dist: 16, autoSpin: 0.5, note: "Illustration." }) },
+  { id: "m16", name: "Eagle Nebula", kind: "nebula", dso: "M16", sky: [274.7, -13.78], tagline: "The Pillars of Creation",
+    text: "A star-forming cloud 6,500 light-years away, made famous by Hubble's picture of three dark pillars of gas where new stars are being born.",
+    facts: [["Distance", "about 6,500 light-years"], ["Pillar height", "4 to 5 light-years"]],
+    scene: pillars },
+  { id: "m51", name: "Whirlpool Galaxy", kind: "galaxy", dso: "M51", sky: [202.47, 47.2], tagline: "A spiral with a companion",
+    text: "A face-on spiral 31 million light-years away. A smaller galaxy, NGC 5195, is passing by and its pull has sharpened the spiral arms.",
+    facts: [["Distance", "about 31 million light-years"], ["Width", "about 76,000 light-years"]],
+    scene: whirlpool },
+  { id: "m104", name: "Sombrero Galaxy", kind: "galaxy", dso: "M104", sky: [190.0, -11.62], tagline: "A galaxy like a hat",
+    text: "Seen almost edge-on, with a bright bulge and a dark lane of dust, 31 million light-years away. It has a black hole of about a billion Suns.",
+    facts: [["Distance", "about 31 million light-years"], ["Width", "about 50,000 light-years"]],
+    scene: sombrero },
+  { id: "lmc", name: "Large Magellanic Cloud", kind: "galaxy", sky: [80.89, -69.76], tagline: "Our satellite galaxy",
+    text: "A small galaxy orbiting the Milky Way, 160,000 light-years away, easy to see from the southern hemisphere. Its Tarantula Nebula is the most active star nursery near us.",
+    facts: [["Distance", "about 160,000 light-years"], ["Stars", "about 30 billion"]],
+    scene: magellanic },
 ];
 
 export const findByHip = (hip: number) => FAMOUS.find((f) => f.hip?.includes(hip));

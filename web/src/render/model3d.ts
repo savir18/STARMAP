@@ -19,7 +19,8 @@ const SPHERE_FS = `#version 300 es
 precision highp float;
 in vec3 vWorld;
 uniform vec3 uEye, uCentre, uColor;
-uniform float uR, uDrawR, uOblate, uSpin, uTime, uCell, uSpots, uFlare, uGlow, uHot, uContrast, uWarm;
+uniform float uR, uDrawR, uOblate, uSpin, uTime, uCell, uSpots, uFlare, uGlow, uHot, uContrast, uWarm, uKind;
+uniform vec3 uLight;
 out vec4 frag;
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -37,9 +38,24 @@ void main() {
   vec3 ros = vec3(ro.x, ro.y / sy, ro.z), rds = normalize(vec3(rd.x, rd.y / sy, rd.z));
   float b = dot(ros, rds), c = dot(ros, ros) - uDrawR * uDrawR, h = b * b - c;
   vec3 glowCol = mix(uColor, vec3(1.0), 0.25);
+  if (uKind > 1.5) {                           // black hole: dark disc, thin photon ring, faint lensing glow
+    vec3 cp0 = cross(ros, rds);
+    float d0 = length(cp0) / uDrawR;
+    if (d0 < 1.0) { frag = vec4(0.0, 0.0, 0.0, 1.0); return; }
+    float ring = exp(-pow((d0 - 1.08) * 14.0, 2.0)) * 1.4 + exp(-(d0 - 1.0) * 2.2) * 0.25;
+    frag = vec4(vec3(1.0, 0.72, 0.4) * ring * uGlow, 0.0);
+    return;
+  }
   if (h > 0.0 && -b - sqrt(h) > 0.0) {
     vec3 p = ros + rds * (-b - sqrt(h));       // point on the (squashed) surface
     vec3 n = normalize(vec3(p.x, p.y * sy, p.z));
+    if (uKind > 0.5) {                         // planet, lit by the star
+      vec3 l = normalize(uLight - (uCentre + p));
+      float bands = 0.85 + 0.15 * sin(n.y * 18.0 + fbm(n * 4.0) * 3.0);
+      float lit = max(dot(n, l), 0.0);
+      frag = vec4(uColor * bands * (0.04 + 0.96 * lit), 1.0);
+      return;
+    }
     float mu = clamp(dot(n, -rd), 0.0, 1.0);
     float a = uSpin * uTime * 6.2831853;
     vec3 q = vec3(cos(a) * n.x - sin(a) * n.z, n.y, sin(a) * n.x + cos(a) * n.z);
@@ -56,6 +72,7 @@ void main() {
     frag = vec4(col, 1.0);
     return;
   }
+  if (uKind > 0.5) { frag = vec4(0.0); return; } // planets have no glow
   // halo and soft corona streaks around the disc
   vec3 cp = cross(ros, rds);
   float d = length(cp) / uDrawR;
@@ -319,15 +336,19 @@ export class ModelViewer {
     gl.uniform1f(U("uTime"), reduce ? 0 : dt);
     const placed = s.spheres.map((sp) => ({ sp, at: sphereAt(sp, t) }))
       .sort((a, b) => Math.hypot(...sub(b.at, eye)) - Math.hypot(...sub(a.at, eye)));
+    const lightAt = placed.find((x) => !x.sp.planet && !x.sp.blackHole)?.at ?? [0, 0, 0];
     for (const { sp, at } of placed) {
       const range = Math.hypot(...sub(at, eye));
       const minR = ((sp.minPx ?? 0) * range) / pxPerUnitAt1;
-      const r = Math.max(sp.r, minR);
+      const swell = sp.pulse && !reduce ? 1 + sp.pulse.amp * Math.sin((2 * Math.PI * dt) / sp.pulse.period) : 1;
+      const r = Math.max(sp.r * swell, minR);
+      gl.uniform1f(U("uKind"), sp.blackHole ? 2 : sp.planet ? 1 : 0);
+      gl.uniform3fv(U("uLight"), lightAt);
       gl.uniform3fv(U("uCentre"), at);
-      gl.uniform3fv(U("uColor"), tint(teffToRgb(sp.teff)));
+      gl.uniform3fv(U("uColor"), tint(sp.planet ?? teffToRgb(sp.teff)));
       gl.uniform1f(U("uR"), sp.r);
       gl.uniform1f(U("uDrawR"), r);
-      gl.uniform1f(U("uExtent"), r * ((sp.glow ?? 1) > 0 ? 4.2 : 1.3));
+      gl.uniform1f(U("uExtent"), r * (sp.planet ? 1.1 : (sp.glow ?? 1) > 0 ? 4.2 : 1.3));
       gl.uniform1f(U("uOblate"), sp.oblate ?? 0);
       gl.uniform1f(U("uSpin"), sp.spin ?? 0.02);
       gl.uniform1f(U("uCell"), sp.r > 100 ? 3.0 : sp.r > 8 ? 5.0 : 16.0);

@@ -7,16 +7,20 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const KINDS: [ObjectKind | "all", string][] = [["all", "All"], ["star", "Stars"], ["system", "Star systems"], ["cluster", "Clusters"], ["nebula", "Nebulae"], ["galaxy", "Galaxies"]];
 const KIND_WORD: Record<ObjectKind, string> = { star: "Star", system: "Star system", cluster: "Star cluster", nebula: "Nebula", galaxy: "Galaxy" };
 
-let pleiades: Promise<ClusterData | undefined> | null = null;
-/** The scene for an object, fetching real cluster data where there is some. */
+const CLUSTER_DATA: Record<string, string> = { pleiades: "pleiades.json", hyades: "hyades.json" };
+const clusterCache = new Map<string, Promise<ClusterData | undefined>>();
+/** The scene for an object, fetching real Gaia cluster members where there are some. */
 export function sceneFor(f: Famous, base = "./models"): Promise<Scene> {
-  if (f.id !== "pleiades") return Promise.resolve(f.scene());
-  pleiades ??= fetch(`${base}/pleiades.json`).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined);
-  return pleiades.then((d) => f.scene(d));
+  const file = CLUSTER_DATA[f.id];
+  if (!file) return Promise.resolve(f.scene());
+  if (!clusterCache.has(file)) clusterCache.set(file, fetch(`${base}/${file}`).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined));
+  return clusterCache.get(file)!.then((d) => f.scene(d));
 }
 
 function swatch(f: Famous): string {
-  const s = f.scene.length === 0 && (f.kind === "star" || f.kind === "system") ? f.scene() : null;
+  const s = f.kind === "star" || f.kind === "system" ? f.scene() : null;
+  if (s?.spheres.some((x) => x.blackHole)) return "radial-gradient(circle at 50% 50%, #000 0 11%, #ffcf8a 13%, rgba(255,160,80,.35) 19%, transparent 40%), radial-gradient(circle at 70% 40%, #ffe7b0 0 3%, transparent 6%)";
+  if (s?.spheres.some((x) => x.planet)) return "radial-gradient(circle at 42% 50%, #fff 0 2%, #ff8a50 8%, rgba(255,120,60,.3) 18%, transparent 30%), radial-gradient(circle at 66% 46%, #8fb0e0 0 2.5%, transparent 4%), radial-gradient(circle at 75% 56%, #9fc0a0 0 2%, transparent 3.5%)";
   if (s && s.spheres.length) {
     const [a, b] = s.spheres.map((x) => teffToRgb(x.teff).map((v) => Math.round(v * 255)).join(","));
     return b && f.kind === "system"
