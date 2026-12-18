@@ -25,6 +25,8 @@ export class StarHunt {
   tries = 0;
   hints = 0;
   target: QuizStar | null = null;
+  /** True once this round is answered or revealed; taps are ignored until nextRound(). */
+  settled = false;
   private order: QuizStar[];
 
   constructor(pool: QuizStar[], rounds = 8, rand: () => number = Math.random) {
@@ -42,6 +44,7 @@ export class StarHunt {
     this.target = this.order[this.round++];
     this.tries = 0;
     this.hints = 0;
+    this.settled = false;
   }
 
   /** Hint 1 names the constellation; hint 2 means the app should zoom close to it. */
@@ -51,9 +54,18 @@ export class StarHunt {
     return this.hints === 1 ? `It's in ${this.target.con}.` : "Look near the middle of the screen.";
   }
 
+  /** Give up on this round (Skip). False if it was already settled. */
+  reveal(): boolean {
+    if (!this.target || this.settled) return false;
+    this.settled = true;
+    this.streak = 0;
+    return true;
+  }
+
   guess(hip: number): Guess {
-    if (!this.target) return { result: "idle" };
+    if (!this.target || this.settled) return { result: "idle" };
     if (hip === this.target.hip) {
+      this.settled = true;
       const points = Math.max(20, 100 - 25 * this.tries - 20 * this.hints) + 10 * this.streak;
       this.score += points;
       this.streak++;
@@ -61,6 +73,7 @@ export class StarHunt {
     }
     this.tries++;
     this.streak = 0;
+    if (this.tries >= 3) this.settled = true;
     return { result: "wrong", tries: this.tries, reveal: this.tries >= 3 };
   }
 }
