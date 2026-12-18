@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#05070d" />
-  <meta name="description" content="An interactive star map built from ESA's Gaia catalogue. By SEDS-VIT." />
-  <title>StarMap · SEDS-VIT</title>
+  <meta name="description" content="An interactive star map built from ESA's Gaia catalogue." />
+  <title>StarMap</title>
   <meta name="claude:search" content="An interactive star map in the browser, like a small planetarium app. Drag and zoom an all-sky chart, switch to a planetarium or tonight's sky for a chosen place and time, search stars and planets, click a star for its details, and run time forward along stellar proper motion. Dark night-sky look with constellation lines and a red night-vision mode." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ctext y=%2213%22 font-size=%2214%22 fill=%22%23ffd36a%22%3E%E2%9C%A6%3C/text%3E%3C/svg%3E" />
   <link rel="manifest" href="./manifest.webmanifest" />
@@ -19,7 +19,7 @@
   <canvas id="overlay"></canvas>
 
   <header class="topbar">
-    <div class="brand"><svg viewBox="0 0 24 24" class="logo"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg><span class="name">StarMap</span><span class="by">SEDS-VIT</span></div>
+    <div class="brand"><svg viewBox="0 0 24 24" class="logo"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg><span class="name">StarMap</span></div>
     <div class="search">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
       <input id="search" type="search" placeholder="Search stars, planets, Messier objects…" autocomplete="off" spellcheck="false" aria-label="Search" />
@@ -41,10 +41,12 @@
       <button data-view="space" role="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-25 12 12)"/><circle cx="19" cy="7.5" r="1"/></svg><span>3D</span></button>
     </div>
     <div class="tools">
+      <button id="tours-btn" aria-expanded="false" aria-controls="tourpanel" title="Guided tours"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span>Tours</span></button>
+      <button id="hunt-btn" title="Star hunt: a game"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg><span>Star hunt</span></button>
       <button id="layers-btn" aria-expanded="false" aria-controls="layers" title="Layers (l)"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5z"/><path d="m2.5 12.5 9.5 5 9.5-5M2.5 16.5l9.5 5 9.5-5"/></svg><span>Layers</span></button>
       <button id="time-btn" class="sky-only" aria-expanded="false" aria-controls="timepanel" title="Time travel (t)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Time</span></button>
-      <button data-toggle="red" title="Red light for observing (r)"><svg viewBox="0 0 24 24"><path d="M9 2h6v4l-1.5 3v11a1.5 1.5 0 0 1-3 0V9L9 6z"/><path d="M12 12v3"/></svg><span>Red light</span></button>
-      <button id="help" title="Help and shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></svg><span>Help</span></button>
+      <button data-toggle="red" class="desk-only" title="Red light for observing (r)"><svg viewBox="0 0 24 24"><path d="M9 2h6v4l-1.5 3v11a1.5 1.5 0 0 1-3 0V9L9 6z"/><path d="M12 12v3"/></svg><span>Red light</span></button>
+      <button id="help" class="desk-only" title="Help and shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></svg><span>Help</span></button>
     </div>
   </nav>
 
@@ -55,6 +57,8 @@
     <button data-toggle="showDso" class="sky-only">Galaxies, clusters, nebulae</button>
     <button data-toggle="showGrid" class="sky-only">Grid and celestial lines</button>
     <button data-toggle="galactic" class="frame-only">Galactic coordinates</button>
+    <button data-toggle="red" class="phone-only">Red light (for observing)</button>
+    <button id="help-2" class="phone-only plain">Help and shortcuts</button>
   </div>
 
   <div class="pop wide" id="timepanel" hidden>
@@ -90,6 +94,35 @@
 
   <div id="banner" class="banner" hidden><span id="banner-text"></span><button id="banner-close" aria-label="Hide this notice">×</button></div>
   <div id="status" class="status" role="status">Loading stars…</div>
+
+  <div class="pop" id="tourpanel" hidden>
+    <h3>Guided tours</h3>
+    <div id="tour-list"></div>
+  </div>
+
+  <section id="tourcard" class="card tourcard" hidden aria-live="polite">
+    <div class="card-top"><span id="tour-name"></span><span id="tour-count"></span></div>
+    <h2 id="tour-title"></h2>
+    <p id="tour-text"></p>
+    <div class="dots" id="tour-dots"></div>
+    <div class="card-actions">
+      <button id="tour-back" aria-label="Previous stop">◀</button>
+      <button id="tour-play" aria-label="Pause">❚❚</button>
+      <button id="tour-next" class="primary">Next ▶</button>
+      <button id="tour-exit" class="ghost" aria-label="End the tour">✕</button>
+    </div>
+  </section>
+
+  <section id="huntcard" class="card huntcard" hidden aria-live="polite">
+    <div class="card-top"><span id="hunt-round"></span><span id="hunt-score"></span></div>
+    <h2 id="hunt-prompt"></h2>
+    <p id="hunt-msg">Tap the star on the sky.</p>
+    <div class="card-actions">
+      <button id="hunt-hint">Hint</button>
+      <button id="hunt-skip">Skip</button>
+      <button id="hunt-exit" class="ghost" aria-label="Stop playing">✕</button>
+    </div>
+  </section>
 
   <aside id="details" class="details" hidden aria-live="polite">
     <button class="close" id="close-details" aria-label="Close details">×</button>

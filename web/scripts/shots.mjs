@@ -91,7 +91,7 @@ async function run(width, height, prefix) {
   await page.screenshot({ path: `${out}/${prefix}-4b-whatsup.png` });
 
   await page.click("#close-details").catch(() => {});
-  await page.click('[data-toggle="red"]');
+  await page.evaluate(() => document.querySelector('.rail [data-toggle="red"]').click());
   await wait(300);
   const red = await page.evaluate(() => document.body.classList.contains("red"));
   check(`${prefix}: red light on`, red);
@@ -99,7 +99,7 @@ async function run(width, height, prefix) {
   await page.reload({ waitUntil: "networkidle0" });
   await wait(500);
   check(`${prefix}: red light remembered after reload`, await page.evaluate(() => document.body.classList.contains("red")));
-  await page.click('[data-toggle="red"]');
+  await page.evaluate(() => document.querySelector('.rail [data-toggle="red"]').click());
 
   await page.click("#layers-btn");
   const layersOpen = await page.$eval("#layers", (e) => !e.hidden);
@@ -185,6 +185,58 @@ async function run(width, height, prefix) {
   await page.waitForFunction(() => !window.starmap.flying, { timeout: 15000 }).catch(() => {});
   await page.screenshot({ path: `${out}/${prefix}-9-space-sirius.png` });
   await page.click('[data-view="map"]');
+
+  // learning: light-travel fact, star-types chart, tap-to-explain
+  await page.click("#search", { clickCount: 3 });
+  await page.type("#search", "sirius");
+  await wait(200);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => !window.starmap.slewing, { timeout: 5000 }).catch(() => {});
+  const light = await page.$eval(".details .light", (e) => e.textContent).catch(() => null);
+  check(`${prefix}: says when Sirius's light left`, /left it in 2017/.test(light ?? ""), light);
+  check(`${prefix}: star-types chart shown`, !!(await page.$(".details .hr canvas")));
+  await page.click('.details .term[data-term="distance"]');
+  await wait(250);
+  const explain = await page.$eval('.details .explain[data-for="distance"]', (e) => !e.hidden && e.textContent).catch(() => null);
+  check(`${prefix}: tapping a fact explains it`, /light-year is how far/.test(explain || ""), explain);
+  await page.evaluate(() => document.querySelector(".details .hr")?.scrollIntoView());
+  await wait(300);
+  await page.screenshot({ path: `${out}/${prefix}-10-learn.png` });
+  await page.click("#close-details");
+
+  // guided tour
+  await page.click("#tours-btn");
+  await wait(250);
+  await page.click('[data-tour="highlights"]');
+  await wait(600);
+  const t1 = await page.$eval("#tour-title", (e) => e.textContent);
+  check(`${prefix}: tour starts`, t1 === "Orion, the hunter", t1);
+  await page.click("#tour-play"); // pause auto-play
+  await page.click("#tour-next");
+  await page.waitForFunction(() => !window.starmap.slewing, { timeout: 5000 }).catch(() => {});
+  await wait(300);
+  const t2 = await page.$eval("#tour-title", (e) => e.textContent);
+  const ring = await page.evaluate(() => window.starmap.selected >= 0);
+  check(`${prefix}: tour moves to Betelgeuse and marks it`, t2 === "Betelgeuse" && ring, `${t2}, marked ${ring}`);
+  await page.screenshot({ path: `${out}/${prefix}-11-tour.png` });
+  await page.click("#tour-exit");
+  check(`${prefix}: tour ends`, await page.$eval("#tourcard", (e) => e.hidden));
+
+  // star hunt
+  await page.click("#hunt-btn");
+  await wait(500);
+  const target = await page.evaluate(() => window.starmap.huntTarget);
+  check(`${prefix}: star hunt asks for a star`, !!target, target);
+  await page.screenshot({ path: `${out}/${prefix}-12-hunt.png` });
+  const at = await page.evaluate((n) => window.starmap.starScreen(n), target);
+  if (at) await page.mouse.click(at.x, at.y);
+  await wait(300);
+  const right = await page.$eval("#huntcard", (e) => e.classList.contains("right"));
+  const msg = await page.$eval("#hunt-msg", (e) => e.textContent);
+  check(`${prefix}: finding the star scores`, right && /^Yes!/.test(msg ?? ""), `${target} at ${JSON.stringify(at)}: ${msg}`);
+  await page.screenshot({ path: `${out}/${prefix}-12b-hunt-right.png` });
+  await page.click("#hunt-exit");
+  check(`${prefix}: star names come back after the game`, await page.evaluate(() => JSON.parse(localStorage.getItem("starmap.settings") || "{}").showNames !== false));
 }
 
 await run(1280, 800, "desktop");

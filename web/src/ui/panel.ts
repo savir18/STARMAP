@@ -1,4 +1,5 @@
 import { FLAG_COLOUR_OK, FLAG_PHOT_HIP, isPreview, type Catalog } from "../data/catalog";
+import { dlHtml, hrHtml, lightTravel } from "./learn";
 import { releaseName, starLabel, type NameEntry } from "../data/search";
 import { formatDec, formatDistance, formatRa, temperatureFromBpRp } from "./format";
 import type { SolarBody } from "../astro/planets";
@@ -22,7 +23,7 @@ export function simbadUrl(o: { hip?: number; id?: string; ra?: number; dec?: num
   return `${SIMBAD}/sim-coo?Coord=${o.ra!.toFixed(6)}+${o.dec! >= 0 ? "+" : ""}${o.dec!.toFixed(6)}&CooFrame=ICRS&Radius=10&Radius.unit=arcsec`.replace("++", "+%2B");
 }
 
-export interface PanelExtras { altAz?: { alt: number; az: number } | null; ra: number; dec: number; epochLabel: string }
+export interface PanelExtras { altAz?: { alt: number; az: number } | null; ra: number; dec: number; epochLabel: string; nowYear?: number }
 
 export function detailsHtml(i: number, cat: Catalog, names: NameEntry[], extra: PanelExtras): string {
   const name = starLabel(i, cat, names);
@@ -52,10 +53,12 @@ export function detailsHtml(i: number, cat: Catalog, names: NameEntry[], extra: 
   if (cat.ids[i] > 0n) rows.push([releaseName(cat.release), cat.ids[i].toString()]);
 
   const simbad = cat.hip[i] > 0 ? simbadUrl({ hip: cat.hip[i] }) : simbadUrl({ ra: cat.ra[i], dec: cat.dec[i] });
-  const link = `<div class="links">${extLink(simbad, "Look up in SIMBAD ↗")}</div>`;
+  const trusted = cat.plx[i] > 0 && (fromHip || preview || cat.plxOverErr[i] > 10);
+  const light = trusted ? lightTravel((1000 / cat.plx[i]) * 3.26156, extra.nowYear ?? new Date().getFullYear()) : null;
+  const link = `${light ? `<p class="light">✦ ${esc(light.text)}</p>` : ""}${trusted && colourOk ? hrHtml() : ""}<div class="links">${extLink(simbad, "Look up in SIMBAD ↗")}</div>`;
   const sub = [entry?.bayer, entry?.name && name !== entry.name ? entry.name : ""].filter(Boolean).join(" · ");
   return `<h2>${esc(name)}</h2><div class="sub">${esc(sub || (preview ? "Preview data" : releaseName(cat.release)))}</div>
-<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>${link}`;
+${dlHtml(rows)}${link}`;
 }
 
 function compass(az: number): string {
@@ -80,7 +83,7 @@ export function bodyHtml(b: SolarBody, aa: { alt: number; az: number } | null): 
   rows.push(["Dec (J2000)", formatDec(b.dec)]);
   const note = b.name === "Sun" ? `<div class="links">Never look at the Sun through binoculars or a telescope.</div>` : "";
   return `<h2>${esc(b.name)}</h2><div class="sub">${b.name === "Sun" ? "Our star" : b.name === "Moon" ? "Earth's moon" : "Planet"} · position from astronomy-engine</div>
-<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>${note}`;
+${dlHtml(rows)}${note}`;
 }
 
 export function nearHtml(i: number, n: NearStars, name: string, here = false): string {
@@ -98,9 +101,10 @@ export function nearHtml(i: number, n: NearStars, name: string, here = false): s
     ["Position (galactic)", `x ${x.toFixed(1)}, y ${y.toFixed(1)}, z ${z.toFixed(1)} pc`],
   ];
   if (n.hip[i] > 0) rows.push(["Hipparcos", `HIP ${n.hip[i]}`]);
+  const light = lightTravel(ly, new Date().getFullYear());
   return `<h2>${esc(name)}</h2><div class="sub">Within 50 parsecs of the Sun</div>
 ${here ? "" : `<button class="fly" data-action="fly">Fly here ✦</button>`}
-<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>`;
+${dlHtml(rows)}${light ? `<p class="light">✦ ${esc(light.text)}</p>` : ""}${Number.isFinite(n.bpRp[i]) ? hrHtml() : ""}`;
 }
 
 export function tonightHtml(t: Tonight, place: string, fmt: (d: Date) => string): string {
@@ -116,7 +120,7 @@ export function tonightHtml(t: Tonight, place: string, fmt: (d: Date) => string)
     ? `<ul class="tonight">${visible.map((p) => `<li><b>${esc(p.name)}</b> highest around ${p.bestTime ? fmt(p.bestTime) : "—"}, ${Math.round(p.bestAlt)}° up in the ${p.dir} (mag ${p.mag.toFixed(1)})</li>`).join("")}</ul>`
     : `<p class="sub">No bright planets well placed tonight.</p>`;
   return `<h2>Tonight from ${esc(place)}</h2><div class="sub">${esc(t.note || "Times in your device's time zone")}</div>
-<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
+${dlHtml(rows)}
 <h3 class="tonight-h">Planets</h3>${planets}`;
 }
 
@@ -132,7 +136,7 @@ export function dsoHtml(d: DeepSky, aa: { alt: number; az: number } | null): str
   rows.push(["Dec (J2000)", formatDec(d.dec)]);
   const sub = [d.id !== d.name ? d.id : "", d.ngc].filter(Boolean).join(" · ");
   return `<h2>${esc(d.name)}</h2><div class="sub">${esc(sub || "Messier catalogue")}</div>
-<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
+${dlHtml(rows)}
 <div class="links">${extLink(simbadUrl({ id: d.id }), "Look up in SIMBAD ↗")}</div>`;
 }
 

@@ -1,6 +1,6 @@
 # StarMap
 
-An interactive star map website built from ESA's Gaia DR4 catalogue, with Hipparcos filling in the brightest stars. Made for SEDS-VIT.
+An interactive star map website built from ESA's Gaia DR4 catalogue, with Hipparcos filling in the brightest stars.
 
 - `pipeline/` — Python: pulls Gaia data, applies quality rules, exports web-ready binary files.
 - `web/` — the website: TypeScript + WebGL2, built with Vite, no UI framework.
