@@ -452,3 +452,12 @@ body.mode-objects .locator, body.touring .locator, body.hunting .locator, body.f
   body.has-details .locator { display: none; }
   .banner { translate: none; transform: translateX(-50%); }
 }
+.ov-photo { margin: 14px 0; }
+.ov-photo[hidden] { display: none; }
+.ov-photo img { width: 100%; max-height: 240px; object-fit: cover; border-radius: 12px; display: block; border: 1px solid var(--line); animation: fade .4s ease-out both; }
+.ov-photo figcaption { font-size: .76rem; color: var(--muted); margin-top: 6px; }
+.ov-photo a { color: var(--accent); text-decoration: none; }
+.ov-mode { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(10,14,28,.72); border: 1px solid var(--line); backdrop-filter: blur(8px); z-index: 2; }
+.ov-mode[hidden] { display: none; }
+.ov-mode button { border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 999px; font: inherit; font-size: .8rem; cursor: pointer; }
+.ov-mode button[aria-selected="true"] { background: var(--accent); color: #061018; font-weight: 600; }
