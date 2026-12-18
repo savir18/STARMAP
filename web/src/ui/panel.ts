@@ -1,5 +1,6 @@
 import { FLAG_COLOUR_OK, FLAG_PHOT_HIP, isPreview, type Catalog } from "../data/catalog";
 import { dlHtml, hrHtml, lightTravel } from "./learn";
+import { evolLabel, variLabel, type BlackHole, type Planet, type StarProps } from "../data/gaia-extras";
 import { releaseName, starLabel, type NameEntry } from "../data/search";
 import { formatDec, formatDistance, formatRa, temperatureFromBpRp } from "./format";
 import type { SolarBody } from "../astro/planets";
@@ -23,7 +24,22 @@ export function simbadUrl(o: { hip?: number; id?: string; ra?: number; dec?: num
   return `${SIMBAD}/sim-coo?Coord=${o.ra!.toFixed(6)}+${o.dec! >= 0 ? "+" : ""}${o.dec!.toFixed(6)}&CooFrame=ICRS&Radius=10&Radius.unit=arcsec`.replace("++", "+%2B");
 }
 
-export interface PanelExtras { altAz?: { alt: number; az: number } | null; ra: number; dec: number; epochLabel: string; nowYear?: number }
+export interface PanelExtras { altAz?: { alt: number; az: number } | null; ra: number; dec: number; epochLabel: string; nowYear?: number; gaia?: StarProps | null }
+
+const fmtSun = (x: number, unit: string) => `${x >= 100 ? Math.round(x).toLocaleString("en") : x >= 10 ? x.toFixed(0) : x.toFixed(x < 1 ? 2 : 1)} ${unit}`;
+/** Gaia's own measurements of a star, as fact rows. */
+export function gaiaRows(g: StarProps): [string, string][] {
+  const rows: [string, string][] = [];
+  if (g.teff) rows.push(["Temperature (Gaia)", `${(Math.round(g.teff / 10) * 10).toLocaleString("en")} K`]);
+  if (g.r) rows.push(["Size (Gaia)", `${fmtSun(g.r, "times the Sun's radius")}`]);
+  if (g.lum) rows.push(["Luminosity (Gaia)", `${fmtSun(g.lum, "times the Sun")}`]);
+  if (g.mass) rows.push(["Mass", `${fmtSun(g.mass, "Suns")}`]);
+  if (g.age) rows.push(["Age", `about ${g.age < 1 ? `${Math.round(g.age * 1000)} million` : `${g.age.toFixed(1)} billion`} years`]);
+  const stage = evolLabel(g.evol, g.r);
+  if (stage) rows.push(["Life stage", stage]);
+  if (g.vari) rows.push(["Variable", esc(variLabel(g.vari))]);
+  return rows;
+}
 
 export function detailsHtml(i: number, cat: Catalog, names: NameEntry[], extra: PanelExtras): string {
   const name = starLabel(i, cat, names);
@@ -49,6 +65,7 @@ export function detailsHtml(i: number, cat: Catalog, names: NameEntry[], extra: 
   rows.push([`Dec (${extra.epochLabel})`, formatDec(extra.dec)]);
   rows.push(["Proper motion", Number.isFinite(pm) ? `${pm.toFixed(1)} mas/yr` : "unknown"]);
   rows.push(["Radial velocity", Number.isFinite(cat.rv[i]) ? `${cat.rv[i].toFixed(1)} km/s ${cat.rv[i] < 0 ? "(approaching)" : "(receding)"}` : "unknown"]);
+  if (extra.gaia) rows.push(...gaiaRows(extra.gaia));
   if (cat.hip[i] > 0) rows.push(["Hipparcos", `HIP ${cat.hip[i]}`]);
   if (cat.ids[i] > 0n) rows.push([releaseName(cat.release), cat.ids[i].toString()]);
 
@@ -105,6 +122,30 @@ export function nearHtml(i: number, n: NearStars, name: string, here = false): s
   return `<h2>${esc(name)}</h2><div class="sub">Within 50 parsecs of the Sun</div>
 ${here ? "" : `<button class="fly" data-action="fly">Fly here ✦</button>`}
 ${dlHtml(rows)}${light ? `<p class="light">✦ ${esc(light.text)}</p>` : ""}${Number.isFinite(n.bpRp[i]) ? hrHtml() : ""}`;
+}
+
+export function blackHoleHtml(b: BlackHole): string {
+  const rows: [string, string][] = [];
+  if (b.m_bh) rows.push(["Black hole mass", `about ${b.m_bh.toFixed(b.m_bh < 20 ? 1 : 0)} Suns`]);
+  if (b.m_star) rows.push(["Companion star", `${b.m_star.toFixed(2)} Suns${b.g ? `, magnitude ${b.g.toFixed(1)}` : ""}`]);
+  if (b.period_yr) rows.push(["Orbit", `${b.period_yr < 2 ? `${Math.round(b.period_yr * 365)} days` : `${b.period_yr.toFixed(1)} years`}${b.ecc !== null ? `, ${b.ecc > 0.5 ? "very stretched" : b.ecc > 0.2 ? "oval" : "nearly round"}` : ""}`]);
+  if (b.ly) rows.push(["Distance", `about ${b.ly.toLocaleString("en")} light-years`]);
+  rows.push(["Gaia DR4", b.id]);
+  return `<h2>${esc(b.name)}</h2><div class="sub">A dormant black hole found by Gaia</div>
+${dlHtml(rows)}<p class="light">✦ It gives off no light. Gaia found it by the wobble it gives the star it orbits with. <button class="term" data-term="bh" aria-expanded="false">What is a black hole?</button></p>
+<div class="links">${extLink(simbadUrl({ ra: b.ra, dec: b.dec }), "Look up the star in SIMBAD ↗")}</div>`;
+}
+
+export function planetHtml(p: Planet): string {
+  const rows: [string, string][] = [
+    ["Found by", p.transit ? "transit: the star dims as the planet crosses it" : "astrometry: the star wobbles as the planet pulls on it"],
+    ["Status", p.confirmed ? "confirmed planet" : "candidate (not yet confirmed)"],
+  ];
+  if (p.known) rows.push(["Known as", esc(p.known)]);
+  if (p.g !== null) rows.push(["Host star", `magnitude ${p.g.toFixed(1)}`]);
+  if (p.ly) rows.push(["Distance", `about ${p.ly.toLocaleString("en")} light-years`]);
+  return `<h2>${esc(p.name)}</h2><div class="sub">${p.confirmed ? "A planet" : "A possible planet"} found by Gaia</div>
+${dlHtml(rows)}<div class="links">${extLink(simbadUrl({ ra: p.ra, dec: p.dec }), "Look up the star in SIMBAD ↗")}</div>`;
 }
 
 export function tonightHtml(t: Tonight, place: string, fmt: (d: Date) => string): string {
