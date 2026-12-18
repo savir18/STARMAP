@@ -1,0 +1,29 @@
+{
+  "slice": "pleiades",
+  "purpose": "Validation: cluster with known shared motion",
+  "release": "gaiadr4",
+  "query": "SELECT source_id, ref_epoch, ra, dec, parallax, parallax_error, parallax_over_error, pmra, pmdec, radial_velocity, ruwe, phot_g_mean_mag, phot_bp_mean_mag, phot_rp_mean_mag, bp_rp, astrometric_params, unreliable_astrometry, unreliable_g_photometry FROM gaiadr4.gaia_source WHERE (1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', 56.75, 24.12, 2.0)) AND phot_g_mean_mag < 16)",
+  "rows": 11105,
+  "columns": [
+    "source_id",
+    "ref_epoch",
+    "ra",
+    "dec",
+    "parallax",
+    "parallax_error",
+    "parallax_over_error",
+    "pmra",
+    "pmdec",
+    "radial_velocity",
+    "ruwe",
+    "phot_g_mean_mag",
+    "phot_bp_mean_mag",
+    "phot_rp_mean_mag",
+    "bp_rp",
+    "astrometric_params",
+    "unreliable_astrometry",
+    "unreliable_g_photometry"
+  ],
+  "chunks": 1,
+  "pulled_at_utc": "2026-12-17T17:15:32+00:00"
+}

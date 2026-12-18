@@ -1,0 +1,55 @@
+name: Deploy website
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Use the Gaia star data (the "data" release, else the site-data branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view data -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release download data -p starmap-data.tar.gz -R "${{ github.repository }}" -D /tmp
+            rm -rf public/data && mkdir -p public/data
+            tar -xzf /tmp/starmap-data.tar.gz -C public/data
+          elif git ls-remote --exit-code origin site-data >/dev/null 2>&1; then
+            git clone --depth 1 --branch site-data "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" /tmp/site-data
+            rm -rf public/data && mkdir -p public/data
+            cp -r /tmp/site-data/. public/data/ && rm -rf public/data/.git public/data/README.md
+          else
+            echo "No Gaia data published yet: building with the preview data."
+          fi
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

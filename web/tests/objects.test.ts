@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { FAMOUS, dsoScene, findByDso, findByHip, starScene, spiralGalaxy, globularCluster } from "../src/data/objects";
+
+const names: { hip: number }[] = JSON.parse(readFileSync(new URL("../preview-data/names.json", import.meta.url), "utf8"));
+const messier: { objects: { id: string }[] } = JSON.parse(readFileSync(new URL("../preview-data/messier.json", import.meta.url), "utf8"));
+
+describe("famous objects", () => {
+  it("each builds a scene with something to draw and finite numbers", () => {
+    for (const f of FAMOUS) {
+      const s = f.scene();
+      expect(s.spheres.length + s.clouds.length, f.id).toBeGreaterThan(0);
+      expect(s.dist, f.id).toBeGreaterThan(0);
+      for (const c of s.clouds) {
+        expect(c.pos.length).toBe(c.size.length * 3);
+        expect(c.pos.every(Number.isFinite), f.id).toBe(true);
+      }
+    }
+  });
+  it("link to stars and Messier objects the map has", () => {
+    const hips = new Set(names.map((n) => n.hip));
+    const ids = new Set(messier.objects.map((o) => o.id));
+    for (const f of FAMOUS) {
+      for (const h of f.hip ?? []) expect(hips.has(h), `${f.id} HIP ${h}`).toBe(true);
+      if (f.dso) expect(ids.has(f.dso), `${f.id} ${f.dso}`).toBe(true);
+    }
+    expect(findByHip(27989)?.id).toBe("betelgeuse");
+    expect(findByHip(71681)?.id).toBe("alphacen");
+    expect(findByDso("M57")?.id).toBe("m57");
+  });
+  it("have unique ids", () => {
+    expect(new Set(FAMOUS.map((f) => f.id)).size).toBe(FAMOUS.length);
+  });
+});
+
+describe("star scenes", () => {
+  it("put the Sun beside small stars and planet orbits around huge ones", () => {
+    const small = starScene(9600, 2.6);
+    expect(small.spheres.some((s) => s.label?.startsWith("Sun"))).toBe(true);
+    const huge = starScene(3600, 764);
+    // the buried inner orbits share one label, so they don't pile on top of each other
+    expect(huge.rings.map((r) => r.label).filter(Boolean)).toEqual(["Mercury to Mars orbits (inside the star)", "Jupiter's orbit"]);
+    expect(huge.rings.map((r) => r.label)).toContain("Jupiter's orbit");
+    expect(huge.dist).toBeGreaterThan(764 * 2);
+  });
+  it("keeps white dwarfs visible", () => {
+    expect(starScene(25000, 0.008).spheres[0].minPx).toBeGreaterThan(0);
+  });
+});
+
+describe("generators", () => {
+  it("are repeatable and sized as asked", () => {
+    const a = spiralGalaxy(5, { arms: 2, n: 1000, tilt: 30 }), b = spiralGalaxy(5, { arms: 2, n: 1000, tilt: 30 });
+    expect(Array.from(a[0].pos.slice(0, 30))).toEqual(Array.from(b[0].pos.slice(0, 30)));
+    expect(globularCluster(1, 2000).size.length).toBeLessThanOrEqual(2000);
+    expect(dsoScene("globular cluster", 3).clouds.length).toBeGreaterThan(0);
+  });
+});
