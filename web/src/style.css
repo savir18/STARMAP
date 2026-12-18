@@ -738,3 +738,22 @@ body.intro-open .pointer-readout { display: none; }
   .lp-built dl div { grid-template-columns: 1fr; gap: 4px; }
   .lp-foot .intro-launch { align-self: stretch; }
 }
+
+/* ---------------------------------------------------------------- simulation playback (Objects) */
+.ov-sim { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); width: min(640px, calc(100% - 32px)); z-index: 2; display: flex; flex-direction: column; gap: 10px; }
+.ov-sim[hidden] { display: none; }
+.ov-sim-cap { margin: 0; padding: 10px 14px; background: rgba(5, 8, 12, .82); border: 1px solid var(--line); border-left: 2px solid var(--gold); font-size: .92rem; line-height: 1.5; }
+.ov-sim-cap.in { animation: fade .5s ease-out both; }
+.ov-sim-bar { display: grid; grid-template-columns: 40px 1fr auto auto; align-items: center; gap: 12px; padding: 8px 10px; background: rgba(5, 8, 12, .88); border: 1px solid var(--line); }
+.ov-play { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); border-radius: 3px; }
+.ov-play svg { width: 18px; height: 18px; fill: currentColor; }
+.ov-play .i-pause, .ov-play.on .i-play { display: none; }
+.ov-play.on .i-pause { display: inline; }
+.ov-scrub { width: 100%; accent-color: var(--accent); }
+.ov-time { font: 500 .82rem var(--mono); color: var(--accent); min-width: 17ch; text-align: right; white-space: nowrap; }
+.ov-speed { height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); background: none; color: var(--text); font: 400 .74rem var(--mono); border-radius: 3px; }
+@media (max-width: 700px) {
+  .ov-sim { bottom: 40px; }
+  .ov-sim-cap { font-size: .84rem; }
+  .ov-time { min-width: 0; font-size: .74rem; }
+}
