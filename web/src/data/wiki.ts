@@ -69,3 +69,28 @@ export async function fetchWiki(candidates: string[], kind: "star" | "planet" | 
   if (!offline) cache.set(key, found);
   return found;
 }
+
+const imageCache = new Map<string, string | null>();
+
+/**
+ * A larger picture for a Wikipedia article. The API makes the thumbnail at a size the image servers will
+ * actually hand out (rewriting the size in a thumbnail address can fail), and it never upscales.
+ */
+export async function wikiImage(title: string, size: number, fetcher: Fetcher = (u) => fetch(u)): Promise<string | null> {
+  const key = `${size}|${title}`;
+  if (imageCache.has(key)) return imageCache.get(key)!;
+  const u = "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1"
+    + `&prop=pageimages&piprop=thumbnail&pithumbsize=${size}&titles=${encodeURIComponent(title)}`;
+  try {
+    const r = await fetcher(u);
+    if (!r.ok) return null;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const j: any = await r.json();
+    const src = j?.query?.pages?.[0]?.thumbnail?.source;
+    const ok = typeof src === "string" && /^https:\/\/upload\.wikimedia\.org\//.test(src) ? src : null;
+    imageCache.set(key, ok);
+    return ok;
+  } catch {
+    return null; // offline or blocked: try again next time
+  }
+}
