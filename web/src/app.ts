@@ -1,10 +1,13 @@
 import "@fontsource/michroma/400.css";
+import "@fontsource/antonio/100.css";
+import "@fontsource/antonio/200.css";
 import "@fontsource/dm-mono/400.css";
 import "@fontsource/dm-mono/500.css";
 import "@fontsource-variable/inter/index.css";
 import { Cursor } from "./ui/cursor";
 import { formatDec, formatRa } from "./ui/format";
-import { Intro, introSkipped, shouldShowIntro, type IntroAction } from "./ui/intro";
+import { Intro, introSkipped, shouldShowIntro, thousands, type IntroAction } from "./ui/intro";
+import { SiderealTime } from "astronomy-engine";
 import { deeperBand, isPreview, loadCatalog, loadManifest, type Catalog, type Manifest } from "./data/catalog";
 import { SkyIndex } from "./data/index";
 import { TileSet, type TileEntry } from "./data/tiles";
@@ -166,6 +169,7 @@ function useCatalog(next: Catalog): void {
   renderer.setCatalog(cat);
   index = new SkyIndex(cat.ra, cat.dec);
   names = parseNames(namesJson, cat);
+  if (intro.open) intro.bootCount(cat.count);
   for (const f of constellations) {
     f.stars = f.lines.map((seg) => seg.map(([ra, dec]) => index!.nearest(ra, dec, 0.3, (i) => cat!.g[i] < 7)));
   }
@@ -1424,9 +1428,32 @@ const intro = new Intro($<HTMLElement>("#intro"), (a: IntroAction) => {
   else if (a === "tonight") sky("horizon");
   else if (a === "objects") sky("objects");
   else if (a === "tour") { if (settings.view === "objects") sky("map"); toursBtn.click(); }
+  else if (a === "map") sky("map");
+  else if (a === "space") sky("space");
+  else if (a === "time") { if (settings.view === "objects" || settings.view === "space") sky("map"); $<HTMLButtonElement>("#time-btn").click(); }
+  else if (a === "find") { if (settings.view === "objects") sky("map"); $<HTMLButtonElement>("#find").click(); }
   else if (a === "hunt") { if (settings.view === "objects" || settings.view === "space") sky("map"); void dataReady.then(() => { if (!hunt) startHunt(); }); }
   if (location.hash === "" || location.hash === "#intro") { try { history.replaceState(null, "", hashForView(settings.view)); } catch { /* ignore */ } }
   dirty = true;
+});
+let tonightLine = { at: 0, text: "…" };
+intro.setInfo(() => {
+  const { latDeg: lat, lonDeg: lon } = cam.observer, now = new Date();
+  const lst = (((SiderealTime(now) + lon / 15) % 24) + 24) % 24;
+  const hh = Math.floor(lst), mm = Math.floor((lst - hh) * 60), ss = Math.floor(((lst - hh) * 60 - mm) * 60);
+  if (now.getTime() - tonightLine.at > 60000) { // the planet search is not free: once a minute
+    try {
+      const t = tonight(lat, lon, now);
+      const up = t.planets.filter((p) => p.visible).map((p) => p.name).slice(0, 2);
+      tonightLine = { at: now.getTime(), text: `Moon ${Math.round(t.moon.illumination * 100)}% lit${up.length ? ` · ${up.join(", ")} up` : ""}` };
+    } catch { tonightLine = { at: now.getTime(), text: "—" }; }
+  }
+  const p2 = (n: number) => String(n).padStart(2, "0");
+  return {
+    place: `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"} · ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? "E" : "W"}`,
+    lst: `${p2(hh)}:${p2(mm)}:${p2(ss)}`,
+    tonight: tonightLine.text,
+  };
 });
 const brandEl = $<HTMLElement>(".brand");
 const openIntro = () => { if (!intro.open) { tours.stop(); intro.show(); } };
@@ -1454,6 +1481,7 @@ async function start(): Promise<void> {
   syncWhen();
   syncTravelUi();
   requestAnimationFrame(frame);
+  intro.bootStep("fetch", "", false);
   try {
     manifest = await loadManifest(DATA);
     // the brightest stars first (a fifth of the bytes), so the sky appears quickly; the fuller band follows
@@ -1462,16 +1490,22 @@ async function start(): Promise<void> {
   } catch (err) {
     status.textContent = `Couldn't load the star data. ${(err as Error).message}`;
     intro.setStatus("STAR DATA UNAVAILABLE", false);
+    intro.bootStep("fetch", "unavailable", false);
+    intro.booted();
     return;
   }
   renderer.setCatalog(cat);
   intro.setStatus("STAR DATA READY", true);
+  intro.bootStep("fetch", `${thousands(cat.count)} stars`);
+  intro.bootCount(cat.count);
   let fullerBand: Promise<unknown> = Promise.resolve();
   if (cat.gmax < 8 && manifest.bands.some((b) => b.gmax === 8)) {
     upgrading = true;
     fullerBand = loadCatalog(DATA, 8, manifest).then(useCatalog).catch(() => { /* keep the bright band */ }).finally(() => { upgrading = false; });
   }
   index = new SkyIndex(cat.ra, cat.dec);
+  intro.bootStep("index", "ready");
+  intro.bootStep("names", "", false);
   const bright: { ra: number; dec: number; g: number }[] = [];
   for (let i = 0; i < cat.count; i++) if (cat.g[i] < 3.6) bright.push({ ra: cat.ra[i], dec: cat.dec[i], g: cat.g[i] });
   locator.setBrightStars(bright);
@@ -1519,6 +1553,9 @@ async function start(): Promise<void> {
       f.stars = f.lines.map((seg) => seg.map(([ra, dec]) => index!.nearest(ra, dec, 0.3, (i) => cat!.g[i] < 7)));
     }
   }
+  intro.bootStep("names", `${constellations.length} constellations`);
+  { const { latDeg: lat, lonDeg: lon } = cam.observer; intro.bootStep("place", `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"} ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? "E" : "W"}`); }
+  intro.booted();
   markDataReady();
   // get both 3D viewers compiling in the background, so the first star or object opens without a wait
   const idle = globalThis.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
