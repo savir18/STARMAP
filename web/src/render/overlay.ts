@@ -4,8 +4,9 @@ import type { SolarBody } from "../astro/planets";
 import type { DeepSky } from "../data/dso";
 import { LabelPlacer, type Rect } from "./labels";
 
-const STAR_FONT = "12px 'Inter', system-ui, sans-serif";
-const CONST_FONT = "500 10px 'Inter', system-ui, sans-serif";
+const MONO = "'DM Mono', ui-monospace, monospace";
+const STAR_FONT = `12px ${MONO}`;
+const CONST_FONT = `500 10px ${MONO}`;
 const starLabelText = (s: OverlayState) => s.selectedLabel;
 import { mat3MulVec, mat3Transpose, EQ_TO_GAL, type Mat3 } from "../astro/galactic";
 import { propagate } from "../astro/motion";
@@ -71,9 +72,9 @@ export class Overlay {
         gal: "rgba(140,0,0,.45)", label: "rgba(230,60,60,.85)", const: "rgba(190,40,40,.6)",
         horizon: "rgba(220,40,40,.9)", sel: "rgba(255,60,60,1)", sun: "rgba(255,80,80,1)" }[kind];
     }
-    return { grid: "rgba(110,140,200,.22)", line: "rgba(120,170,255,.28)", ecl: "rgba(240,200,90,.45)",
-      gal: "rgba(200,140,255,.35)", label: "rgba(225,232,255,.9)", const: "rgba(150,180,240,.45)",
-      horizon: "rgba(160,220,170,.95)", sel: "rgba(255,210,90,1)", sun: "rgba(255,220,100,1)" }[kind];
+    return { grid: "rgba(63,208,224,.13)", line: "rgba(63,208,224,.4)", ecl: "rgba(242,179,61,.42)",
+      gal: "rgba(150,140,255,.3)", label: "rgba(216,227,234,.92)", const: "rgba(143,165,179,.8)",
+      horizon: "rgba(140,220,170,.9)", sel: "rgba(242,179,61,1)", sun: "rgba(242,190,90,1)" }[kind];
   }
   private redMode = false;
 
@@ -122,7 +123,7 @@ export class Overlay {
     if (s.selectedRef) {
       this.selection(proj, s);
       const p = proj(this.posOf(s.selectedRef.cat, s.selectedRef.i, s.years));
-      if (p) labels.add({ text: starLabelText(s), x: p.x, y: p.y, priority: -1, offset: 13, font: "600 12px 'Inter', system-ui, sans-serif", colour: this.colour("sel") });
+      if (p) labels.add({ text: starLabelText(s), x: p.x, y: p.y, priority: -1, offset: 13, font: `500 12px ${MONO}`, colour: this.colour("sel") });
     }
     for (const l of labels.layout()) {
       ctx.font = l.font ?? STAR_FONT;
@@ -284,12 +285,12 @@ export class Overlay {
       if (visible) {
         const big = b.name === "Sun" || b.name === "Moon";
         labels.add({ text: b.name, x: p.x, y: p.y, priority: big ? 0 : 10 + b.mag, offset: big ? 11 : 7,
-          font: "600 12px 'Inter', system-ui, sans-serif", colour: this.colour("sun") });
+          font: `500 12px ${MONO}`, colour: this.colour("sun") });
       }
       if (b.name === s.selectedBody) {
         ctx.strokeStyle = this.colour("sel");
         ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, 2 * Math.PI); ctx.stroke();
+        targetBrackets(ctx, p.x, p.y, 14);
       }
     }
   }
@@ -314,10 +315,10 @@ export class Overlay {
       ctx.stroke();
       ctx.setLineDash([]);
       const text = f > 60 && d.name !== d.id ? d.name : d.id;
-      labels.add({ text, x: p.x, y: p.y, priority: 200 + (d.mag ?? 10), font: "10px 'Inter', system-ui, sans-serif", colour });
+      labels.add({ text, x: p.x, y: p.y, priority: 200 + (d.mag ?? 10), font: `10px ${MONO}`, colour });
       if (d.id === s.selectedDso) {
         ctx.strokeStyle = this.colour("sel");
-        ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, 2 * Math.PI); ctx.stroke();
+        targetBrackets(ctx, p.x, p.y, 13);
         ctx.strokeStyle = colour;
       }
     }
@@ -335,11 +336,11 @@ export class Overlay {
       if (m.kind === "bh") {
         ctx.fillStyle = "#000"; ctx.strokeStyle = bhCol; ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
-        if (f < 120 || sel) labels.add({ text: m.label, x: p.x, y: p.y, priority: 150, font: "10px 'Inter', system-ui, sans-serif", colour: bhCol });
+        if (f < 120 || sel) labels.add({ text: m.label, x: p.x, y: p.y, priority: 150, font: `10px ${MONO}`, colour: bhCol });
       } else {
         ctx.strokeStyle = plCol; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.arc(p.x, p.y, f < 30 ? 3 : 2, 0, 2 * Math.PI); ctx.stroke();
-        if (f < 20 || sel) labels.add({ text: m.label, x: p.x, y: p.y, priority: 260, font: "10px 'Inter', system-ui, sans-serif", colour: plCol });
+        if (f < 20 || sel) labels.add({ text: m.label, x: p.x, y: p.y, priority: 260, font: `10px ${MONO}`, colour: plCol });
       }
       if (sel) { ctx.strokeStyle = this.colour("sel"); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, 2 * Math.PI); ctx.stroke(); }
     }
@@ -380,10 +381,20 @@ export class Overlay {
     const ctx = this.ctx;
     ctx.strokeStyle = this.colour("sel");
     ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 11, 0, 2 * Math.PI);
-    ctx.stroke();
+    targetBrackets(ctx, p.x, p.y, 12);
   }
+}
+
+/** Four corner brackets around a point: the console's "target locked" mark. */
+export function targetBrackets(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  const a = r * 0.55;
+  ctx.beginPath();
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    ctx.moveTo(x + sx * r, y + sy * (r - a));
+    ctx.lineTo(x + sx * r, y + sy * r);
+    ctx.lineTo(x + sx * (r - a), y + sy * r);
+  }
+  ctx.stroke();
 }
 
 function pointInPolygon(p: { x: number; y: number }, poly: { x: number; y: number }[]): boolean {

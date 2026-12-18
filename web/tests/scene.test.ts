@@ -60,3 +60,15 @@ describe("photo relief mesh", () => {
     expect(Math.max(...Array.from(g.pos).filter((_, i) => i % 2 === 1))).toBeCloseTo(0.5);
   });
 });
+
+import { targetBrackets } from "../src/render/overlay";
+describe("target brackets", () => {
+  it("draws four L-shaped corners, each two segments, around the point", () => {
+    const moves: number[][] = [], lines: number[][] = [];
+    const ctx = { beginPath() {}, stroke() {}, moveTo: (x: number, y: number) => moves.push([x, y]), lineTo: (x: number, y: number) => lines.push([x, y]) };
+    targetBrackets(ctx as unknown as CanvasRenderingContext2D, 100, 50, 10);
+    expect(moves.length).toBe(4);
+    expect(lines.length).toBe(8);
+    expect(lines.filter((_, i) => i % 2 === 0)).toEqual([[90, 40], [110, 40], [110, 60], [90, 60]]);
+  });
+});
