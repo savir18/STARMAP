@@ -757,3 +757,46 @@ body.intro-open .pointer-readout { display: none; }
   .ov-sim-cap { font-size: .84rem; }
   .ov-time { min-width: 0; font-size: .74rem; }
 }
+
+/* ---------------------------------------------------------------- cinematic tours */
+:root { --bar: clamp(40px, 9vh, 96px); }
+#cine { position: fixed; inset: 0; z-index: 4; pointer-events: none; --sx: 50vw; --sy: 50vh; }
+#cine > * { position: absolute; transition: opacity .8s ease, transform .9s cubic-bezier(.2, .8, .2, 1); }
+.cine-bar { left: 0; right: 0; height: var(--bar); background: #000; }
+.cine-bar.top { top: 0; transform: translateY(-100%); }
+.cine-bar.bottom { bottom: 0; transform: translateY(100%); }
+body.touring .cine-bar { transform: none; }
+.cine-vignette { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, .55) 100%); }
+body.touring .cine-vignette { opacity: 1; }
+/* the spotlight dims everything but the stop */
+.cine-spot { inset: 0; opacity: 0; background: radial-gradient(circle at var(--sx) var(--sy), transparent 0 70px, rgba(2, 4, 8, .5) 210px); transition: opacity .8s ease; }
+#cine.spot .cine-spot { opacity: 1; }
+.cine-ring { position: absolute; left: var(--sx); top: var(--sy); width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%; border: 1px dashed rgba(242, 179, 61, .75); animation: cine-turn 18s linear infinite; }
+.cine-ring::before, .cine-ring::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 1px solid transparent; border-top-color: var(--gold); border-bottom-color: var(--gold); opacity: .8; }
+.cine-ring::after { inset: 10px; border-color: transparent; border-left-color: var(--accent); border-right-color: var(--accent); animation: cine-turn 9s linear infinite reverse; }
+@keyframes cine-turn { to { transform: rotate(360deg); } }
+/* opening title card */
+.cine-title { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(90vw, 900px); text-align: center; opacity: 0; }
+.cine-kicker { font: 400 .74rem var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+.cine-name { margin: 10px 0 8px; font: 100 clamp(2.6rem, 8vw, 6.4rem)/1 "Antonio", "Arial Narrow", sans-serif; text-transform: uppercase; letter-spacing: .02em; color: #fff; text-shadow: 0 0 30px rgba(0, 0, 0, .9); }
+.cine-blurb { margin: 0; font-size: 1.05rem; color: var(--text); text-shadow: 0 0 12px #000; }
+#cine.titled .cine-title { animation: cine-title 3.2s ease both; }
+@keyframes cine-title { 0% { opacity: 0; letter-spacing: .3em; } 18%, 72% { opacity: 1; letter-spacing: .02em; } 100% { opacity: 0; } }
+/* the card becomes a lower third sitting on the bottom bar */
+body.touring .rail, body.touring .topbar { opacity: 0; pointer-events: none; transition: opacity .6s ease; }
+body.touring .tourcard {
+  left: clamp(16px, 4vw, 56px); right: auto; translate: none; bottom: calc(var(--bar, 72px) + 14px); width: min(620px, calc(100vw - 32px));
+  background: linear-gradient(90deg, rgba(5, 8, 12, .9), rgba(5, 8, 12, .55)); border: 0; border-left: 2px solid var(--gold); box-shadow: none; z-index: 5;
+}
+body.touring .tourcard h2 { font: 200 clamp(1.8rem, 4vw, 2.8rem)/1.05 "Antonio", "Arial Narrow", sans-serif; text-transform: uppercase; letter-spacing: .01em; animation: fade .7s ease-out both; }
+body.touring .tourcard p { animation: fade .7s ease-out .15s both; }
+.tour-progress { height: 2px; background: var(--line); margin: -4px 0 10px; overflow: hidden; }
+.tour-progress i { display: block; height: 100%; width: 0; background: var(--gold); }
+@keyframes tour-fill { to { width: 100%; } }
+#tour-voice svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+#tour-voice[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .cine-ring, .cine-ring::after { animation: none; } #cine.titled .cine-title { animation: none; opacity: 0; } }
+@media (max-width: 700px) {
+  :root { --bar: 34px; }
+  body.touring .tourcard { left: 8px; width: calc(100vw - 16px); bottom: calc(var(--bar) + 8px); }
+}
