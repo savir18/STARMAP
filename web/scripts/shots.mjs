@@ -46,6 +46,9 @@ async function run(width, height, prefix) {
 
   await page.click("#close-details").catch(() => {});
   await page.click("#find");
+  await page.waitForSelector('.finder:not([hidden]) [data-preset="0"]', { visible: true, timeout: 3000 }).catch(async () => {
+    console.log("finder state:", await page.evaluate(() => [document.querySelector(".finder")?.hidden, document.body.className]));
+  });
   await page.click('[data-preset="0"]');
   await wait(400);
   const count = await page.$eval(".finder .count", (e) => e.textContent);
@@ -150,6 +153,8 @@ async function run(width, height, prefix) {
   await wait(300);
   const picked = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
   check(`${prefix}: clicking a star selects it`, picked === "Sirius", picked);
+  const locTitle = await page.$eval("#locator .loc-text b", (e) => e.textContent).catch(() => null);
+  check(`${prefix}: locator names where the view points`, /Looking at (Canis Major|Big Dog|Great Dog)/i.test(locTitle ?? ""), locTitle);
 
   await page.evaluate(() => { window.starmap.cam.fovDeg = 15; window.starmap.redraw(); });
   await page.waitForFunction(() => window.starmap.gmax > 8, { timeout: 15000 }).catch(() => {});
@@ -179,6 +184,8 @@ async function run(width, height, prefix) {
   await wait(400);
   const hud = await page.$eval("#space-hud span", (e) => e.textContent).catch(() => null);
   check(`${prefix}: fly to Sirius`, /At Sirius, 8\.6 light-years/.test(hud ?? ""), hud);
+  const loc3d = await page.$eval("#locator .loc-text", (e) => e.textContent).catch(() => null);
+  check(`${prefix}: 3D locator says where you are`, /At Sirius.*8\.6 light-years from the Sun/.test(loc3d ?? ""), loc3d);
   check(`${prefix}: no "Fly here" once there`, !(await page.$(".details .fly")));
   await page.screenshot({ path: `${out}/${prefix}-9c-at-sirius.png` });
   await page.click("#home");

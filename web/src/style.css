@@ -41,8 +41,13 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   background: linear-gradient(to bottom, rgba(4, 6, 13, .9), rgba(4, 6, 13, 0));
 }
 .brand { display: flex; align-items: center; gap: 8px; width: calc(var(--rail) + 120px); flex: none; }
-.brand .logo { width: 22px; height: 22px; fill: var(--gold); stroke: none; filter: drop-shadow(0 0 6px rgba(255, 217, 138, .5)); }
-body.red .brand .logo { fill: var(--accent); filter: none; }
+.brand .logo { width: 28px; height: 28px; fill: none; stroke: none; filter: drop-shadow(0 0 8px rgba(255, 217, 138, .35)); }
+.brand .logo .ring, .brand .logo .ticks { stroke: var(--accent); }
+.brand .logo .ticks { opacity: .7; }
+.brand .logo .moon { fill: var(--accent); transform-origin: 32px 32px; animation: orbit 24s linear infinite; }
+@keyframes orbit { to { transform: rotate(360deg); } }
+body.red .brand .logo { filter: none; }
+body.red .brand .logo .star { fill: var(--accent); }
 .brand .name { font-family: var(--display); font-weight: 700; font-size: 1.15rem; letter-spacing: -.01em; }
 .search { position: relative; flex: 1; max-width: 520px; min-width: 0; display: flex; align-items: center; margin: 0 auto; }
 .search > svg { position: absolute; z-index: 1; left: 14px; color: var(--muted); pointer-events: none; }
@@ -73,7 +78,7 @@ body.red .brand .logo { fill: var(--accent); filter: none; }
 
 /* ---------------------------------------------------------------- rail (views and tools) */
 .rail {
-  position: fixed; left: 12px; top: 50%; transform: translateY(-50%); z-index: 6; width: var(--rail);
+  position: fixed; left: 12px; top: calc(var(--top) + 8px); max-height: calc(100vh - var(--top) - 20px); overflow-y: auto; scrollbar-width: none; z-index: 6; width: var(--rail);
   display: flex; flex-direction: column; gap: 10px; padding: 8px;
   background: var(--glass); border: 1px solid var(--line); border-radius: 20px; backdrop-filter: blur(14px);
 }
@@ -222,11 +227,11 @@ body.mode-space .sky-only, body.mode-space .frame-only { display: none !importan
   .brand { width: auto; }
   .place-chips { margin-left: auto; }
   .place-chips .chip { height: 34px; padding: 0 11px; font-size: .8rem; }
-  .search { order: 3; flex: 1 1 100%; max-width: none; margin: 0; display: flex; gap: 8px; }
+  .search { order: 3; flex: 1 1 100%; max-width: none; margin: 0 54px 0 0; display: flex; gap: 8px; }
   .search .slash { display: none; }
-  .find-btn { order: 4; height: 40px; padding: 0 12px; position: absolute; right: 10px; top: calc(max(8px, env(safe-area-inset-top)) + 52px); }
+  .find-btn { order: 4; z-index: 2; height: 40px; padding: 0 12px; position: absolute; right: 10px; top: calc(max(8px, env(safe-area-inset-top)) + 52px); }
   .find-btn span { display: none; }
-  .search input { padding-right: 16px; margin-right: 50px; }
+  .search input { padding-right: 16px; }
   .rail {
     left: 8px; right: 8px; top: auto; bottom: max(8px, env(safe-area-inset-bottom)); transform: none; width: auto;
     flex-direction: row; gap: 4px; padding: 6px; border-radius: 18px; overflow-x: auto; scrollbar-width: none;
@@ -420,4 +425,32 @@ body.mode-objects .sky-only, body.mode-objects .frame-only { display: none !impo
   #details-media.is3d .depict, #details-media .depict-labels { height: 140px; }
   .rail .views { flex: 6 1 0; }
   .rail .views button { font-size: .54rem; }
+}
+
+/* ---------------------------------------------------------------- where am I */
+.locator {
+  position: fixed; z-index: 5; left: calc(var(--rail) + 26px); bottom: 16px; width: 236px;
+  background: var(--glass); border: 1px solid var(--line); border-radius: 16px; padding: 8px 8px 10px; backdrop-filter: blur(14px);
+  animation: fade .4s ease-out both;
+}
+.locator canvas { display: block; width: 100%; height: 112px; cursor: crosshair; }
+.locator.space canvas { height: 150px; cursor: default; }
+.locator .loc-text { display: grid; gap: 1px; padding: 6px 4px 0; }
+.locator .loc-text b { font: 600 .86rem var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 30px; }
+.locator .loc-text span { font-size: .72rem; color: var(--muted); line-height: 1.35; }
+.locator .loc-reset { position: absolute; right: 8px; bottom: 30px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); color: var(--muted); }
+.locator .loc-reset:hover { color: var(--accent); border-color: var(--accent); }
+.locator .loc-reset svg { width: 15px; height: 15px; }
+body.mode-objects .locator, body.touring .locator, body.hunting .locator, body.finder-open .locator { display: none; }
+@media (max-height: 760px) and (min-width: 721px) { .rail button { padding: 6px 2px 5px; } .rail .views, .rail .tools { gap: 2px; } }
+.banner { left: 50%; translate: -50% 0; }
+@media (max-width: 720px) {
+  .locator { left: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 74px); width: 150px; padding: 6px 6px 7px; border-radius: 14px; }
+  .locator canvas { height: 70px; }
+  .locator.space canvas { height: 86px; }
+  .locator .loc-text b { font-size: .74rem; padding-right: 22px; }
+  .locator .loc-text span { display: none; }
+  .locator .loc-reset { width: 24px; height: 24px; right: 6px; bottom: 6px; }
+  body.has-details .locator { display: none; }
+  .banner { translate: none; transform: translateX(-50%); }
 }
