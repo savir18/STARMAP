@@ -381,6 +381,18 @@ function ensureNear(): Promise<void> {
 // ---------------------------------------------------------------- picture and Wikipedia summary in the details panel
 let mediaKey = "";
 let stopAnim: (() => void) | null = null;
+let detailViewer: { canvas: HTMLCanvasElement; labels: HTMLCanvasElement; viewer: ModelViewer } | null = null;
+
+/** The details card's 3D viewer, made once (also ahead of time, while the page is idle). */
+function ensureDetailViewer(): typeof detailViewer {
+  if (detailViewer || !webgl2Available()) return detailViewer;
+  const canvas = document.createElement("canvas");
+  canvas.className = "depict";
+  const labels = document.createElement("canvas");
+  labels.className = "depict-labels";
+  try { detailViewer = { canvas, labels, viewer: new ModelViewer(canvas, { interactive: true, labels, red: settings.red }) }; } catch { detailViewer = null; }
+  return detailViewer;
+}
 let genitives: Record<string, string> = {};
 interface MediaSubject { key: string; depiction: Depiction | null; caption: string; wiki: { cands: string[]; kind: "star" | "planet" | "dso" } | null; scene?: () => Promise<Scene>; famous?: Famous }
 
@@ -407,30 +419,33 @@ function setMedia(m: MediaSubject | null): void {
     b.className = "open3d"; b.dataset.action = "open3d"; b.dataset.id = m.famous.id; b.textContent = "Explore in 3D ⤢";
     label.append(" ", b);
   }
-  // a fresh canvas each time: a canvas cannot switch between 2D and WebGL
   const old = box.querySelector<HTMLCanvasElement>("canvas.depict")!;
-  const canvas = old.cloneNode() as HTMLCanvasElement;
-  old.replaceWith(canvas);
-  box.querySelector(".depict-labels")?.remove();
   const key = m.key;
   if (m.scene && webgl2Available()) {
-    const labels = document.createElement("canvas");
-    labels.className = "depict-labels";
-    canvas.after(labels);
-    box.classList.add("is3d");
-    let viewer: ModelViewer | null = null;
-    try { viewer = new ModelViewer(canvas, { interactive: true, labels, red: settings.red }); } catch { viewer = null; }
-    if (viewer) {
-      const v = viewer;
-      stopAnim = () => v.dispose();
-      void m.scene().then((sc) => {
+    // one 3D viewer, kept and reused: making a new one per star meant compiling its shaders again each time
+    const d = ensureDetailViewer();
+    if (d) {
+      if (old !== d.canvas) old.replaceWith(d.canvas);
+      if (d.labels.previousElementSibling !== d.canvas) d.canvas.after(d.labels);
+      box.classList.add("is3d");
+      d.canvas.classList.add("loading");
+      stopAnim = () => d.viewer.stop();
+      void Promise.all([m.scene(), d.viewer.ready]).then(([sc]) => {
         if (mediaKey !== key) return;
-        v.setScene(sc);
-        v.start();
-      });
+        d.viewer.red = settings.red;
+        d.viewer.setScene(sc);
+        d.viewer.start();
+        requestAnimationFrame(() => requestAnimationFrame(() => d.canvas.classList.remove("loading")));
+      }).catch(() => {});
+      return;
     }
-    if (viewer || !m.depiction) return;
+    if (!m.depiction) return;
   }
+  // the 2D pictures need a plain canvas (a canvas cannot switch between 2D and WebGL)
+  const canvas = document.createElement("canvas");
+  canvas.className = "depict";
+  old.replaceWith(canvas);
+  box.querySelector(".depict-labels")?.remove();
   box.classList.remove("is3d");
   if (m.depiction) {
     const dep = m.depiction;
@@ -1505,6 +1520,9 @@ async function start(): Promise<void> {
     }
   }
   markDataReady();
+  // get both 3D viewers compiling in the background, so the first star or object opens without a wait
+  const idle = globalThis.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
+  idle(() => { ensureDetailViewer(); idle(() => gallery.prewarm()); });
   (window as unknown as { starmap: unknown }).starmap = {
     cam, select, search: (q: string) => search(q, cat!, names),
     get selected() { return selected; }, get gmax() { return Math.max(cat?.gmax ?? 0, ...[...loadedTiles.values()].map((t) => t.entry.gmax)); },
