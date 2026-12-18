@@ -72,3 +72,27 @@ describe("star hunt", () => {
     expect(conName("Alp UMa")).toMatch(/Ursa Major/);
   });
 });
+
+describe("star hunt pacing", () => {
+  const pool = [{ hip: 1, name: "A", con: "Orion" }, { hip: 2, name: "B", con: "Lyra" }, { hip: 3, name: "C", con: "Leo" }];
+  it("does not score the same find twice while waiting for the next round", () => {
+    const q = new StarHunt(pool, 3, () => 0.5);
+    const t = q.target!.hip;
+    expect(q.guess(t).result).toBe("right");
+    expect(q.guess(t).result).toBe("idle");
+    expect(q.score).toBe(100);
+  });
+  it("ignores taps after the answer is revealed, until the next round", () => {
+    const q = new StarHunt(pool, 3, () => 0.5);
+    const wrong = pool.find((p) => p.hip !== q.target!.hip)!.hip;
+    q.guess(wrong); q.guess(wrong); q.guess(wrong);
+    expect(q.guess(q.target!.hip).result).toBe("idle");
+    q.nextRound();
+    expect(q.guess(q.target!.hip).result).toBe("right");
+  });
+  it("can reveal (skip) only once per round", () => {
+    const q = new StarHunt(pool, 3, () => 0.5);
+    expect(q.reveal()).toBe(true);
+    expect(q.reveal()).toBe(false);
+  });
+});

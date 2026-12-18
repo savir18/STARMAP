@@ -154,9 +154,6 @@ function useCatalog(next: Catalog): void {
     f.stars = f.lines.map((seg) => seg.map(([ra, dec]) => index!.nearest(ra, dec, 0.3, (i) => cat!.g[i] < 7)));
   }
   if (keepId !== null) selected = cat.ids.indexOf(keepId);
-  const bright: { ra: number; dec: number; g: number }[] = [];
-  for (let i = 0; i < cat.count; i++) if (cat.g[i] < 3.6) bright.push({ ra: cat.ra[i], dec: cat.dec[i], g: cat.g[i] });
-  locator.setBrightStars(bright);
   dirty = true;
 }
 
@@ -172,7 +169,11 @@ function maybeLoadDeeper(): void {
 }
 
 /** Screen areas covered by controls, so labels can keep clear of them. */
+let rectCache: { at: number; rects: { x: number; y: number; w: number; h: number }[] } = { at: -1e9, rects: [] };
 function uiRects(): { x: number; y: number; w: number; h: number }[] {
+  // measuring the page forces layout, so do it at most a few times a second
+  const now = performance.now();
+  if (now - rectCache.at < 150) return rectCache.rects;
   const out: { x: number; y: number; w: number; h: number }[] = [];
   for (const sel of [".topbar .brand", ".topbar .search", "#find", ".place-chips", ".rail", ".pop:not([hidden])", ".finder", "#details", "#banner", "#space-hint", "#space-hud", "#tourcard:not([hidden])", "#huntcard:not([hidden])", "#locator"]) {
     const el = document.querySelector<HTMLElement>(sel);
@@ -180,6 +181,7 @@ function uiRects(): { x: number; y: number; w: number; h: number }[] {
     const r = el.getBoundingClientRect();
     if (r.width && r.height) out.push({ x: r.left - 4, y: r.top - 4, w: r.width + 8, h: r.height + 8 });
   }
+  rectCache = { at: now, rects: out };
   return out;
 }
 
@@ -486,6 +488,8 @@ function renderDetails(): void {
     });
   }
   queueMicrotask(() => document.body.classList.toggle("has-details", !panel.hidden));
+  // the details card is hidden during the game and tours: don't build pictures nobody sees
+  if (hunt || tours.tour) { setMedia(null); panel.hidden = true; return; }
   if (panel.hidden && !helpShown && !tonightShown && !selRef() && !selectedBody && !selectedDso && nearSelected < 0) setMedia(null);
   if (helpShown) {
     setMedia(null);
@@ -553,7 +557,7 @@ function renderDetails(): void {
 }
 
 // ---------------------------------------------------------------- smooth camera motion
-let slew: { s: Slew; mapScale?: number } | null = null;
+let slew: { s: Slew } | null = null;
 const glide = new Glide();
 let zoomPending = 0; // natural log of the zoom still to apply
 let zoomAnchor: { x: number; y: number } | undefined;
@@ -794,7 +798,6 @@ function setView(v: View): void {
   cam.frame = settings.galactic && v !== "horizon" ? "galactic" : "equatorial";
   if (v === "planetarium") cam.lookAtRaDec(83.8, 0); // Orion
   document.body.classList.toggle("mode-horizon", v === "horizon");
-  document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === v)));
   saveSettings(settings);
   dirty = true;
   renderDetails();
@@ -889,7 +892,7 @@ city.value = settings.city;
 city.addEventListener("change", () => {
   if (city.value === "geo") {
     navigator.geolocation?.getCurrentPosition(
-      (pos) => { cam.observer.latDeg = pos.coords.latitude; cam.observer.lonDeg = pos.coords.longitude; dirty = true; },
+      (pos) => { cam.observer.latDeg = pos.coords.latitude; cam.observer.lonDeg = pos.coords.longitude; syncPlaceChip(); dirty = true; },
       () => { status.textContent = ""; city.value = settings.city; },
     );
     return;
@@ -936,9 +939,10 @@ function bodyHits(q: string): SolarBody[] {
   const t = q.trim().toLowerCase();
   return t.length >= 2 ? bodies.filter((b) => b.name.toLowerCase().startsWith(t)) : [];
 }
+/** Planets and deep-sky objects live in the sky views, not 3D or Objects. */
+function toSkyView(): void { if (settings.view === "space" || settings.view === "objects") setView("planetarium"); }
 function chooseBody(b: SolarBody): void {
-  if (settings.view === "objects") setView("planetarium");
-  if (settings.view === "space") setView("planetarium");
+  toSkyView();
   results.hidden = true;
   searchBox.blur();
   select(-1);
@@ -948,8 +952,7 @@ function chooseBody(b: SolarBody): void {
   renderDetails();
 }
 function chooseDso(d: DeepSky): void {
-  if (settings.view === "objects") setView("planetarium");
-  if (settings.view === "space") setView("planetarium");
+  toSkyView();
   results.hidden = true;
   searchBox.blur();
   select(-1);
@@ -1050,6 +1053,7 @@ glCanvas.addEventListener("dblclick", (e) => {
 $<HTMLButtonElement>("#close-details").addEventListener("click", () => { select(-1); nearSelected = -1; tonightShown = ""; helpShown = false; renderDetails(); });
 function showHelp(): void { helpShown = !helpShown; renderDetails(); }
 $<HTMLButtonElement>("#help").addEventListener("click", showHelp);
+$<HTMLButtonElement>("#help-2").addEventListener("click", () => { togglePanel(layersBtn, layersPanel, false); showHelp(); });
 
 addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -1071,6 +1075,7 @@ addEventListener("keydown", (e) => {
   else if (k === "r") toggle("red");
   else if (k === " ") { tt.toggle(); syncTravelUi(); e.preventDefault(); }
   else if (k === "Escape") { select(-1); nearSelected = -1; tonightShown = ""; helpShown = false; renderDetails(); }
+  else if (settings.view === "objects") return; // the keys below move the sky, which is hidden here
   else if (k === "+" || k === "=") { if (settings.view === "space") spaceCam.zoom(1.25); else cam.zoom(1.25); dirty = true; }
   else if (k === "-") { if (settings.view === "space") spaceCam.zoom(0.8); else cam.zoom(0.8); dirty = true; }
   else if ((k === "w" || k === "s") && settings.view === "space" && !flight) {
@@ -1092,12 +1097,12 @@ addEventListener("keydown", (e) => {
 addEventListener("resize", resize);
 addEventListener("hashchange", () => { const v = viewFromHash(location.hash); if (v && v !== settings.view) setView(v); });
 
-// ---------------------------------------------------------------- start
-
 // ---------------------------------------------------------------- guided tours
 const tourCard = $<HTMLElement>("#tourcard");
 const hipIndex = (hip: number): number => names.find((n) => n.hip === hip)?.index ?? (cat ? cat.hip.indexOf(hip) : -1);
+let tourStep = 0; // bumps on every step, so a slow step that finishes late does nothing
 const tours = new TourPlayer(async (step, i, t) => {
+  const mine = ++tourStep;
   document.body.classList.add("touring");
   tourCard.hidden = false;
   $<HTMLElement>("#tour-name").textContent = t.title;
@@ -1105,8 +1110,7 @@ const tours = new TourPlayer(async (step, i, t) => {
   $<HTMLElement>("#tour-title").textContent = step.title;
   $<HTMLElement>("#tour-text").textContent = step.text;
   $<HTMLElement>("#tour-dots").innerHTML = t.steps.map((_, k) => `<i class="${k === i ? "on" : k < i ? "past" : ""}"></i>`).join("");
-  $<HTMLButtonElement>("#help-2").addEventListener("click", () => { togglePanel(layersBtn, layersPanel, false); showHelp(); });
-$<HTMLButtonElement>("#tour-next").textContent = i === t.steps.length - 1 ? "Finish" : "Next ▶";
+  $<HTMLButtonElement>("#tour-next").textContent = i === t.steps.length - 1 ? "Finish" : "Next ▶";
   $<HTMLButtonElement>("#tour-back").disabled = i === 0;
   syncTourPlay();
   if (settings.view !== step.view) setView(step.view);
@@ -1114,7 +1118,7 @@ $<HTMLButtonElement>("#tour-next").textContent = i === t.steps.length - 1 ? "Fin
   if (!tg) return;
   if ("fly" in tg) {
     await ensureNear();
-    if (!near) return;
+    if (!near || mine !== tourStep || !tours.tour) return;
     const j = tg.fly === "sun" ? -1 : Array.from(near.hip).indexOf(tg.fly);
     flight = null;
     nearSelected = j;
@@ -1139,6 +1143,7 @@ $<HTMLButtonElement>("#tour-next").textContent = i === t.steps.length - 1 ? "Fin
     goTo(d.ra, d.dec, step.fov);
   }
 }, () => {
+  tourStep++;
   tourCard.hidden = true;
   document.body.classList.remove("touring");
 });
@@ -1164,11 +1169,18 @@ $<HTMLButtonElement>("#tour-exit").addEventListener("click", () => tours.stop())
 // ---------------------------------------------------------------- star hunt game
 let hunt: StarHunt | null = null;
 let huntNamesWere = true;
+let huntTimer: ReturnType<typeof setTimeout> | null = null;
+/** Move to the next round after a pause; only one pending move at a time. */
+function huntNextAfter(ms: number): void {
+  if (huntTimer) clearTimeout(huntTimer);
+  huntTimer = setTimeout(() => { huntTimer = null; if (!hunt) return; hunt.nextRound(); select(-1); showHuntRound("Tap the star on the sky."); }, ms);
+}
 const huntCard = $<HTMLElement>("#huntcard");
 function huntBest(): number { try { return Number(localStorage.getItem("starmap.huntBest") ?? 0); } catch { return 0; } }
 function startHunt(): void {
   if (!cat) return;
   tours.stop();
+  if (huntTimer) { clearTimeout(huntTimer); huntTimer = null; }
   const pool = quizPool(names, (i) => cat!.g[i]);
   if (pool.length < 3) return;
   hunt = new StarHunt(pool, 8);
@@ -1183,6 +1195,7 @@ function startHunt(): void {
 }
 function endHunt(): void {
   hunt = null;
+  if (huntTimer) { clearTimeout(huntTimer); huntTimer = null; }
   huntCard.hidden = true;
   huntCard.classList.remove("over", "right", "wrong");
   document.body.classList.remove("hunting");
@@ -1214,7 +1227,7 @@ function revealHunt(text: string): void {
   const k = hipIndex(hunt.target.hip);
   if (k >= 0) { select(k); const p = starNow(k); goTo(p.ra, p.dec); }
   $<HTMLElement>("#hunt-msg").textContent = text;
-  setTimeout(() => { if (!hunt) return; hunt.nextRound(); select(-1); showHuntRound("Tap the star on the sky."); }, 2200);
+  huntNextAfter(2200);
 }
 function huntGuess(i: number): void {
   if (!hunt?.target || !cat || i < 0) return;
@@ -1224,7 +1237,7 @@ function huntGuess(i: number): void {
     huntCard.classList.remove("wrong"); huntCard.classList.add("right");
     $<HTMLElement>("#hunt-score").textContent = `Score ${hunt.score}`;
     $<HTMLElement>("#hunt-msg").textContent = `Yes! +${r.points}${hunt.streak > 1 ? ` · ${hunt.streak} in a row` : ""}`;
-    setTimeout(() => { if (!hunt) return; hunt.nextRound(); select(-1); showHuntRound("Tap the star on the sky."); }, 1400);
+    huntNextAfter(1400);
   } else if (r.result === "wrong") {
     huntCard.classList.remove("right"); huntCard.classList.add("wrong");
     void huntCard.offsetWidth;
@@ -1243,7 +1256,9 @@ $<HTMLButtonElement>("#hunt-hint").addEventListener("click", () => {
     if (k >= 0) { const p = starNow(k); goTo(p.ra + (Math.random() - 0.5) * 16, p.dec + (Math.random() - 0.5) * 10); }
   }
 });
-$<HTMLButtonElement>("#hunt-skip").addEventListener("click", () => revealHunt(hunt?.target ? `Here's ${hunt.target.name}.` : ""));
+$<HTMLButtonElement>("#hunt-skip").addEventListener("click", () => {
+  if (hunt?.target && hunt.reveal()) revealHunt(`Here's ${hunt.target.name}.`);
+});
 $<HTMLButtonElement>("#hunt-exit").addEventListener("click", () => endHunt());
 
 // ---------------------------------------------------------------- where am I?
@@ -1304,6 +1319,7 @@ function updateLocator(): void {
   });
 }
 
+// ---------------------------------------------------------------- start
 async function start(): Promise<void> {
   resize();
   setView(viewFromHash(location.hash) ?? settings.view);
@@ -1321,11 +1337,9 @@ async function start(): Promise<void> {
   }
   renderer.setCatalog(cat);
   index = new SkyIndex(cat.ra, cat.dec);
-  {
-    const bright: { ra: number; dec: number; g: number }[] = [];
-    for (let i = 0; i < cat.count; i++) if (cat.g[i] < 3.6) bright.push({ ra: cat.ra[i], dec: cat.dec[i], g: cat.g[i] });
-    locator.setBrightStars(bright);
-  }
+  const bright: { ra: number; dec: number; g: number }[] = [];
+  for (let i = 0; i < cat.count; i++) if (cat.g[i] < 3.6) bright.push({ ra: cat.ra[i], dec: cat.dec[i], g: cat.g[i] });
+  locator.setBrightStars(bright);
   status.textContent = "";
   if (isPreview(cat.release)) {
     const b = $<HTMLDivElement>("#banner");

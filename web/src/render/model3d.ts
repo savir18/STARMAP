@@ -158,6 +158,7 @@ export class ModelViewer {
   private pinch = 0;
   private cleanup: (() => void)[] = [];
   red: boolean;
+  private reduce = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
 
   constructor(private canvas: HTMLCanvasElement, private opts: ViewerOptions = {}) {
     const gl = canvas.getContext("webgl2", { antialias: true, premultipliedAlpha: true, alpha: true });
@@ -254,7 +255,7 @@ export class ModelViewer {
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
     const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = this.reduce?.matches ?? false;
     const dt = (now - this.t0) / 1000;
     const t = reduce ? 0 : dt * (s.timeScale ?? 1);
     if (!reduce && now - this.lastInput > 2500) this.yaw += ((s.autoSpin ?? 1.2) / 60) * 2 * Math.PI / 60;

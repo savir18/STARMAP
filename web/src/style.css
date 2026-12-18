@@ -32,7 +32,6 @@ button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-.glass { background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
 
 /* ---------------------------------------------------------------- top bar */
 .topbar {
@@ -262,7 +261,6 @@ body.mode-space .sky-only, body.mode-space .frame-only { display: none !importan
 @keyframes slide-in { from { opacity: 0; translate: 16px 0; } to { opacity: 1; translate: 0 0; } }
 .pop:not([hidden]), .finder:not([hidden]), #results:not([hidden]) { animation: rise .2s cubic-bezier(.2, .8, .2, 1) both; transform-origin: top center; }
 .details:not([hidden]) { animation: slide-in .26s cubic-bezier(.2, .8, .2, 1) both; }
-.details .swap { animation: fade .22s ease-out both; }
 .banner:not([hidden]), .space-hud:not([hidden]) { animation: fade .3s ease-out both; }
 button, .chip, .find-btn, .search input, .rail button, #results li { transition: background-color .16s ease, color .16s ease, border-color .16s ease, box-shadow .2s ease, transform .12s ease; }
 .rail button:active, .chip:active, .find-btn:active, .pop > button:active, .details .fly:active { transform: scale(.96); }
