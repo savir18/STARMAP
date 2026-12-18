@@ -22,6 +22,10 @@ import { spectralClass, starFacts } from "./data/query";
 import { temperatureFromBpRp } from "./ui/format";
 import { TimeTravel } from "./astro/timetravel";
 import { parseDso, searchDso, type DeepSky } from "./data/dso";
+import { Glide, Slew, prefersReducedMotion } from "./render/motion";
+import { drawHR } from "./ui/learn";
+import { TOURS, TourPlayer } from "./ui/tour";
+import { StarHunt, quizPool } from "./ui/quiz";
 import { tonight } from "./astro/tonight";
 
 const DATA = "./data";
@@ -51,7 +55,7 @@ let renderer!: StarRenderer;
 let space!: SpaceRenderer;
 const spaceCam = new SpaceCamera(innerWidth, innerHeight);
 let near: NearStars | null = null;
-let nearLoading = false;
+
 let nearSelected = -1;
 let flight: { f: Flight; start: number; to: number } | null = null;
 let atStar = -1;          // the star the 3D camera has flown to (-1 = the Sun)
@@ -161,7 +165,7 @@ function maybeLoadDeeper(): void {
 /** Screen areas covered by controls, so labels can keep clear of them. */
 function uiRects(): { x: number; y: number; w: number; h: number }[] {
   const out: { x: number; y: number; w: number; h: number }[] = [];
-  for (const sel of [".topbar .brand", ".topbar .search", "#find", ".place-chips", ".rail", ".pop:not([hidden])", ".finder", "#details", "#banner", "#space-hint", "#space-hud"]) {
+  for (const sel of [".topbar .brand", ".topbar .search", "#find", ".place-chips", ".rail", ".pop:not([hidden])", ".finder", "#details", "#banner", "#space-hint", "#space-hud", "#tourcard:not([hidden])", "#huntcard:not([hidden])"]) {
     const el = document.querySelector<HTMLElement>(sel);
     if (!el || el.hidden || el.offsetParent === null) continue;
     const r = el.getBoundingClientRect();
@@ -172,8 +176,10 @@ function uiRects(): { x: number; y: number; w: number; h: number }[] {
 
 function frame(): void {
   const now = performance.now();
+  const dtMs = Math.min(64, now - lastFrame);
   if (tt.tick((now - lastFrame) / 1000)) { syncTravelUi(); dirty = true; }
   lastFrame = now;
+  stepMotion(now, dtMs);
   if (followNow && cam.mode === "horizon") {
     const now = new Date();
     if (Math.abs(now.getTime() - cam.observer.date.getTime()) > 30000) { cam.observer.date = now; syncWhen(); dirty = true; }
@@ -318,14 +324,21 @@ function updateHud(): void {
   hud.hidden = false;
 }
 
-async function ensureNear(): Promise<void> {
-  if (near || nearLoading) return;
-  nearLoading = true;
-  try {
-    const r = await fetch(`${DATA}/near.json`);
-    if (r.ok) { near = parseNear(await r.json()); space.setStars(near); dirty = true; }
-  } catch { /* the 3D view stays empty */ }
-  nearLoading = false;
+let nearPromise: Promise<void> | null = null;
+function ensureNear(): Promise<void> {
+  if (near) return Promise.resolve();
+  if (!nearPromise) {
+
+    nearPromise = (async () => {
+      try {
+        const r = await fetch(`${DATA}/near.json`);
+        if (r.ok) { near = parseNear(await r.json()); space.setStars(near); dirty = true; }
+      } catch { /* the 3D view stays empty */ }
+
+      if (!near) nearPromise = null;
+    })();
+  }
+  return nearPromise;
 }
 
 // ---------------------------------------------------------------- picture and Wikipedia summary in the details panel
@@ -384,19 +397,60 @@ function starMedia(c: Catalog, i: number): MediaSubject {
   };
 }
 
+// details body: only rewritten when its content changes, keeping open explanations open
+let lastBody = "";
+const openTerms = new Set<string>();
+function setBody(html: string): void {
+  if (html === lastBody) return;
+  lastBody = html;
+  const body = $<HTMLElement>("#details-body");
+  body.innerHTML = html;
+  for (const t of openTerms) showTerm(t, true);
+  const canvas = body.querySelector<HTMLCanvasElement>(".hr canvas");
+  if (canvas) void drawStarTypes(canvas);
+}
+function showTerm(key: string, open: boolean): void {
+  const body = $<HTMLElement>("#details-body");
+  const ex = body.querySelector<HTMLElement>(`.explain[data-for="${key}"]`);
+  if (!ex) return;
+  ex.hidden = !open;
+  body.querySelectorAll(`.term[data-term="${key}"]`).forEach((b) => b.setAttribute("aria-expanded", String(open)));
+}
+async function drawStarTypes(canvas: HTMLCanvasElement): Promise<void> {
+  let mark: { bpRp: number; absMag: number } | null = null;
+  if (settings.view === "space" && near && nearSelected >= 0) mark = { bpRp: near.bpRp[nearSelected], absMag: near.absmag[nearSelected] };
+  else {
+    const r = selRef();
+    if (r && r.cat.plx[r.i] > 0) mark = { bpRp: r.cat.bpRp[r.i], absMag: r.cat.g[r.i] + 5 + 5 * Math.log10(r.cat.plx[r.i] / 1000) };
+  }
+  drawHR(canvas, near, mark, settings.red);
+  if (!near) { await ensureNear(); if (canvas.isConnected) drawHR(canvas, near, mark, settings.red); }
+}
+
+let lastSubject = "";
 function renderDetails(): void {
   const panel = $<HTMLElement>("#details");
+  const subject = `${helpShown}|${tonightShown ? 1 : 0}|${selected}|${selTile ? selTile.i : ""}|${selectedBody}|${selectedDso}|${nearSelected}`;
+  if (subject !== lastSubject) {
+    lastSubject = subject;
+    openTerms.clear();
+    if (!prefersReducedMotion()) queueMicrotask(() => {
+      if (!panel.hidden) for (const el of [$<HTMLElement>("#details-body"), $<HTMLElement>("#details-media")]) {
+        el.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "ease-out" });
+      }
+    });
+  }
   queueMicrotask(() => document.body.classList.toggle("has-details", !panel.hidden));
   if (panel.hidden && !helpShown && !tonightShown && !selRef() && !selectedBody && !selectedDso && nearSelected < 0) setMedia(null);
   if (helpShown) {
     setMedia(null);
-    $<HTMLElement>("#details-body").innerHTML = helpHtml();
+    setBody(helpHtml());
     panel.hidden = false;
     return;
   }
   if (tonightShown && settings.view === "horizon") {
     setMedia(null);
-    if ($<HTMLElement>("#details-body").innerHTML !== tonightShown) $<HTMLElement>("#details-body").innerHTML = tonightShown;
+    setBody(tonightShown);
     panel.hidden = false;
     return;
   }
@@ -405,7 +459,7 @@ function renderDetails(): void {
     const aa = cam.mode === "horizon" ? altAz(radecToVec(d.ra, d.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
     setMedia({ key: `dso:${d.id}`, depiction: { type: "dso", kind: d.kind }, caption: d.kind[0].toUpperCase() + d.kind.slice(1),
       wiki: { cands: wikiCandidates({ name: d.name, id: d.id, kind: "dso" }, genitives), kind: "dso" } });
-    $<HTMLElement>("#details-body").innerHTML = dsoHtml(d, aa);
+    setBody(dsoHtml(d, aa));
     panel.hidden = false;
     return;
   }
@@ -420,7 +474,7 @@ function renderDetails(): void {
     setMedia({ key: `near:${near.ids[nearSelected]}`, caption: desc.label + sizeText(desc.radius),
       depiction: { type: "star", rgb: near.rgb[nearSelected], kind: desc.kind, radius: desc.radius },
       wiki: nm ? { cands: wikiCandidates({ name: nm, bayer: entry?.bayer }, genitives), kind: "star" } : null });
-    $<HTMLElement>("#details-body").innerHTML = nearHtml(nearSelected, near, label, atStar === nearSelected && !flight);
+    setBody(nearHtml(nearSelected, near, label, atStar === nearSelected && !flight));
     panel.hidden = false;
     return;
   }
@@ -430,7 +484,7 @@ function renderDetails(): void {
     setMedia({ key: `body:${body.name}`, depiction: { type: "planet", name: body.name, phase: body.phase },
       caption: body.name === "Sun" ? "Our star" : body.name === "Moon" ? `Moon, ${Math.round(body.phase * 100)}% lit` : `${body.name}, as a disc (not to scale)`,
       wiki: { cands: wikiCandidates({ name: body.name, kind: "planet" }, genitives), kind: "planet" } });
-    $<HTMLElement>("#details-body").innerHTML = bodyHtml(body, aa);
+    setBody(bodyHtml(body, aa));
     panel.hidden = false;
     return;
   }
@@ -440,10 +494,59 @@ function renderDetails(): void {
   const p = starNow(ref.i, ref.cat);
   const aa = cam.mode === "horizon" ? altAz(radecToVec(p.ra, p.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
   const yr = Math.round(currentYear(cam.observer.date) + tt.years);
-  $<HTMLElement>("#details-body").innerHTML = detailsHtml(ref.i, ref.cat, ref.cat === cat ? names : [], {
+  setBody(detailsHtml(ref.i, ref.cat, ref.cat === cat ? names : [], {
     altAz: aa, ra: p.ra, dec: p.dec, epochLabel: tt.years ? `year ${yr}` : "now",
-  });
+  }));
   panel.hidden = false;
+}
+
+// ---------------------------------------------------------------- smooth camera motion
+let slew: { s: Slew; mapScale?: number } | null = null;
+const glide = new Glide();
+let zoomPending = 0; // natural log of the zoom still to apply
+let zoomAnchor: { x: number; y: number } | undefined;
+
+/** Glide the sky view to a direction; fov (degrees) only for planetarium-style views. */
+function goTo(ra: number, dec: number, fov?: number): void {
+  glide.stop(); zoomPending = 0;
+  let to: { lon: number; lat: number };
+  if (cam.mode === "horizon") {
+    const aa = altAz(radecToVec(ra, dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date);
+    to = { lon: -aa.az, lat: Math.max(aa.alt, 10) };
+  } else {
+    const keep = { ...cam.centre }, off = cam.mapOffsetY;
+    cam.lookAtRaDec(ra, dec);
+    to = { ...cam.centre };
+    cam.centre = keep; cam.mapOffsetY = off;
+  }
+  const fov0 = cam.mode === "map" ? 60 : cam.fovDeg;
+  const fov1 = cam.mode === "map" ? 60 : fov ?? cam.fovDeg;
+  const ms = prefersReducedMotion() ? 0 : 1100;
+  slew = { s: new Slew(cam.centre, cam.mode === "map" ? { lon: to.lon, lat: 0 } : to, fov0, fov1, ms, performance.now()) };
+  pendingLook = cam.mode === "map" ? { ra, dec } : null;
+  dirty = true;
+}
+let pendingLook: { ra: number; dec: number } | null = null;
+
+function stepMotion(now: number, dtMs: number): void {
+  if (settings.view !== "space" && slew) {
+    const st = slew.s.at(now);
+    if (cam.mode === "map") cam.centre.lon = st.centre.lon;
+    else { cam.centre = st.centre; cam.fovDeg = st.fov; }
+    if (st.done) { slew = null; if (pendingLook) cam.lookAtRaDec(pendingLook.ra, pendingLook.dec); pendingLook = null; }
+    dirty = true;
+  }
+  if (glide.active) {
+    const d = glide.step(dtMs);
+    if (settings.view === "space") spaceCam.orbit(d.dx, d.dy); else cam.pan(d.dx, d.dy);
+    dirty = true;
+  }
+  if (Math.abs(zoomPending) > 1e-4) {
+    const part = zoomPending * (1 - Math.exp(-dtMs / 70));
+    zoomPending -= part;
+    if (settings.view === "space") spaceCam.zoom(Math.exp(part)); else cam.zoom(Math.exp(part), zoomAnchor);
+    dirty = true;
+  }
 }
 
 function select(i: number, centre = false): void {
@@ -455,13 +558,7 @@ function select(i: number, centre = false): void {
   tonightShown = "";
   if (i >= 0 && centre) {
     const p = starNow(i);
-    if (cam.mode === "horizon") {
-      const aa = altAz(radecToVec(p.ra, p.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date);
-      cam.lookAtAltAz(Math.max(aa.alt, 10), aa.az);
-    } else {
-      cam.lookAtRaDec(p.ra, p.dec);
-      if (cam.mode === "planetarium" && cam.fovDeg > 60) cam.fovDeg = 60;
-    }
+    goTo(p.ra, p.dec, cam.mode === "planetarium" ? Math.min(cam.fovDeg, 60) : undefined);
   }
   dirty = true;
   renderDetails();
@@ -525,6 +622,7 @@ function pick(px: number, py: number): void {
     }
     if (hitDso && (!best || dsoPx + 3 < bestPx)) { select(-1); selectedDso = hitDso.id; dirty = true; renderDetails(); return; }
   }
+  if (hunt) { if (best && best.cat === cat) { select(best.i); huntGuess(best.i); } return; }
   if (!best || best.cat === cat) { select(best ? best.i : -1); return; }
   select(-1);
   selTile = best;
@@ -542,6 +640,7 @@ setTimeout(hideHint, 9000);
 glCanvas.addEventListener("pointerdown", (e) => {
   if (settings.view === "space") setTimeout(hideHint, 1500);
   glCanvas.setPointerCapture(e.pointerId);
+  slew = null; pendingLook = null; glide.stop(); zoomPending = 0;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 1) downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
   if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinchDist = Math.hypot(a.x - b.x, a.y - b.y); downAt = null; }
@@ -552,6 +651,7 @@ glCanvas.addEventListener("pointermove", (e) => {
   const cur = { x: e.clientX, y: e.clientY };
   pointers.set(e.pointerId, cur);
   if (pointers.size === 1) {
+    glide.track(cur.x - prev.x, cur.y - prev.y, performance.now());
     if (settings.view === "space") spaceCam.orbit(cur.x - prev.x, cur.y - prev.y);
     else cam.pan(cur.x - prev.x, cur.y - prev.y);
     dirty = true;
@@ -568,6 +668,7 @@ glCanvas.addEventListener("pointermove", (e) => {
 });
 const endPointer = (e: PointerEvent) => {
   pointers.delete(e.pointerId);
+  if (pointers.size === 0 && !prefersReducedMotion()) glide.release(performance.now()); else glide.stop();
   if (downAt && pointers.size === 0 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6 && performance.now() - downAt.t < 500) {
     pick(e.clientX, e.clientY);
   }
@@ -578,13 +679,20 @@ glCanvas.addEventListener("pointerup", endPointer);
 glCanvas.addEventListener("pointercancel", endPointer);
 glCanvas.addEventListener("wheel", (e) => {
   e.preventDefault();
-  if (settings.view === "space") spaceCam.zoom(Math.exp(-e.deltaY * 0.0015));
-  else cam.zoom(Math.exp(-e.deltaY * 0.0015), { x: e.clientX, y: e.clientY });
+  slew = null; pendingLook = null;
+  const step = -Math.max(-240, Math.min(240, e.deltaY * (e.deltaMode === 1 ? 33 : 1))) * 0.0018;
+  if (prefersReducedMotion()) {
+    if (settings.view === "space") spaceCam.zoom(Math.exp(step)); else cam.zoom(Math.exp(step), { x: e.clientX, y: e.clientY });
+  } else { zoomPending += step; zoomAnchor = { x: e.clientX, y: e.clientY }; }
   dirty = true;
 }, { passive: false });
 
 // ---------------------------------------------------------------- UI wiring
 function setView(v: View): void {
+  if (settings.view !== v && !prefersReducedMotion()) {
+    for (const c of [glCanvas, ovCanvas]) c.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
+  }
+  slew = null; glide.stop(); zoomPending = 0;
   settings.view = v;
   if (location.hash !== hashForView(v)) {
     try { history.replaceState(null, "", hashForView(v)); } catch { /* some hosts do not allow it */ }
@@ -648,7 +756,8 @@ function togglePanel(btn: HTMLButtonElement, panel: HTMLElement, open = panel.hi
 const layersBtn = $<HTMLButtonElement>("#layers-btn"), layersPanel = $<HTMLElement>("#layers");
 const timeBtn = $<HTMLButtonElement>("#time-btn"), timePanel = $<HTMLElement>("#timepanel");
 const placeBtn = $<HTMLButtonElement>("#place-btn"), placePanel = $<HTMLElement>("#placepanel");
-pops.push([layersBtn, layersPanel], [timeBtn, timePanel], [placeBtn, placePanel]);
+const toursBtn = $<HTMLButtonElement>("#tours-btn"), toursPanel = $<HTMLElement>("#tourpanel");
+pops.push([layersBtn, layersPanel], [timeBtn, timePanel], [placeBtn, placePanel], [toursBtn, toursPanel]);
 for (const [b, p] of pops) b.addEventListener("click", () => togglePanel(b, p));
 document.addEventListener("pointerdown", (e) => {
   const t = e.target as Node;
@@ -750,10 +859,7 @@ function chooseBody(b: SolarBody): void {
   searchBox.blur();
   select(-1);
   selectedBody = b.name;
-  if (cam.mode === "horizon") {
-    const aa = altAz(radecToVec(b.ra, b.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date);
-    cam.lookAtAltAz(Math.max(aa.alt, 10), aa.az);
-  } else cam.lookAtRaDec(b.ra, b.dec);
+  goTo(b.ra, b.dec);
   dirty = true;
   renderDetails();
 }
@@ -764,13 +870,7 @@ function chooseDso(d: DeepSky): void {
   select(-1);
   selectedDso = d.id;
   if (!settings.showDso) toggle("showDso", true);
-  if (cam.mode === "horizon") {
-    const aa = altAz(radecToVec(d.ra, d.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date);
-    cam.lookAtAltAz(Math.max(aa.alt, 10), aa.az);
-  } else {
-    cam.lookAtRaDec(d.ra, d.dec);
-    if (cam.mode === "planetarium" && cam.fovDeg > 40) cam.fovDeg = 40;
-  }
+  goTo(d.ra, d.dec, cam.mode === "planetarium" ? Math.min(cam.fovDeg, 40) : undefined);
   dirty = true;
   renderDetails();
 }
@@ -842,6 +942,13 @@ searchBox.addEventListener("keydown", (e) => {
 searchBox.addEventListener("blur", () => setTimeout(() => (results.hidden = true), 100));
 
 $<HTMLElement>("#details-body").addEventListener("click", (e) => {
+  const term = (e.target as HTMLElement).closest<HTMLElement>(".term");
+  if (term?.dataset.term) {
+    const key = term.dataset.term, open = term.getAttribute("aria-expanded") !== "true";
+    if (open) openTerms.add(key); else openTerms.delete(key);
+    showTerm(key, open);
+    return;
+  }
   if ((e.target as HTMLElement).closest("[data-action=fly]") && nearSelected >= 0) flyTo(nearSelected);
 });
 $<HTMLButtonElement>("#home").addEventListener("click", () => flyTo(-1));
@@ -895,6 +1002,159 @@ addEventListener("resize", resize);
 addEventListener("hashchange", () => { const v = viewFromHash(location.hash); if (v && v !== settings.view) setView(v); });
 
 // ---------------------------------------------------------------- start
+
+// ---------------------------------------------------------------- guided tours
+const tourCard = $<HTMLElement>("#tourcard");
+const hipIndex = (hip: number): number => names.find((n) => n.hip === hip)?.index ?? (cat ? cat.hip.indexOf(hip) : -1);
+const tours = new TourPlayer(async (step, i, t) => {
+  document.body.classList.add("touring");
+  tourCard.hidden = false;
+  $<HTMLElement>("#tour-name").textContent = t.title;
+  $<HTMLElement>("#tour-count").textContent = `${i + 1} of ${t.steps.length}`;
+  $<HTMLElement>("#tour-title").textContent = step.title;
+  $<HTMLElement>("#tour-text").textContent = step.text;
+  $<HTMLElement>("#tour-dots").innerHTML = t.steps.map((_, k) => `<i class="${k === i ? "on" : k < i ? "past" : ""}"></i>`).join("");
+  $<HTMLButtonElement>("#help-2").addEventListener("click", () => { togglePanel(layersBtn, layersPanel, false); showHelp(); });
+$<HTMLButtonElement>("#tour-next").textContent = i === t.steps.length - 1 ? "Finish" : "Next ▶";
+  $<HTMLButtonElement>("#tour-back").disabled = i === 0;
+  syncTourPlay();
+  if (settings.view !== step.view) setView(step.view);
+  const tg = step.target;
+  if (!tg) return;
+  if ("fly" in tg) {
+    await ensureNear();
+    if (!near) return;
+    const j = tg.fly === "sun" ? -1 : Array.from(near.hip).indexOf(tg.fly);
+    flight = null;
+    nearSelected = j;
+    flyTo(j);
+    renderDetails();
+    return;
+  }
+  if ("look" in tg) { select(-1); goTo(tg.look[0], tg.look[1], step.fov); return; }
+  if ("star" in tg) {
+    const k = hipIndex(tg.star);
+    if (k < 0) return;
+    select(k);
+    const p = starNow(k);
+    goTo(p.ra, p.dec, step.fov);
+    return;
+  }
+  const d = dso.find((o) => o.id === tg.dso);
+  if (d) {
+    select(-1);
+    selectedDso = d.id;
+    if (!settings.showDso) toggle("showDso", true);
+    goTo(d.ra, d.dec, step.fov);
+  }
+}, () => {
+  tourCard.hidden = true;
+  document.body.classList.remove("touring");
+});
+function syncTourPlay(): void {
+  const b = $<HTMLButtonElement>("#tour-play");
+  b.textContent = tours.playing ? "❚❚" : "▶";
+  b.setAttribute("aria-label", tours.playing ? "Pause" : "Play");
+}
+$<HTMLElement>("#tour-list").innerHTML = TOURS.map((t) =>
+  `<button class="tour-item" data-tour="${t.id}"><b>${t.title}</b><span>${t.blurb} · ${t.steps.length} stops</span></button>`).join("");
+$<HTMLElement>("#tour-list").addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>("[data-tour]");
+  if (!b) return;
+  togglePanel(toursBtn, toursPanel, false);
+  if (hunt) endHunt();
+  tours.start(b.dataset.tour!);
+});
+$<HTMLButtonElement>("#tour-next").addEventListener("click", () => tours.next());
+$<HTMLButtonElement>("#tour-back").addEventListener("click", () => tours.back());
+$<HTMLButtonElement>("#tour-play").addEventListener("click", () => { tours.toggle(); syncTourPlay(); });
+$<HTMLButtonElement>("#tour-exit").addEventListener("click", () => tours.stop());
+
+// ---------------------------------------------------------------- star hunt game
+let hunt: StarHunt | null = null;
+let huntNamesWere = true;
+const huntCard = $<HTMLElement>("#huntcard");
+function huntBest(): number { try { return Number(localStorage.getItem("starmap.huntBest") ?? 0); } catch { return 0; } }
+function startHunt(): void {
+  if (!cat) return;
+  tours.stop();
+  const pool = quizPool(names, (i) => cat!.g[i]);
+  if (pool.length < 3) return;
+  hunt = new StarHunt(pool, 8);
+  huntNamesWere = settings.showNames;
+  if (settings.showNames) toggle("showNames", false);
+  if (!settings.showLines) toggle("showLines", true);
+  if (settings.view !== "map") setView("map");
+  select(-1);
+  document.body.classList.add("hunting");
+  huntCard.hidden = false;
+  showHuntRound("Tap the star on the sky.");
+}
+function endHunt(): void {
+  hunt = null;
+  huntCard.hidden = true;
+  huntCard.classList.remove("over", "right", "wrong");
+  document.body.classList.remove("hunting");
+  if (huntNamesWere && !settings.showNames) toggle("showNames", true);
+}
+function showHuntRound(msg: string): void {
+  if (!hunt) return;
+  huntCard.classList.remove("right", "wrong", "over");
+  $<HTMLElement>("#hunt-score").textContent = `Score ${hunt.score}`;
+  if (hunt.done) {
+    const best = Math.max(huntBest(), hunt.score);
+    try { localStorage.setItem("starmap.huntBest", String(best)); } catch { /* private mode */ }
+    huntCard.classList.add("over");
+    $<HTMLElement>("#hunt-round").textContent = "Game over";
+    $<HTMLElement>("#hunt-prompt").textContent = `${hunt.score} points`;
+    $<HTMLElement>("#hunt-msg").textContent = hunt.score >= best && hunt.score > 0 ? "A new best score!" : `Your best: ${best}`;
+    $<HTMLButtonElement>("#hunt-hint").textContent = "Play again";
+    $<HTMLButtonElement>("#hunt-skip").hidden = true;
+    return;
+  }
+  $<HTMLButtonElement>("#hunt-hint").textContent = "Hint";
+  $<HTMLButtonElement>("#hunt-skip").hidden = false;
+  $<HTMLElement>("#hunt-round").textContent = `Round ${hunt.round} of ${hunt.rounds}`;
+  $<HTMLElement>("#hunt-prompt").innerHTML = `Find <b>${hunt.target!.name}</b>`;
+  $<HTMLElement>("#hunt-msg").textContent = msg;
+}
+function revealHunt(text: string): void {
+  if (!hunt?.target) return;
+  const k = hipIndex(hunt.target.hip);
+  if (k >= 0) { select(k); const p = starNow(k); goTo(p.ra, p.dec); }
+  $<HTMLElement>("#hunt-msg").textContent = text;
+  setTimeout(() => { if (!hunt) return; hunt.nextRound(); select(-1); showHuntRound("Tap the star on the sky."); }, 2200);
+}
+function huntGuess(i: number): void {
+  if (!hunt?.target || !cat || i < 0) return;
+  const r = hunt.guess(cat.hip[i]);
+  const here = names.find((n) => n.index === i)?.name || "a fainter star";
+  if (r.result === "right") {
+    huntCard.classList.remove("wrong"); huntCard.classList.add("right");
+    $<HTMLElement>("#hunt-score").textContent = `Score ${hunt.score}`;
+    $<HTMLElement>("#hunt-msg").textContent = `Yes! +${r.points}${hunt.streak > 1 ? ` · ${hunt.streak} in a row` : ""}`;
+    setTimeout(() => { if (!hunt) return; hunt.nextRound(); select(-1); showHuntRound("Tap the star on the sky."); }, 1400);
+  } else if (r.result === "wrong") {
+    huntCard.classList.remove("right"); huntCard.classList.add("wrong");
+    void huntCard.offsetWidth;
+    if (r.reveal) revealHunt(`That was ${here}. Here's ${hunt.target.name}.`);
+    else $<HTMLElement>("#hunt-msg").textContent = `That's ${here}. Try again (${3 - r.tries} left).`;
+  }
+}
+$<HTMLButtonElement>("#hunt-btn").addEventListener("click", () => (hunt ? endHunt() : startHunt()));
+$<HTMLButtonElement>("#hunt-hint").addEventListener("click", () => {
+  if (!hunt) return;
+  if (hunt.done) { startHunt(); return; }
+  const h = hunt.hint();
+  $<HTMLElement>("#hunt-msg").textContent = h;
+  if (hunt.hints === 2 && hunt.target) {
+    const k = hipIndex(hunt.target.hip);
+    if (k >= 0) { const p = starNow(k); goTo(p.ra + (Math.random() - 0.5) * 16, p.dec + (Math.random() - 0.5) * 10); }
+  }
+});
+$<HTMLButtonElement>("#hunt-skip").addEventListener("click", () => revealHunt(hunt?.target ? `Here's ${hunt.target.name}.` : ""));
+$<HTMLButtonElement>("#hunt-exit").addEventListener("click", () => endHunt());
+
 async function start(): Promise<void> {
   resize();
   setView(viewFromHash(location.hash) ?? settings.view);
@@ -961,6 +1221,7 @@ async function start(): Promise<void> {
     },
     spaceCam, get nearSelected() { return nearSelected; }, get nearCount() { return near?.count ?? 0; },
     get flying() { return !!flight; }, get atStar() { return atStar; },
+    get huntTarget() { return hunt?.target?.name ?? null; }, get slewing() { return !!slew; },
   };
   dirty = true;
 }

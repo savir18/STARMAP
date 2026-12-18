@@ -23,7 +23,7 @@ describe("details panel", () => {
     const i = Array.from(cat.ids).indexOf(3n);
     const html = detailsHtml(i, cat, names, extra);
     expect(html).toContain("unreliable");
-    expect(html).toContain("Distance</dt><dd>unknown");
+    expect(html).toContain("Distance</button></dt><dd>unknown");
   });
   it("names Sirius and links SIMBAD by HIP", () => {
     const i = Array.from(cat.hip).indexOf(32349);

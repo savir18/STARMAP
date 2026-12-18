@@ -1,6 +1,6 @@
 # Contributing to StarMap
 
-StarMap is a SEDS-VIT project. Small, focused pull requests are best: one change, with its tests.
+StarMap is an open project. Small, focused pull requests are best: one change, with its tests.
 
 ## Layout
 
