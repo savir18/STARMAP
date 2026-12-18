@@ -236,6 +236,36 @@ async function run(width, height, prefix) {
   check(`${prefix}: finding the star scores`, right && /^Yes!/.test(msg ?? ""), `${target} at ${JSON.stringify(at)}: ${msg}`);
   await page.screenshot({ path: `${out}/${prefix}-12b-hunt-right.png` });
   await page.click("#hunt-exit");
+  // objects in 3D
+  await page.click('[data-view="objects"]');
+  await wait(500);
+  const cards = await page.$$eval(".ov-card", (c) => c.length);
+  check(`${prefix}: objects gallery lists famous objects`, cards >= 15, `${cards}`);
+  await page.screenshot({ path: `${out}/${prefix}-13-objects.png` });
+  await page.click('.ov-card[data-id="betelgeuse"]');
+  await wait(1500);
+  const ovTitle = await page.$eval(".ov-info h2", (e) => e.textContent);
+  check(`${prefix}: Betelgeuse opens in 3D`, ovTitle === "Betelgeuse", ovTitle);
+  await page.screenshot({ path: `${out}/${prefix}-13b-betelgeuse-3d.png` });
+  for (const id of ["algol", "pleiades", "m42", "m31"]) {
+    await page.click(".ov-back");
+    await wait(200);
+    await page.click(`.ov-card[data-id="${id}"]`);
+    await wait(1500);
+    await page.screenshot({ path: `${out}/${prefix}-13c-${id}.png` });
+  }
+  const note = await page.$eval(".ov-info .note", (e) => e.textContent);
+  await page.click(".ov-back"); await wait(200);
+  await page.click('.ov-card[data-id="pleiades"]'); await wait(1200);
+  const pnote = await page.$eval(".ov-info .note", (e) => e.textContent);
+  check(`${prefix}: Pleiades built from Gaia members`, /member stars placed in 3D from Gaia/.test(pnote ?? ""), pnote);
+  await page.click(".ov-sky");
+  await page.waitForFunction(() => !window.starmap.slewing, { timeout: 5000 }).catch(() => {});
+  await wait(400);
+  const skyTitle = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: "Show it in the sky" goes to the Pleiades`, /Pleiades/.test(skyTitle ?? ""), `${skyTitle} (${note})`);
+  check(`${prefix}: details show a 3D model`, !!(await page.$("#details-media.is3d")));
+  await page.screenshot({ path: `${out}/${prefix}-13d-pleiades-sky.png` });
   check(`${prefix}: star names come back after the game`, await page.evaluate(() => JSON.parse(localStorage.getItem("starmap.settings") || "{}").showNames !== false));
 }
 
