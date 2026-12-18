@@ -576,3 +576,12 @@ body.intro-open .topbar, body.intro-open .rail, body.intro-open .locator, body.i
 .intro-frame { background: rgba(5, 10, 15, .82); }
 .noscript { position: fixed; inset: 0; display: grid; place-content: center; gap: 8px; padding: 24px; max-width: 640px; margin: auto; text-align: center; color: var(--text); }
 .noscript h1 { font: 400 2rem var(--display); letter-spacing: .2em; text-transform: uppercase; margin: 0; }
+
+/* the Parallax mark: two sightings from Earth's orbit meeting at a star */
+.logo .lc, .intro-logo .lc { stroke: var(--accent); }
+.logo .lf, .intro-logo .lf { fill: var(--accent); }
+.logo .star, .intro-logo .star { fill: var(--gold); }
+body.red .logo .star { fill: var(--accent); }
+.brand .logo { filter: drop-shadow(0 0 6px rgba(63, 208, 224, .35)); }
+.intro-logo .star { transform-origin: 32px 15px; animation: twinkle 4s ease-in-out infinite; }
+@keyframes twinkle { 50% { transform: scale(.82); opacity: .85; } }
