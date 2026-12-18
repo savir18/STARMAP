@@ -58,3 +58,28 @@ describe("wikipedia summaries", () => {
     expect(calls.length).toBe(1);
   });
 });
+
+import { wikiImage } from "../src/data/wiki";
+describe("larger Wikipedia pictures", () => {
+  it("asks the Wikipedia API for a sized thumbnail it can actually serve", async () => {
+    const asked: string[] = [];
+    const fetcher = async (u: string) => {
+      asked.push(u);
+      return { ok: true, json: async () => ({ query: { pages: [{ title: "Orion Nebula", thumbnail: { source: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Orion.jpg/960px-Orion.jpg", width: 960, height: 960 } }] } }) } as Response;
+    };
+    const url = await wikiImage("Orion Nebula", 960, fetcher);
+    expect(url).toBe("https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Orion.jpg/960px-Orion.jpg");
+    expect(asked[0]).toContain("prop=pageimages");
+    expect(asked[0]).toContain("pithumbsize=960");
+    expect(asked[0]).toContain("origin=*");
+    expect(asked[0]).toContain("titles=Orion%20Nebula");
+  });
+  it("gives null when the page has no picture, the answer is odd, or the network fails", async () => {
+    const none = async () => ({ ok: true, json: async () => ({ query: { pages: [{ title: "X" }] } }) } as Response);
+    expect(await wikiImage("X", 960, none)).toBeNull();
+    const foreign = async () => ({ ok: true, json: async () => ({ query: { pages: [{ thumbnail: { source: "https://evil.example/x.jpg" } }] } }) } as Response);
+    expect(await wikiImage("Y", 960, foreign)).toBeNull();
+    const down = async () => { throw new Error("offline"); };
+    expect(await wikiImage("Z", 960, down)).toBeNull();
+  });
+});
