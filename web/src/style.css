@@ -596,3 +596,7 @@ body.red .logo .star { fill: var(--accent); }
 }
 .pointer-readout.shown { opacity: 1; }
 body.intro-open .pointer-readout { display: none; }
+
+/* 3D models fade in once their first frame is drawn, rather than popping in */
+.ov-gl, #details-media canvas.depict { transition: opacity .35s ease; }
+.ov-gl.loading, #details-media canvas.depict.loading { opacity: 0; }
