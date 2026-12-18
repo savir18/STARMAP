@@ -197,7 +197,7 @@
     </div>
     <div class="tools">
       <button id="tours-btn" aria-expanded="false" aria-controls="tourpanel" title="Guided tours"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span>Tours</span></button>
-      <button id="hunt-btn" title="Star hunt: a game"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg><span>Star hunt</span></button>
+      <button id="hunt-btn" aria-expanded="false" aria-controls="playpanel" title="Play and learn: games, lessons and badges"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg><span>Play</span></button>
       <button id="layers-btn" aria-expanded="false" aria-controls="layers" title="Layers (l)"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5z"/><path d="m2.5 12.5 9.5 5 9.5-5M2.5 16.5l9.5 5 9.5-5"/></svg><span>Layers</span></button>
       <button id="time-btn" class="sky-only" aria-expanded="false" aria-controls="timepanel" title="Time travel (t)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Time</span></button>
       <button data-toggle="red" class="desk-only" title="Red light for observing (r)"><svg viewBox="0 0 24 24"><path d="M9 2h6v4l-1.5 3v11a1.5 1.5 0 0 1-3 0V9L9 6z"/><path d="M12 12v3"/></svg><span>Red light</span></button>
@@ -251,6 +251,21 @@
   <div id="banner" class="banner" hidden><span id="banner-text"></span><button id="banner-close" aria-label="Hide this notice">×</button></div>
   <div id="status" class="status" role="status">Loading stars…</div>
 
+  <div class="pop" id="playpanel" hidden>
+    <h3>Play &amp; learn</h3>
+    <p class="pp-label">Sky school</p>
+    <div class="pp-list" id="lesson-list"></div>
+    <p class="pp-label">Games</p>
+    <div class="pp-list">
+      <button class="tour-item" data-game="daily"><b>Daily challenge</b><span id="daily-status">Five questions, new every day</span></button>
+      <button class="tour-item" data-game="hunt"><b>Star hunt</b><span>Find the named star on the map</span></button>
+      <button class="tour-item" data-game="con"><b>Constellation quiz</b><span>Name the shape the map flies to</span></button>
+      <button class="tour-item" data-game="compare"><b>Higher or lower</b><span>Which star is farther, bigger, hotter?</span></button>
+      <button class="tour-item" data-game="light"><b>Light time machine</b><span>When did a star's light set off?</span></button>
+    </div>
+    <details class="pp-log"><summary>Logbook · <span id="badge-count">0</span> of <span id="badge-total">0</span> badges</summary><ul id="badge-list"></ul></details>
+  </div>
+
   <div class="pop" id="tourpanel" hidden>
     <h3>Guided tours</h3>
     <div id="tour-list"></div>
@@ -276,6 +291,19 @@
       <button id="tour-exit" class="ghost" aria-label="End the tour">✕</button>
     </div>
   </section>
+
+  <section id="quizcard" class="card quizcard" hidden aria-live="polite">
+    <div class="card-top"><span id="quiz-name"></span><span id="quiz-score"></span></div>
+    <h2 id="quiz-prompt"></h2>
+    <div class="quiz-choices" id="quiz-choices" role="group" aria-label="Answers"></div>
+    <p id="quiz-explain" hidden></p>
+    <div class="card-actions">
+      <button id="quiz-share" hidden>Copy score</button>
+      <button id="quiz-next" class="primary" hidden>Next ▶</button>
+      <button id="quiz-exit" class="ghost" aria-label="Stop playing">✕</button>
+    </div>
+  </section>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <section id="huntcard" class="card huntcard" hidden aria-live="polite">
     <div class="card-top"><span id="hunt-round"></span><span id="hunt-score"></span></div>

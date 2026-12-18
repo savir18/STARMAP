@@ -65,6 +65,8 @@ export class Intro {
   private info: (() => IntroInfo) | null = null;
   private observer: IntersectionObserver | null = null;
   isBooted = false;
+  /** Called when the visitor has found every hidden star. */
+  onAllHidden: (() => void) | null = null;
 
   constructor(private el: HTMLElement, private onAction: (a: IntroAction) => void) {
     this.launchBtn = el.querySelector<HTMLButtonElement>("[data-intro=launch]")!;
@@ -220,6 +222,7 @@ export class Intro {
     if (!out) return;
     out.textContent = n === total && total ? `All ${total} hidden stars found. A true star hunter.` : `${n} / ${total} hidden stars found`;
     out.classList.toggle("all", n === total && total > 0);
+    if (n === total && total > 0) this.onAllHidden?.();
   }
 
   hide(): void {

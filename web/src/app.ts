@@ -34,7 +34,9 @@ import { TimeTravel } from "./astro/timetravel";
 import { parseDso, searchDso, type DeepSky } from "./data/dso";
 import { Glide, Slew, prefersReducedMotion } from "./render/motion";
 import { drawHR } from "./ui/learn";
-import { TOURS, TourPlayer } from "./ui/tour";
+import { LESSONS, TOURS, TourPlayer, type Check } from "./ui/tour";
+import { BADGES, compareQuestion, constellationQuestion, dailyQuestions, daySeed, lightQuestion, Logbook, QuizRun, type CompareKind, type Fig, type Question, type StarFacts } from "./ui/games";
+import { EVENTS } from "./ui/learn";
 import { StarHunt, quizPool } from "./ui/quiz";
 import { Gallery, sceneFor } from "./ui/gallery";
 import { dsoScene, findByBody, findByDso, findByHip, starScene, type Famous } from "./data/objects";
@@ -254,9 +256,9 @@ function frame(): void {
     overlay.draw(cam, {
       cat, names, constellations, years: yearsOffset(), selectedRef: selRef(), limitMag: limit,
       showGrid: settings.showGrid, showLines: settings.showLines, showNames: settings.showNames,
-      showConstNames: settings.showLines && cam.fieldDeg() > 25, red: settings.red,
-      bodies: tt.years === 0 ? bodies : [], selectedBody, dso, showDso: settings.showDso, selectedDso,
-      marks: tt.years === 0 ? visibleMarks() : [], selectedMark,
+      showConstNames: settings.showLines && cam.fieldDeg() > 25 && !focusConst, red: settings.red, focusConst,
+      bodies: tt.years === 0 ? bodies : [], selectedBody, dso, showDso: settings.showDso && !focusConst, selectedDso,
+      marks: tt.years === 0 && !focusConst ? visibleMarks() : [], selectedMark,
       highlights: finder.matches, avoid: uiRects(), selectedLabel: selRef() ? starLabel(selRef()!.i, selRef()!.cat, selRef()!.cat === cat ? names : []) : "",
     });
     updateLocator();
@@ -1306,9 +1308,18 @@ const tours = new TourPlayer(async (step, i, t) => {
     if (!settings.showDso) toggle("showDso", true);
     goTo(d.ra, d.dec, step.fov);
   }
-}, () => {
+}, (finished, t) => {
   tourStep++;
   tourCard.hidden = true;
+  if (finished) {
+    const lesson = LESSONS.find((l) => l.id === t.id);
+    if (lesson) {
+      logbook.unlock(`lesson:${lesson.id}`);
+      earn("student");
+      if (LESSONS.every((l) => logbook.has(`lesson:${l.id}`))) earn("scholar");
+      if (lesson.check) setTimeout(() => startQuiz("lesson", lesson.check, `${lesson.title} · quick check`), 400);
+    } else earn("first-tour");
+  }
   tourTarget = null;
   document.body.classList.remove("touring");
   cine.classList.remove("titled", "spot");
@@ -1378,6 +1389,7 @@ function showHuntRound(msg: string): void {
   $<HTMLElement>("#hunt-score").textContent = `Score ${hunt.score}`;
   if (hunt.done) {
     const best = Math.max(huntBest(), hunt.score);
+    if (hunt.score >= 6) earn("hunter");
     try { localStorage.setItem("starmap.huntBest", String(best)); } catch { /* private mode */ }
     huntCard.classList.add("over");
     $<HTMLElement>("#hunt-round").textContent = "Game over";
@@ -1416,7 +1428,201 @@ function huntGuess(i: number): void {
     else $<HTMLElement>("#hunt-msg").textContent = `That's ${here}. Try again (${3 - r.tries} left).`;
   }
 }
-$<HTMLButtonElement>("#hunt-btn").addEventListener("click", () => (hunt ? endHunt() : startHunt()));
+// ---------------------------------------------------------------- play & learn: lessons, quizzes, daily challenge, logbook
+const playBtn = $<HTMLButtonElement>("#hunt-btn"), playPanel = $<HTMLElement>("#playpanel");
+pops.push([playBtn, playPanel]);
+playBtn.addEventListener("click", () => { if (hunt) { endHunt(); return; } if (quiz) endQuiz(); refreshPlayPanel(); togglePanel(playBtn, playPanel); });
+const logbook = new Logbook();
+const toastEl = $<HTMLElement>("#toast");
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+function earn(id: string): void {
+  if (!logbook.unlock(id)) return;
+  const b = BADGES.find((x) => x.id === id);
+  if (!b) return;
+  toastEl.innerHTML = `<b>Badge earned</b> ${b.name}`;
+  toastEl.hidden = false;
+  toastEl.classList.remove("in"); void toastEl.offsetWidth; toastEl.classList.add("in");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.hidden = true; }, 3800);
+}
+gallery.onOpen = (id) => { if (logbook.tally("objects", id) >= 10) earn("explorer"); };
+gallery.onSimEnd = (id) => { if (logbook.tally("sims", id) >= 2) earn("witness"); };
+
+function refreshPlayPanel(): void {
+  $<HTMLElement>("#lesson-list").innerHTML = LESSONS.map((l, i) => `<button class="tour-item" data-lesson="${l.id}"><b>${i + 1}. ${l.title}${logbook.has(`lesson:${l.id}`) ? ' <i class="pp-done" aria-label="done">✓</i>' : ""}</b><span>${l.blurb}</span></button>`).join("");
+  const today = dailyBest();
+  $<HTMLElement>("#daily-status").textContent = today === null ? "Five questions, new every day" : `Today: ${today}/5 · new questions tomorrow`;
+  $<HTMLElement>("#badge-count").textContent = String(BADGES.filter((b) => logbook.has(b.id)).length);
+  $<HTMLElement>("#badge-total").textContent = String(BADGES.length);
+  $<HTMLElement>("#badge-list").innerHTML = BADGES.map((b) => `<li class="${logbook.has(b.id) ? "got" : ""}"><b>${b.name}</b><span>${b.how}</span></li>`).join("");
+}
+const todayKey = () => `starmap.daily.${daySeed(new Date())}`;
+function dailyBest(): number | null { try { const v = localStorage.getItem(todayKey()); return v === null ? null : Number(v); } catch { return null; } }
+
+playPanel.addEventListener("click", (e) => {
+  const t = e.target as HTMLElement;
+  const l = t.closest<HTMLElement>("[data-lesson]");
+  const g = t.closest<HTMLElement>("[data-game]");
+  if (!l && !g) return;
+  togglePanel(playBtn, playPanel, false);
+  if (l) { if (hunt) endHunt(); endQuiz(); tours.start(l.dataset.lesson!); return; }
+  const game = g!.dataset.game!;
+  if (game === "hunt") { endQuiz(); startHunt(); return; }
+  startQuiz(game as QuizGame);
+});
+
+/** Named stars with what Gaia (or Hipparcos) tells us about them, for the comparison and light questions. */
+let factsCache: StarFacts[] | null = null;
+function quizStars(): StarFacts[] {
+  if (factsCache && factsCache.length) return factsCache;
+  if (!cat) return [];
+  const out: StarFacts[] = [];
+  for (const n of names) {
+    const i = n.index;
+    if (!(cat.g[i] < 4.5)) continue;
+    const plx = cat.plx[i], good = plx > 0 && cat.plxOverErr[i] > 5;
+    const gp = gaia?.props(cat.ids[i]);
+    out.push({ name: n.name, index: i, mag: cat.g[i], ly: good ? 3261.56 / plx : undefined,
+      teff: gp?.teff && gp.teff > 0 ? gp.teff : undefined, radius: gp?.r && gp.r > 0 ? gp.r : undefined });
+  }
+  if (gaia) factsCache = out; // only keep once Gaia's measurements are in
+  return out;
+}
+const figs = (): Fig[] => constellations.map((f) => ({ id: f.id, name: f.name, label: f.label }));
+
+type QuizGame = "con" | "compare" | "light" | "daily" | "lesson";
+let quiz: { game: QuizGame; run: QuizRun; streak: number; namesWere: boolean; title: string } | null = null;
+let focusConst: string | null = null;
+const quizCard = $<HTMLElement>("#quizcard");
+const GAME_TITLE: Record<QuizGame, string> = { con: "Constellation quiz", compare: "Higher or lower", light: "Light time machine", daily: "Daily challenge", lesson: "Quick check" };
+
+function makeQuestions(game: QuizGame, check?: Check): Question[] {
+  const r = Math.random, stars = quizStars(), year = new Date().getFullYear(), out: Question[] = [];
+  if (game === "daily") return dailyQuestions(daySeed(new Date()), figs(), stars, EVENTS, year);
+  if (game === "lesson" && check) return [{ kind: "compare", what: "brighter", a: { name: "", mag: 0 }, b: { name: "", mag: 0 }, ...check }];
+  const used = new Set<string>();
+  const kinds: CompareKind[] = ["farther", "bigger", "hotter", "brighter"];
+  for (let k = 0; k < 10; k++) {
+    const q = game === "con" ? constellationQuestion(figs(), r, used) : game === "light" ? lightQuestion(stars, EVENTS, year, r) : compareQuestion(stars, kinds[k % 4], r);
+    if (q) { out.push(q); if (q.kind === "con") used.add(q.id); }
+  }
+  return out;
+}
+
+function startQuiz(game: QuizGame, check?: Check, title?: string): void {
+  if (!cat) return;
+  if (hunt) endHunt();
+  tours.stop();
+  const qs = makeQuestions(game, check);
+  if (!qs.length) return;
+  quiz = { game, run: new QuizRun(qs), streak: 0, namesWere: settings.showNames, title: title ?? GAME_TITLE[game] };
+  document.body.classList.add("quizzing");
+  showQuestion();
+}
+
+function showQuestion(): void {
+  if (!quiz) return;
+  const { run } = quiz, q = run.q;
+  quizCard.hidden = false;
+  quizCard.classList.remove("over");
+  $<HTMLElement>("#quiz-name").textContent = quiz.title;
+  $<HTMLElement>("#quiz-score").textContent = run.questions.length > 1 ? `${Math.min(run.i + 1, run.questions.length)} of ${run.questions.length} · Score ${run.score}` : "";
+  $<HTMLElement>("#quiz-explain").hidden = true;
+  $<HTMLButtonElement>("#quiz-next").hidden = true;
+  $<HTMLButtonElement>("#quiz-share").hidden = true;
+  if (!q) return finishQuiz();
+  $<HTMLElement>("#quiz-prompt").textContent = q.prompt;
+  $<HTMLElement>("#quiz-choices").innerHTML = q.choices.map((c, k) => `<button data-choice="${k}">${c.replace(/[&<>]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[m]!)}</button>`).join("");
+  // point the sky at what the question is about
+  focusConst = null;
+  if (q.kind === "con") {
+    if (settings.view !== "planetarium") setView("planetarium");
+    if (settings.showNames) toggle("showNames", false);
+    if (!settings.showLines) toggle("showLines", true);
+    select(-1);
+    focusConst = q.id;
+    goTo(q.at[0], q.at[1], 70);
+  } else if (q.kind === "light" && q.star.index !== undefined) {
+    if (settings.view === "space" || settings.view === "objects") setView("planetarium");
+    select(q.star.index);
+    const p = starNow(q.star.index);
+    goTo(p.ra, p.dec, 40);
+  }
+  dirty = true;
+}
+
+$<HTMLElement>("#quiz-choices").addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-choice]");
+  if (!b || !quiz) return;
+  const q = quiz.run.q!, k = Number(b.dataset.choice);
+  const right = quiz.run.answer(k);
+  if (right === null) return;
+  $<HTMLElement>("#quiz-choices").querySelectorAll<HTMLButtonElement>("button").forEach((x, j) => {
+    x.disabled = true;
+    x.classList.toggle("right", j === q.answer);
+    x.classList.toggle("wrong", j === k && !right);
+  });
+  const ex = $<HTMLElement>("#quiz-explain");
+  ex.textContent = `${right ? "Right! " : "Not quite. "}${q.explain}`;
+  ex.hidden = false;
+  if (q.kind === "con" && settings.showLines) toggle("showLines", true); // keep the shape up while they read
+  quiz.streak = right ? quiz.streak + 1 : 0;
+  if (quiz.game === "con" && quiz.streak >= 5) earn("con-ace");
+  if (q.kind === "light" && right && logbook.tally("light", q.star.name) >= 3) earn("light");
+  const nb = $<HTMLButtonElement>("#quiz-next");
+  nb.hidden = false;
+  nb.textContent = quiz.run.i >= quiz.run.questions.length - 1 ? "Finish" : "Next ▶";
+  nb.focus({ preventScroll: true });
+  $<HTMLElement>("#quiz-score").textContent = quiz.run.questions.length > 1 ? `${quiz.run.i + 1} of ${quiz.run.questions.length} · Score ${quiz.run.score}` : "";
+});
+$<HTMLButtonElement>("#quiz-next").addEventListener("click", () => {
+  if (!quiz) return;
+  if (quiz.run.done) { endQuiz(); return; }
+  quiz.run.next();
+  showQuestion();
+});
+$<HTMLButtonElement>("#quiz-exit").addEventListener("click", () => endQuiz());
+$<HTMLButtonElement>("#quiz-share").addEventListener("click", async () => {
+  if (!quiz) return;
+  const label = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const text = quiz.run.shareText(label);
+  const b = $<HTMLButtonElement>("#quiz-share");
+  try { await navigator.clipboard.writeText(text); b.textContent = "Copied!"; } catch { b.textContent = "Couldn't copy"; }
+});
+
+function finishQuiz(): void {
+  if (!quiz) return;
+  const { run, game } = quiz;
+  focusConst = null;
+  quizCard.classList.add("over");
+  $<HTMLElement>("#quiz-choices").innerHTML = "";
+  const n = run.questions.length;
+  $<HTMLElement>("#quiz-prompt").textContent = n === 1 ? (run.score ? "Lesson complete!" : "Lesson complete") : `${run.score} out of ${n}`;
+  const ex = $<HTMLElement>("#quiz-explain");
+  ex.hidden = false;
+  if (game === "daily") {
+    try { localStorage.setItem(todayKey(), String(Math.max(run.score, dailyBest() ?? 0))); } catch { /* private mode */ }
+    earn("daily");
+    if (run.score === n) earn("perfect");
+    ex.textContent = `${run.marks.map((m) => (m ? "✓" : "✗")).join(" ")}  · Come back tomorrow for five new questions.`;
+    const sh = $<HTMLButtonElement>("#quiz-share");
+    sh.hidden = false; sh.textContent = "Copy score";
+  } else ex.textContent = n === 1 ? "Try another lesson, or a game, from Play." : run.score >= n * 0.8 ? "Excellent! Play again for new questions." : "Play again for new questions.";
+  const nb = $<HTMLButtonElement>("#quiz-next");
+  nb.hidden = false; nb.textContent = "Done";
+  $<HTMLElement>("#quiz-score").textContent = "";
+  dirty = true;
+}
+
+function endQuiz(): void {
+  if (!quiz) return;
+  if (quiz.namesWere && !settings.showNames) toggle("showNames", true);
+  quiz = null;
+  focusConst = null;
+  quizCard.hidden = true;
+  document.body.classList.remove("quizzing");
+  dirty = true;
+}
 $<HTMLButtonElement>("#hunt-hint").addEventListener("click", () => {
   if (!hunt) return;
   if (hunt.done) { startHunt(); return; }
@@ -1475,12 +1681,13 @@ function updateLocator(): void {
     if (border.length < 8) border = null;
   }
   const con = whole ? null : nearestConstellation(c.ra, c.dec, constellations);
-  let title = whole ? "The whole sky" : con ? `Looking at ${con}` : "Looking at open sky";
+  // during the constellation quiz the locator must not give the answer away
+  let title = focusConst ? "Mystery constellation" : whole ? "The whole sky" : con ? `Looking at ${con}` : "Looking at open sky";
   let sub = `RA ${raText(c.ra)} · Dec ${decText(c.dec)} · ${Math.round(cam.fieldDeg())}° across`;
   if (cam.mode === "horizon") {
     const aa = altAz(cam.centreVec(), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date);
     sub = facing(aa.az, aa.alt);
-    if (!con) title = "Your sky right now";
+    if (!con && !focusConst) title = "Your sky right now";
   }
   if (whole) sub = "Drag to turn the sky; scroll or pinch to zoom in";
   locator.drawSky({ centre: c, border, northUp: null }, title, sub, settings.red, (x, y, w, h) => {
@@ -1526,6 +1733,7 @@ intro.setInfo(() => {
     tonight: tonightLine.text,
   };
 });
+intro.onAllHidden = () => earn("hidden");
 const brandEl = $<HTMLElement>(".brand");
 const openIntro = () => { if (!intro.open) { tours.stop(); intro.show(); } };
 brandEl.addEventListener("click", openIntro);

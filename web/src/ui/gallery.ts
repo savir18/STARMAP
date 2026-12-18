@@ -130,6 +130,10 @@ export class Gallery {
   show(): void { this.el.hidden = false; if (this.current && !this.viewerBox.hidden) this.viewer?.start(); }
   hide(): void { this.el.hidden = true; this.viewer?.stop(); }
 
+  /** Told about each object opened and each simulation watched to the end (for the logbook). */
+  onOpen: ((id: string) => void) | null = null;
+  onSimEnd: ((id: string) => void) | null = null;
+
   // ---------------------------------------------------------------- simulation playback
   private sim: Scene["timeline"] | null = null;
   private simT = 0;
@@ -177,7 +181,7 @@ export class Gallery {
       const dt = Math.min(100, now - this.simLast);
       this.simLast = now;
       this.seek(this.simT + (dt / 1000) * this.speed / this.sim.duration);
-      if (this.simT >= 1) { this.setPlaying(false); return; }
+      if (this.simT >= 1) { this.setPlaying(false); if (this.current) this.onSimEnd?.(this.current.id); return; }
       this.simRaf = requestAnimationFrame(tick);
     };
     this.simRaf = requestAnimationFrame(tick);
@@ -195,6 +199,7 @@ export class Gallery {
     const f = FAMOUS.find((x) => x.id === id);
     if (!f) return;
     this.current = f;
+    this.onOpen?.(f.id);
     this.viewerBox.hidden = false;
     this.el.classList.add("viewing");
     this.viewerBox.querySelector(".ov-info")!.innerHTML = `

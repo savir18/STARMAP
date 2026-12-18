@@ -7,7 +7,8 @@ export type TourTarget =
   | { look: [number, number] }; // RA, Dec in degrees
 
 export interface TourStep { view: TourView; target?: TourTarget; fov?: number; title: string; text: string }
-export interface Tour { id: string; title: string; blurb: string; steps: TourStep[] }
+export interface Check { prompt: string; choices: string[]; answer: number; explain: string }
+export interface Tour { id: string; title: string; blurb: string; steps: TourStep[]; check?: Check }
 
 export const TOURS: Tour[] = [
   {
@@ -69,6 +70,62 @@ export const TOURS: Tour[] = [
   },
 ];
 
+/** Sky school: short lessons played like tours, each ending with one question. */
+export const LESSONS: Tour[] = [
+  {
+    id: "lesson-brightness", title: "How bright is a star?", blurb: "The magnitude scale, which runs backwards",
+    steps: [
+      { view: "planetarium", target: { star: 32349 }, fov: 50, title: "Sirius: magnitude −1.5",
+        text: "Astronomers measure brightness in magnitudes, and the scale runs backwards: the smaller the number, the brighter the star. Sirius, the brightest star at night, is below zero." },
+      { view: "planetarium", target: { star: 11767 }, fov: 50, title: "Polaris: magnitude 2",
+        text: "The North Star is magnitude 2. Each step of one magnitude is about 2.5 times fainter, so Polaris is about 25 times fainter than Sirius." },
+      { view: "planetarium", target: { dso: "M45" }, fov: 15, title: "The faintest you can see",
+        text: "From a dark place your eyes reach about magnitude 6, the faint members of the Pleiades. The stars on this map go down to magnitude 12, about 250 times fainter than that." },
+    ],
+    check: { prompt: "Which looks brighter: a magnitude 1 star or a magnitude 4 star?", choices: ["Magnitude 1", "Magnitude 4", "They look the same"], answer: 0,
+      explain: "Smaller numbers are brighter. Three magnitudes is about 16 times brighter." },
+  },
+  {
+    id: "lesson-colour", title: "Why stars have colours", blurb: "Red, yellow, blue: a star's colour is its temperature",
+    steps: [
+      { view: "planetarium", target: { star: 27989 }, fov: 40, title: "Betelgeuse: red, about 3,300 °C",
+        text: "Hot things glow, and the hotter they are, the bluer the glow. Betelgeuse is one of the coolest bright stars, so it looks orange-red." },
+      { view: "planetarium", target: { star: 24608 }, fov: 40, title: "Capella: yellow, like the Sun",
+        text: "Capella is a pair of yellow giant stars with surfaces of about 4,700 and 5,500 °C, much like the Sun's 5,500 °C." },
+      { view: "planetarium", target: { star: 24436 }, fov: 40, title: "Rigel: blue-white, nearly 12,000 °C",
+        text: "Rigel is twice as hot as the Sun and glows blue-white. Look at Orion on a clear night and you can see Betelgeuse and Rigel are different colours." },
+    ],
+    check: { prompt: "Which star is hottest?", choices: ["A red star", "A yellow star", "A blue star"], answer: 2,
+      explain: "Blue stars are the hottest and red ones the coolest, the same way a flame or a stove ring glows." },
+  },
+  {
+    id: "lesson-distance", title: "How far is a light-year?", blurb: "Distances so big that light takes years",
+    steps: [
+      { view: "space", target: { fly: 71683 }, title: "Alpha Centauri: 4.4 light-years",
+        text: "A light-year is how far light travels in a year: about 9.5 trillion kilometres. The nearest stars beyond the Sun are 4.4 light-years away." },
+      { view: "space", target: { fly: 91262 }, title: "Vega: 25 light-years",
+        text: "So the light you see from Vega tonight left it 25 years ago. Every star you see is a message from the past." },
+      { view: "space", target: { fly: "sun" }, title: "How Gaia measures it",
+        text: "Gaia measured these distances by parallax: watching each star shift slightly as Earth goes round the Sun. The nearer the star, the bigger the shift." },
+    ],
+    check: { prompt: "A star is 100 light-years away. The light you see from it left…", choices: ["100 years ago", "100 days ago", "Just now"], answer: 0,
+      explain: "Light takes a year to cross each light-year, so you are seeing the star as it was 100 years ago." },
+  },
+  {
+    id: "lesson-north", title: "Finding north by the stars", blurb: "Use the Plough to find the Pole Star",
+    steps: [
+      { view: "planetarium", target: { look: [165, 56] }, fov: 60, title: "The Plough",
+        text: "Seven bright stars in Ursa Major make the Plough, also called the Big Dipper. In India it is the Saptarishi, the seven sages." },
+      { view: "planetarium", target: { star: 54061 }, fov: 50, title: "The pointer stars",
+        text: "The two stars at the end of the Plough's bowl, Merak and Dubhe, point the way. Follow the line from Merak through Dubhe about five times their distance apart." },
+      { view: "planetarium", target: { star: 11767 }, fov: 50, title: "Polaris, the North Star",
+        text: "You land on Polaris. It sits almost above Earth's North Pole, so it stays still while the sky turns, and the ground below it is north." },
+    ],
+    check: { prompt: "Which star barely moves as the sky turns during the night?", choices: ["Sirius", "Polaris", "Betelgeuse"], answer: 1,
+      explain: "Polaris lies almost on the line of Earth's axis, so the whole sky seems to turn around it." },
+  },
+];
+
 /** Steps through a tour; the app does the camera work in `onStep`. */
 export class TourPlayer {
   tour: Tour | null = null;
@@ -76,26 +133,27 @@ export class TourPlayer {
   playing = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private onStep: (s: TourStep, i: number, t: Tour) => void, private onEnd: () => void,
+  constructor(private onStep: (s: TourStep, i: number, t: Tour) => void, private onEnd: (finished: boolean, t: Tour) => void,
               public secondsPerStep = 9) {}
 
   start(id: string): boolean {
-    const t = TOURS.find((x) => x.id === id);
+    const t = TOURS.find((x) => x.id === id) ?? LESSONS.find((x) => x.id === id);
     if (!t) return false;
     this.tour = t; this.step = 0; this.playing = true;
     this.show();
     return true;
   }
 
-  next(): void { if (!this.tour) return; if (this.step >= this.tour.steps.length - 1) { this.stop(); return; } this.step++; this.show(); }
+  next(): void { if (!this.tour) return; if (this.step >= this.tour.steps.length - 1) { this.stop(true); return; } this.step++; this.show(); }
   back(): void { if (!this.tour || this.step === 0) return; this.step--; this.show(); }
   toggle(): void { this.playing = !this.playing; this.schedule(); }
 
-  stop(): void {
+  /** End the tour; `finished` when it ran to the last stop rather than being left early. */
+  stop(finished = false): void {
     this.clear();
     const was = this.tour;
     this.tour = null; this.playing = false; this.step = 0;
-    if (was) this.onEnd();
+    if (was) this.onEnd(finished, was);
   }
 
   private show(): void {
