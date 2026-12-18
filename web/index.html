@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#05080c" />
+  <meta name="description" content="An interactive star map built from ESA's Gaia catalogue." />
+  <title>StarMap</title>
+  <meta name="claude:search" content="An interactive star map in the browser, like a small planetarium app. Drag and zoom an all-sky chart, switch to a planetarium or tonight's sky for a chosen place and time, search stars and planets, click a star for its details, and run time forward along stellar proper motion. Dark night-sky look with constellation lines and a red night-vision mode." />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Michroma&family=DM+Mono:wght@400;500&display=swap" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <canvas id="overlay"></canvas>
+
+  <header class="topbar">
+    <div class="brand"><svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><defs><radialGradient id="lg-star" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#ffe3a3"/><stop offset="1" stop-color="#ffb84d"/></radialGradient></defs><circle class="ring" cx="32" cy="32" r="24" fill="none" stroke-width="2.6"/><path class="ticks" d="M32 4v5M32 55v5M4 32h5M55 32h5" stroke-width="2.2" stroke-linecap="round"/><path class="star" d="M32 12 36 28 52 32 36 36 32 52 28 36 12 32 28 28Z" fill="url(#lg-star)"/><circle class="moon" cx="49" cy="15" r="3.2"/></svg><span class="name">StarMap</span></div>
+    <div class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+      <input id="search" type="search" placeholder="Search stars, planets, Messier objects…" autocomplete="off" spellcheck="false" aria-label="Search" />
+      <kbd class="slash" aria-hidden="true">/</kbd>
+      <ul id="results" role="listbox" hidden></ul>
+    </div>
+    <button id="find" class="find-btn" title="Find stars by brightness, distance, type and motion (f)"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Find stars</span></button>
+    <div class="place-chips horizon-only">
+      <button id="place-btn" class="chip" aria-expanded="false" aria-controls="placepanel"><span id="place-text">Vellore</span></button>
+      <button id="whatsup" class="chip accent">What's up tonight?</button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="Views and tools">
+    <div class="views" role="tablist" aria-label="View">
+      <button data-view="map" role="tab"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="6.5"/><path d="M12 5.5v13M2.5 12h19M6 7.3c1.5 3 1.5 6.4 0 9.4M18 7.3c-1.5 3-1.5 6.4 0 9.4"/></svg><span>Sky map</span></button>
+      <button data-view="planetarium" role="tab"><svg viewBox="0 0 24 24"><path d="M3 19h18M5 19a7 7 0 0 1 14 0"/><circle cx="9" cy="13" r=".6"/><circle cx="13.5" cy="10.5" r=".6"/><circle cx="15.5" cy="14.5" r=".6"/></svg><span>Planetarium</span></button>
+      <button data-view="horizon" role="tab"><svg viewBox="0 0 24 24"><path d="M2 18h20M5 21h14"/><path d="M15.5 4.5a5 5 0 1 0 4 7.5 4 4 0 0 1-4-7.5z"/></svg><span>Tonight</span></button>
+      <button data-view="space" role="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-25 12 12)"/><circle cx="19" cy="7.5" r="1"/></svg><span>3D</span></button>
+      <button data-view="objects" role="tab"><svg viewBox="0 0 24 24"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/></svg><span>Objects</span></button>
+    </div>
+    <div class="tools">
+      <button id="tours-btn" aria-expanded="false" aria-controls="tourpanel" title="Guided tours"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span>Tours</span></button>
+      <button id="hunt-btn" title="Star hunt: a game"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg><span>Star hunt</span></button>
+      <button id="layers-btn" aria-expanded="false" aria-controls="layers" title="Layers (l)"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5z"/><path d="m2.5 12.5 9.5 5 9.5-5M2.5 16.5l9.5 5 9.5-5"/></svg><span>Layers</span></button>
+      <button id="time-btn" class="sky-only" aria-expanded="false" aria-controls="timepanel" title="Time travel (t)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Time</span></button>
+      <button data-toggle="red" class="desk-only" title="Red light for observing (r)"><svg viewBox="0 0 24 24"><path d="M9 2h6v4l-1.5 3v11a1.5 1.5 0 0 1-3 0V9L9 6z"/><path d="M12 12v3"/></svg><span>Red light</span></button>
+      <button id="help" class="desk-only" title="Help and shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></svg><span>Help</span></button>
+    </div>
+  </nav>
+
+  <div class="pop" id="layers" hidden>
+    <h3>Show on the sky</h3>
+    <button data-toggle="showLines" class="sky-only">Constellations</button>
+    <button data-toggle="showNames">Star names</button>
+    <button data-toggle="showDso" class="sky-only">Galaxies, clusters, nebulae</button>
+    <button data-toggle="showGaia" class="sky-only">Found by Gaia: black holes, planets</button>
+    <button data-toggle="showGrid" class="sky-only">Grid and celestial lines</button>
+    <button data-toggle="galactic" class="frame-only">Galactic coordinates</button>
+    <button data-toggle="red" class="phone-only">Red light (for observing)</button>
+    <button id="help-2" class="phone-only plain">Help and shortcuts</button>
+  </div>
+
+  <div class="pop wide" id="timepanel" hidden>
+    <div class="time-row">
+      <button id="play-back" aria-label="Play backwards in time" title="Into the past">◀</button>
+      <input id="travel" type="range" min="-100" max="100" value="0" step="any" aria-label="Time travel" />
+      <button id="play" aria-label="Play forwards in time" title="Into the future (space)">▶</button>
+    </div>
+    <div class="time-row">
+      <span id="travel-label" class="travel-label">Today</span>
+      <select id="speed" aria-label="Playback speed">
+        <option value="4">Slow</option>
+        <option value="12" selected>Normal</option>
+        <option value="30">Fast</option>
+      </select>
+      <button id="travel-reset" title="Back to today">Today</button>
+    </div>
+  </div>
+
+  <div class="pop" id="placepanel" hidden>
+    <h3>Where and when</h3>
+    <select id="city" aria-label="Place">
+      <option value="12.9165,79.1325">Vellore</option>
+      <option value="13.0827,80.2707">Chennai</option>
+      <option value="12.9716,77.5946">Bengaluru</option>
+      <option value="28.6139,77.2090">Delhi</option>
+      <option value="19.0760,72.8777">Mumbai</option>
+      <option value="geo">Use my location</option>
+    </select>
+    <input id="when" type="datetime-local" aria-label="Date and time" />
+    <div class="row2"><button id="now">Now</button><button id="tonight" title="Tonight at 9 pm">Tonight 9 pm</button></div>
+  </div>
+
+  <div id="banner" class="banner" hidden><span id="banner-text"></span><button id="banner-close" aria-label="Hide this notice">×</button></div>
+  <div id="status" class="status" role="status">Loading stars…</div>
+
+  <div class="pop" id="tourpanel" hidden>
+    <h3>Guided tours</h3>
+    <div id="tour-list"></div>
+  </div>
+
+  <section id="tourcard" class="card tourcard" hidden aria-live="polite">
+    <div class="card-top"><span id="tour-name"></span><span id="tour-count"></span></div>
+    <h2 id="tour-title"></h2>
+    <p id="tour-text"></p>
+    <div class="dots" id="tour-dots"></div>
+    <div class="card-actions">
+      <button id="tour-back" aria-label="Previous stop">◀</button>
+      <button id="tour-play" aria-label="Pause">❚❚</button>
+      <button id="tour-next" class="primary">Next ▶</button>
+      <button id="tour-exit" class="ghost" aria-label="End the tour">✕</button>
+    </div>
+  </section>
+
+  <section id="huntcard" class="card huntcard" hidden aria-live="polite">
+    <div class="card-top"><span id="hunt-round"></span><span id="hunt-score"></span></div>
+    <h2 id="hunt-prompt"></h2>
+    <p id="hunt-msg">Tap the star on the sky.</p>
+    <div class="card-actions">
+      <button id="hunt-hint">Hint</button>
+      <button id="hunt-skip">Skip</button>
+      <button id="hunt-exit" class="ghost" aria-label="Stop playing">✕</button>
+    </div>
+  </section>
+
+  <aside id="details" class="details" hidden aria-live="polite">
+    <button class="close" id="close-details" aria-label="Close details">×</button>
+    <div id="details-media" hidden>
+      <canvas class="depict" aria-hidden="true"></canvas>
+      <div class="depict-label"></div>
+    </div>
+    <div id="details-body"></div>
+    <figure id="wiki" hidden>
+      <img alt="" loading="lazy" referrerpolicy="no-referrer" />
+      <figcaption></figcaption>
+      <a target="_blank" rel="noopener">Read more on Wikipedia ↗</a>
+      <small>From Wikipedia, CC BY-SA.</small>
+    </figure>
+  </aside>
+
+
+  <div class="space-hud" id="space-hud" hidden><span></span><button id="home">Back to the Sun</button></div>
+  <div class="hint" id="space-hint">Every star within 50 parsecs (163 light-years) of the Sun. Drag to turn, scroll or pinch to zoom.</div>
+
+  <noscript><p class="fallback">StarMap needs JavaScript.</p></noscript>
+  <script type="module" src="./src/app.ts"></script>
+</body>
+</html>

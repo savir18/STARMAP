@@ -1,0 +1,322 @@
+// Headless check: loads the built site, exercises the UI, saves screenshots, fails on console errors.
+// Usage: node scripts/shots.mjs http://localhost:4173 out-dir
+import puppeteer from "puppeteer-core";
+import { mkdirSync } from "node:fs";
+
+const [url = "http://localhost:4173", out = "shots"] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const browser = await puppeteer.launch({
+  executablePath: process.env.CHROME ?? "/usr/bin/google-chrome",
+  args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+const errors = [];
+const page = await browser.newPage();
+// Requests to Wikipedia may be blocked where this runs; those are not the site's errors.
+page.on("console", (m) => { if (m.type() === "error" && !/wikipedia\.org|wikimedia\.org/.test(m.location()?.url ?? "")) errors.push(m.text()); });
+page.on("pageerror", (e) => errors.push(String(e)));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); };
+
+async function run(width, height, prefix) {
+  await page.setViewport({ width, height, deviceScaleFactor: 1 });
+  await page.goto(url, { waitUntil: "networkidle0" });
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(url, { waitUntil: "networkidle0" });
+  await page.waitForFunction(() => document.querySelector("#status")?.textContent === "", { timeout: 20000 });
+  await wait(500);
+  await page.screenshot({ path: `${out}/${prefix}-1-map.png` });
+
+  await page.click("#search");
+  await page.type("#search", "sirius");
+  await wait(200);
+  const firstHit = await page.$eval("#results li", (li) => li.textContent);
+  check(`${prefix}: search finds Sirius`, /Sirius/.test(firstHit ?? ""), firstHit);
+  await page.keyboard.press("Enter");
+  await wait(400);
+  const title = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: details open for Sirius`, title === "Sirius", title);
+  const depict = await page.$eval("#details-media .depict-label", (e) => e.textContent).catch(() => null);
+  check(`${prefix}: Sirius shown as a white main-sequence star`, /main-sequence/.test(depict ?? ""), depict);
+  await page.screenshot({ path: `${out}/${prefix}-2-sirius.png` });
+
+  await page.click('[data-view="planetarium"]');
+  await wait(400);
+  await page.screenshot({ path: `${out}/${prefix}-3-planetarium.png` });
+
+  await page.click("#close-details").catch(() => {});
+  await page.click("#find");
+  await page.waitForSelector('.finder:not([hidden]) [data-preset="0"]', { visible: true, timeout: 3000 }).catch(async () => {
+    console.log("finder state:", await page.evaluate(() => [document.querySelector(".finder")?.hidden, document.body.className]));
+  });
+  await page.click('[data-preset="0"]');
+  await wait(400);
+  const count = await page.$eval(".finder .count", (e) => e.textContent);
+  const first = await page.$eval(".finder .results li span", (e) => e.textContent).catch(() => null);
+  check(`${prefix}: find nearest stars`, /match/.test(count ?? "") && !!first, `${count}; first ${first}`);
+  await page.screenshot({ path: `${out}/${prefix}-3a-finder.png` });
+  await page.click(".finder .results li button");
+  await wait(400);
+  const pickedResult = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: picking a result opens it`, pickedResult === first, pickedResult);
+  await page.click(".finder .close");
+
+  await page.click("#search", { clickCount: 3 });
+  await page.type("#search", "jupiter");
+  await wait(200);
+  await page.keyboard.press("Enter");
+  await wait(400);
+  const planet = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: search finds Jupiter`, planet === "Jupiter", planet);
+  await page.screenshot({ path: `${out}/${prefix}-3b-jupiter.png` });
+
+  await page.click("#search", { clickCount: 3 });
+  await page.type("#search", "M42");
+  await wait(200);
+  await page.keyboard.press("Enter");
+  await wait(400);
+  const neb = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: search finds the Orion Nebula (M42)`, neb === "Orion Nebula", neb);
+  await page.screenshot({ path: `${out}/${prefix}-3c-m42.png` });
+
+  await page.click('[data-view="horizon"]');
+  await page.click("#close-details").catch(() => {});
+  await page.click("#place-btn");
+  check(`${prefix}: place chip opens where-and-when`, await page.$eval("#placepanel", (e) => !e.hidden));
+  await page.click("#tonight");
+  await page.keyboard.press("Escape");
+  await wait(500);
+  await page.screenshot({ path: `${out}/${prefix}-4-tonight.png` });
+  await page.click("#whatsup");
+  await wait(600);
+  const wu = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: what's up tonight`, /^Tonight from Vellore/.test(wu ?? ""), wu);
+  await page.screenshot({ path: `${out}/${prefix}-4b-whatsup.png` });
+
+  await page.click("#close-details").catch(() => {});
+  await page.evaluate(() => document.querySelector('.rail [data-toggle="red"]').click());
+  await wait(300);
+  const red = await page.evaluate(() => document.body.classList.contains("red"));
+  check(`${prefix}: red light on`, red);
+  await page.screenshot({ path: `${out}/${prefix}-5-red.png` });
+  await page.reload({ waitUntil: "networkidle0" });
+  await wait(500);
+  check(`${prefix}: red light remembered after reload`, await page.evaluate(() => document.body.classList.contains("red")));
+  await page.evaluate(() => document.querySelector('.rail [data-toggle="red"]').click());
+
+  await page.click("#layers-btn");
+  const layersOpen = await page.$eval("#layers", (e) => !e.hidden);
+  check(`${prefix}: layers panel opens`, layersOpen);
+  await page.screenshot({ path: `${out}/${prefix}-5b-layers.png` });
+  await page.click("#layers-btn");
+
+  await page.click('[data-view="map"]');
+  await page.evaluate(() => {
+    const r = document.querySelector("#travel");
+    r.value = "100"; r.dispatchEvent(new Event("input"));
+  });
+  await wait(400);
+  const label = await page.$eval("#travel-label", (e) => e.textContent);
+  check(`${prefix}: time travel label`, /\+100,000 yr/.test(label ?? ""), label);
+  const arcturus = await page.evaluate(() => window.starmap.starScreen("Arcturus"));
+  if (arcturus) {
+    await page.mouse.click(arcturus.x, arcturus.y);
+    await wait(300);
+  }
+  const moved = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: clicking a star after time travel finds it where it moved`, moved === "Arcturus", `${moved}`);
+  await page.screenshot({ path: `${out}/${prefix}-6-future.png` });
+  const timeBtnText = await page.$eval("#time-btn", (b) => b.title);
+  check(`${prefix}: time travel shows on its button`, /100,000/.test(timeBtnText ?? ""), timeBtnText);
+  await page.click("#close-details").catch(() => {});
+  await page.click("#time-btn");
+  await page.click("#travel-reset");
+  // regression: after playing to the end, the slider must still move by hand
+  await page.select("#speed", "30");
+  await page.click("#play");
+  await page.waitForFunction(() => /100,000/.test(document.querySelector("#travel-label").textContent), { timeout: 15000 }).catch(() => {});
+  await wait(300);
+  const box = await page.$eval("#travel", (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  await page.mouse.click(box.x + box.w * 0.25, box.y + box.h / 2);
+  await wait(300);
+  const afterDrag = await page.$eval("#travel-label", (e) => e.textContent);
+  check(`${prefix}: slider moves by hand after playing to the end`, /−/.test(afterDrag ?? ""), afterDrag);
+  await page.click("#travel-reset");
+  await page.click("#time-btn");
+
+  // click picking: click where Sirius is drawn
+  await page.click('[data-view="planetarium"]');
+  await page.click("#close-details").catch(() => {});
+  await page.evaluate(() => window.starmap.cam.lookAtRaDec(101.287, -16.716));
+  await wait(300);
+  await page.mouse.click(width / 2, height / 2);
+  await wait(300);
+  const picked = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: clicking a star selects it`, picked === "Sirius", picked);
+  const locTitle = await page.$eval("#locator .loc-text b", (e) => e.textContent).catch(() => null);
+  check(`${prefix}: locator names where the view points`, /Looking at (Canis Major|Big Dog|Great Dog)/i.test(locTitle ?? ""), locTitle);
+
+  await page.evaluate(() => { window.starmap.cam.fovDeg = 15; window.starmap.redraw(); });
+  await page.waitForFunction(() => window.starmap.gmax > 8, { timeout: 15000 }).catch(() => {});
+  const gmax = await page.evaluate(() => window.starmap.gmax);
+  await wait(400);
+  const still = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: zooming in loads fainter stars and keeps the selection`, gmax > 8 && still === "Sirius", `gmax ${gmax}, ${still}`);
+  await page.screenshot({ path: `${out}/${prefix}-7-deep.png` });
+
+  await page.click('[data-view="space"]');
+  await page.waitForFunction(() => window.starmap.nearCount > 0, { timeout: 15000 }).catch(() => {});
+  await wait(500);
+  const nearCount = await page.evaluate(() => window.starmap.nearCount);
+  check(`${prefix}: 3D view loads nearby stars`, nearCount > 1000, `${nearCount}`);
+  await page.screenshot({ path: `${out}/${prefix}-8-space.png` });
+  await page.click("#search", { clickCount: 3 });
+  await page.type("#search", "sirius");
+  await wait(200);
+  await page.keyboard.press("Enter");
+  await wait(400);
+  const nearTitle = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: search selects Sirius in 3D`, nearTitle === "Sirius", nearTitle);
+  await page.click(".details .fly");
+  await wait(1200);
+  await page.screenshot({ path: `${out}/${prefix}-9b-warp.png` });
+  await page.waitForFunction(() => !window.starmap.flying, { timeout: 15000 }).catch(() => {});
+  await wait(400);
+  const hud = await page.$eval("#space-hud span", (e) => e.textContent).catch(() => null);
+  check(`${prefix}: fly to Sirius`, /At Sirius, 8\.6 light-years/.test(hud ?? ""), hud);
+  const loc3d = await page.$eval("#locator .loc-text", (e) => e.textContent).catch(() => null);
+  check(`${prefix}: 3D locator says where you are`, /At Sirius.*8\.6 light-years from the Sun/.test(loc3d ?? ""), loc3d);
+  check(`${prefix}: no "Fly here" once there`, !(await page.$(".details .fly")));
+  await page.screenshot({ path: `${out}/${prefix}-9c-at-sirius.png` });
+  await page.click("#home");
+  await page.waitForFunction(() => !window.starmap.flying, { timeout: 15000 }).catch(() => {});
+  await page.screenshot({ path: `${out}/${prefix}-9-space-sirius.png` });
+  await page.click('[data-view="map"]');
+
+  // learning: light-travel fact, star-types chart, tap-to-explain
+  await page.click("#search", { clickCount: 3 });
+  await page.type("#search", "sirius");
+  await wait(200);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => !window.starmap.slewing, { timeout: 5000 }).catch(() => {});
+  const light = await page.$eval(".details .light", (e) => e.textContent).catch(() => null);
+  check(`${prefix}: says when Sirius's light left`, /left it in 2017/.test(light ?? ""), light);
+  check(`${prefix}: star-types chart shown`, !!(await page.$(".details .hr canvas")));
+  await page.click('.details .term[data-term="distance"]');
+  await wait(250);
+  const explain = await page.$eval('.details .explain[data-for="distance"]', (e) => !e.hidden && e.textContent).catch(() => null);
+  check(`${prefix}: tapping a fact explains it`, /light-year is how far/.test(explain || ""), explain);
+  await page.evaluate(() => document.querySelector(".details .hr")?.scrollIntoView());
+  await wait(300);
+  await page.screenshot({ path: `${out}/${prefix}-10-learn.png` });
+  await page.click("#close-details");
+
+  // Gaia's measurements and discoveries
+  for (const [q, want, re] of [["schedar", "Schedar", /Temperature \(Gaia\)/], ["gaia bh3", "Gaia BH3", /Black hole mass/]]) {
+    await page.click("#search", { clickCount: 3 });
+    await page.type("#search", q);
+    await wait(250);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => !window.starmap.slewing, { timeout: 5000 }).catch(() => {});
+    await wait(700);
+    const h = await page.$eval("#details h2", (e) => e.textContent).catch(() => null);
+    const body = await page.$eval("#details-body", (e) => e.textContent).catch(() => "");
+    check(`${prefix}: ${want} shows Gaia data`, h === want && re.test(body ?? ""), `${h}`);
+    await page.screenshot({ path: `${out}/${prefix}-10b-${q.replace(/ /g, "")}.png` });
+  }
+  await page.click("#close-details");
+
+  // guided tour
+  await page.click("#tours-btn");
+  await wait(250);
+  await page.click('[data-tour="highlights"]');
+  await wait(600);
+  const t1 = await page.$eval("#tour-title", (e) => e.textContent);
+  check(`${prefix}: tour starts`, t1 === "Orion, the hunter", t1);
+  await page.click("#tour-play"); // pause auto-play
+  await page.click("#tour-next");
+  await page.waitForFunction(() => !window.starmap.slewing, { timeout: 5000 }).catch(() => {});
+  await wait(300);
+  const t2 = await page.$eval("#tour-title", (e) => e.textContent);
+  const ring = await page.evaluate(() => window.starmap.selected >= 0);
+  check(`${prefix}: tour moves to Betelgeuse and marks it`, t2 === "Betelgeuse" && ring, `${t2}, marked ${ring}`);
+  await page.screenshot({ path: `${out}/${prefix}-11-tour.png` });
+  await page.click("#tour-exit");
+  check(`${prefix}: tour ends`, await page.$eval("#tourcard", (e) => e.hidden));
+
+  // star hunt
+  await page.click("#hunt-btn");
+  await wait(500);
+  const target = await page.evaluate(() => window.starmap.huntTarget);
+  check(`${prefix}: star hunt asks for a star`, !!target, target);
+  await page.screenshot({ path: `${out}/${prefix}-12-hunt.png` });
+  const at = await page.evaluate((n) => window.starmap.starScreen(n), target);
+  if (at) await page.mouse.click(at.x, at.y);
+  await wait(300);
+  const right = await page.$eval("#huntcard", (e) => e.classList.contains("right"));
+  const msg = await page.$eval("#hunt-msg", (e) => e.textContent);
+  check(`${prefix}: finding the star scores`, right && /^Yes!/.test(msg ?? ""), `${target} at ${JSON.stringify(at)}: ${msg}`);
+  await page.screenshot({ path: `${out}/${prefix}-12b-hunt-right.png` });
+  await page.click("#hunt-exit");
+  // objects in 3D
+  await page.click('[data-view="objects"]');
+  await wait(500);
+  const cards = await page.$$eval(".ov-card", (c) => c.length);
+  check(`${prefix}: objects gallery lists famous objects`, cards >= 15, `${cards}`);
+  await page.screenshot({ path: `${out}/${prefix}-13-objects.png` });
+  await page.click('.ov-card[data-id="betelgeuse"]');
+  await wait(1500);
+  const ovTitle = await page.$eval(".ov-info h2", (e) => e.textContent);
+  check(`${prefix}: Betelgeuse opens in 3D`, ovTitle === "Betelgeuse", ovTitle);
+  await page.screenshot({ path: `${out}/${prefix}-13b-betelgeuse-3d.png` });
+  for (const id of ["algol", "pleiades", "m42", "m31", "trappist1", "sgra", "gaiabh3", "mira", "hyades", "m16", "etacar", "m104"]) {
+    await page.click(".ov-back");
+    await wait(200);
+    await page.click(`.ov-card[data-id="${id}"]`);
+    await wait(1500);
+    await page.screenshot({ path: `${out}/${prefix}-13c-${id}.png` });
+  }
+  const note = await page.$eval(".ov-info .note", (e) => e.textContent);
+  await page.click(".ov-back"); await wait(200);
+  await page.click('.ov-card[data-id="pleiades"]'); await wait(1200);
+  const pnote = await page.$eval(".ov-info .note", (e) => e.textContent);
+  check(`${prefix}: Pleiades built from Gaia members`, /member stars placed in 3D from Gaia/.test(pnote ?? ""), pnote);
+  await page.click(".ov-sky");
+  await page.waitForFunction(() => !window.starmap.slewing, { timeout: 5000 }).catch(() => {});
+  await wait(400);
+  const skyTitle = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+  check(`${prefix}: "Show it in the sky" goes to the Pleiades`, /Pleiades/.test(skyTitle ?? ""), `${skyTitle} (${note})`);
+  check(`${prefix}: details show a 3D model`, !!(await page.$("#details-media.is3d")));
+  await page.screenshot({ path: `${out}/${prefix}-13d-pleiades-sky.png` });
+  check(`${prefix}: star names come back after the game`, await page.evaluate(() => JSON.parse(localStorage.getItem("starmap.settings") || "{}").showNames !== false));
+}
+
+await run(1280, 800, "desktop");
+
+// links to views, help, and offline use (desktop size)
+const errorsBefore = [...errors];
+await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+await page.goto(`${url}#3d`, { waitUntil: "networkidle0" });
+await wait(800);
+check("link #3d opens the 3D view", await page.evaluate(() => document.body.classList.contains("mode-space")));
+await page.keyboard.press("?");
+await wait(200);
+check("? opens help", (await page.$eval("#details h2", (h) => h.textContent).catch(() => null)) === "Using StarMap");
+await page.goto(`${url}#tonight`, { waitUntil: "networkidle0" });
+await page.waitForFunction(() => navigator.serviceWorker?.controller, { timeout: 10000 }).catch(() => {});
+await page.reload({ waitUntil: "networkidle0" });       // fills the cache through the worker
+await wait(800);
+await page.setOfflineMode(true);
+await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {});
+await page.waitForFunction(() => window.starmap?.gmax > 0, { timeout: 15000 }).catch(() => {});
+const offlineOk = await page.evaluate(() => document.querySelector("#status")?.textContent === "" && window.starmap?.gmax > 0).catch(() => false);
+check("works offline after the first visit", offlineOk);
+await page.screenshot({ path: `${out}/offline.png` });
+await page.setOfflineMode(false);
+errors.length = 0; // failed requests while offline are expected
+errors.push(...errorsBefore);
+await run(390, 844, "phone");
+check("no console errors", errors.length === 0, errors.join(" | "));
+await browser.close();
+for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.name}${r.detail ? `  (${r.detail})` : ""}`);
+process.exit(results.every((r) => r.ok) ? 0 : 1);
