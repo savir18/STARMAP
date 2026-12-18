@@ -273,6 +273,8 @@ async function run(width, height, prefix) {
   const ring = await page.evaluate(() => window.starmap.selected >= 0);
   check(`${prefix}: tour moves to Betelgeuse and marks it`, t2 === "Betelgeuse" && ring, `${t2}, marked ${ring}`);
   await page.screenshot({ path: `${out}/${prefix}-11-tour.png` });
+  const cinematic = await page.evaluate(() => document.body.classList.contains("touring") && document.querySelector("#cine").classList.contains("spot"));
+  check(`${prefix}: tour is cinematic (letterbox and spotlight on the stop)`, cinematic);
   await page.click("#tour-exit");
   check(`${prefix}: tour ends`, await page.$eval("#tourcard", (e) => e.hidden));
 
@@ -308,6 +310,24 @@ async function run(width, height, prefix) {
     await wait(1500);
     await page.screenshot({ path: `${out}/${prefix}-13c-${id}.png` });
   }
+  // simulations
+  await page.click(".ov-back"); await wait(200);
+  await page.click('.ov-card[data-id="sim-collision"]'); await wait(1500);
+  await page.click(".ov-play").catch(() => {}); // pause if it started on its own
+  await page.$eval(".ov-scrub", (e) => { e.value = "420"; e.dispatchEvent(new Event("input")); });
+  await wait(600);
+  const simTime = await page.$eval(".ov-time", (e) => e.textContent);
+  check(`${prefix}: collision simulation scrubs to the first pass`, simTime === "+4.2 billion years", simTime);
+  await page.screenshot({ path: `${out}/${prefix}-13e-collision.png` });
+  await page.click(".ov-back"); await wait(200);
+  await page.click('.ov-card[data-id="sim-supernova"]'); await wait(1500);
+  await page.$eval(".ov-scrub", (e) => { e.value = "980"; e.dispatchEvent(new Event("input")); });
+  await wait(600);
+  const snCap = await page.$eval(".ov-sim-cap", (e) => e.textContent);
+  check(`${prefix}: supernova simulation ends with a neutron star`, /neutron star/.test(snCap ?? ""), snCap);
+  await page.screenshot({ path: `${out}/${prefix}-13f-supernova.png` });
+  await page.click(".ov-back"); await wait(200);
+  await page.click('.ov-card[data-id="m104"]'); await wait(1200);
   const note = await page.$eval(".ov-info .note", (e) => e.textContent);
   await page.click(".ov-back"); await wait(200);
   await page.click('.ov-card[data-id="pleiades"]'); await wait(1200);
