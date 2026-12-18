@@ -83,3 +83,15 @@ describe("larger Wikipedia pictures", () => {
     expect(await wikiImage("Z", 960, down)).toBeNull();
   });
 });
+
+describe("Wikipedia picture hosts", () => {
+  it("accepts pictures from Wikimedia's new thumbnail host as well as the old one", async () => {
+    const thumb = "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Orion.jpg/960px-Orion.jpg?utm_source=en.wikipedia.org";
+    const f = async () => ({ ok: true, json: async () => ({ query: { pages: [{ thumbnail: { source: thumb } }] } }) } as Response);
+    expect(await wikiImage("Orion Nebula (thumb host)", 960, f)).toBe(thumb);
+    const s = async () => ({ ok: true, json: async () => ({ type: "standard", title: "Vega", extract: "Vega is the brightest star in the northern constellation of Lyra.",
+      thumbnail: { source: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Vega.jpg/330px-Vega.jpg" }, content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Vega" } } }) } as Response);
+    const w = await fetchWiki(["Vega (thumb host)"], "star", s);
+    expect(w?.image).toBe("https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Vega.jpg/330px-Vega.jpg");
+  });
+});

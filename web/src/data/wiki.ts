@@ -27,6 +27,9 @@ export function wikiCandidates(s: WikiSubject, genitives: Record<string, string>
   return out;
 }
 
+/** Wikimedia's picture servers: the old upload host and the newer thumbnail host. */
+export const WIKIMEDIA_IMAGE = /^https:\/\/(upload|thumb)\.wikimedia\.org\//;
+
 export interface WikiSummary { title: string; extract: string; image: string | null; url: string }
 
 const cache = new Map<string, WikiSummary | null>();
@@ -54,7 +57,7 @@ export async function fetchWiki(candidates: string[], kind: "star" | "planet" | 
       if (!j || j.type === "disambiguation") continue;
       const about = `${j.description ?? ""} ${j.extract ?? ""}`;
       if (!ABOUT[kind].test(about)) continue;
-      const img = typeof j.thumbnail?.source === "string" && /^https:\/\/upload\.wikimedia\.org\//.test(j.thumbnail.source) ? j.thumbnail.source : null;
+      const img = typeof j.thumbnail?.source === "string" && WIKIMEDIA_IMAGE.test(j.thumbnail.source) ? j.thumbnail.source : null;
       found = {
         title: String(j.title ?? title), extract: String(j.extract ?? ""), image: img,
         url: typeof j.content_urls?.desktop?.page === "string" ? j.content_urls.desktop.page
@@ -87,7 +90,7 @@ export async function wikiImage(title: string, size: number, fetcher: Fetcher = 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const j: any = await r.json();
     const src = j?.query?.pages?.[0]?.thumbnail?.source;
-    const ok = typeof src === "string" && /^https:\/\/upload\.wikimedia\.org\//.test(src) ? src : null;
+    const ok = typeof src === "string" && WIKIMEDIA_IMAGE.test(src) ? src : null;
     imageCache.set(key, ok);
     return ok;
   } catch {
