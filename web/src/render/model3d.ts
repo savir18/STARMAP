@@ -340,19 +340,30 @@ const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[
 const norm = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+/**
+ * Start compiling a program without waiting for it: asking for the result straight away would stall the page
+ * until the driver finishes, and the volume shader is slow to compile on some GPUs. `checkProgram` waits.
+ */
 function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
   const p = gl.createProgram()!;
   for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
     const s = gl.createShader(type)!;
     gl.shaderSource(s, src);
     gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? "shader");
     gl.attachShader(p, s);
   }
-  gl.bindAttribLocation(p, 0, "corner"); // the shared quad uses slot 0 in every program
+  // fixed attribute slots, set before linking, so nothing has to ask the (maybe still compiling) program for them
+  for (const [name, slot] of Object.entries(ATTR)) gl.bindAttribLocation(p, slot, name);
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? "link");
   return p;
+}
+
+const ATTR = { corner: 0, pos: 1, col: 2, size: 3, xy: 4 } as const;
+
+function checkProgram(gl: WebGL2RenderingContext, p: WebGLProgram): void {
+  if (gl.getProgramParameter(p, gl.LINK_STATUS)) return;
+  const log = gl.getAttachedShaders(p)?.map((s) => gl.getShaderInfoLog(s)).filter(Boolean).join("\n");
+  throw new Error(log || gl.getProgramInfoLog(p) || "shader");
 }
 
 export interface ViewerOptions { interactive?: boolean; labels?: HTMLCanvasElement | null; red?: boolean }
@@ -395,23 +406,60 @@ export class ModelViewer {
     this.lineProg = compile(gl, LINE_VS, LINE_FS);
     this.volProg = compile(gl, VOLUME_VS, VOLUME_FS);
     this.photoProg = compile(gl, PHOTO_VS, PHOTO_FS);
+    this.ready = this.whenCompiled();
     this.quad = gl.createVertexArray()!;
     gl.bindVertexArray(this.quad);
     const qb = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, qb);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(this.sphereProg, "corner");
+    const loc = 0; // bound to slot 0 before linking, so no need to wait for the link to ask
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     this.lineVao = gl.createVertexArray()!;
     gl.bindVertexArray(this.lineVao);
     this.lineBuf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf);
-    const ll = gl.getAttribLocation(this.lineProg, "pos");
+    const ll = ATTR.pos;
     gl.enableVertexAttribArray(ll);
     gl.vertexAttribPointer(ll, 3, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
     if (opts.interactive) this.bindInput();
+  }
+
+  /** Resolves once the shaders are compiled (in the background where the browser can), after a warm-up draw. */
+  readonly ready: Promise<void>;
+  private isReady = false;
+
+  private whenCompiled(): Promise<void> {
+    const gl = this.gl;
+    const ext = gl.getExtension("KHR_parallel_shader_compile");
+    const progs = [this.sphereProg, this.pointProg, this.lineProg, this.volProg, this.photoProg];
+    const done = () => !ext || progs.every((p) => gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR));
+    return new Promise<void>((resolve, reject) => {
+      const poll = () => {
+        if (!done()) { requestAnimationFrame(poll); return; }
+        try {
+          progs.forEach((p) => checkProgram(gl, p));
+          this.warmUp();
+          this.isReady = true;
+          resolve();
+        } catch (e) { reject(e); }
+      };
+      // without the extension the first status check blocks, so leave it until the page is idle
+      if (ext) requestAnimationFrame(poll);
+      else (globalThis.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 50)))(poll);
+    });
+  }
+
+  /** One tiny draw with each full-screen program, so drivers that finish compiling on first use do it now. */
+  private warmUp(): void {
+    const gl = this.gl;
+    gl.viewport(0, 0, 1, 1);
+    gl.bindVertexArray(this.quad);
+    for (const p of [this.sphereProg, this.volProg]) { gl.useProgram(p); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    gl.bindVertexArray(null);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
   setScene(s: Scene): void {
@@ -420,6 +468,9 @@ export class ModelViewer {
     for (const r of this.rings) { gl.deleteVertexArray(r.vao); gl.deleteBuffer(r.buf); }
     this.clouds = []; this.rings = [];
     this.scene = s;
+    // ray-marched nebulae and galaxies start a little softer and sharpen within a second if the device keeps up
+    this.res = s.volume ? 0.6 : 1;
+    this.sinceRes = 0;
     this.dist = s.dist;
     this.pitch = ((s.pitch ?? 18) * Math.PI) / 180;
     this.yaw = 0.6;
@@ -432,7 +483,7 @@ export class ModelViewer {
         const b = gl.createBuffer()!;
         gl.bindBuffer(gl.ARRAY_BUFFER, b);
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-        const loc = gl.getAttribLocation(this.pointProg, name);
+        const loc = ATTR[name];
         gl.enableVertexAttribArray(loc);
         gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0);
         bufs.push(b);
@@ -451,7 +502,7 @@ export class ModelViewer {
       const b = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, pts, gl.STATIC_DRAW);
-      const loc = gl.getAttribLocation(this.lineProg, "pos");
+      const loc = ATTR.pos;
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
       this.rings.push({ vao, n: 129, rgb: r.rgb, buf: b });
@@ -482,7 +533,7 @@ export class ModelViewer {
           const pb = gl.createBuffer()!, ib = gl.createBuffer()!;
           gl.bindBuffer(gl.ARRAY_BUFFER, pb);
           gl.bufferData(gl.ARRAY_BUFFER, g.pos, gl.STATIC_DRAW);
-          const loc = gl.getAttribLocation(this.photoProg, "xy");
+          const loc = ATTR.xy;
           gl.enableVertexAttribArray(loc);
           gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
@@ -536,12 +587,12 @@ export class ModelViewer {
 
   draw(now = performance.now()): void {
     const s = this.scene, gl = this.gl, cv = this.canvas;
-    if (!s) return;
+    if (!s || !this.isReady) return;
     // keep the frame rate up on slower devices by drawing fewer pixels (the picture keeps all its detail, just softer)
     const gap = now - this.lastDraw;
     this.lastDraw = now;
     if (gap > 0 && gap < 250) this.frameMs = this.frameMs * 0.9 + gap * 0.1;
-    if (++this.sinceRes > 30) { this.sinceRes = 0; this.res = nextRes(this.res, this.frameMs); }
+    if (++this.sinceRes > 12) { this.sinceRes = 0; this.res = nextRes(this.res, this.frameMs); }
     // ray-marched volumes are costly per pixel: draw those scenes at most at 1.25× pixel density
     const dpr = Math.min(s.volume ? 1.25 : 2, globalThis.devicePixelRatio || 1) * this.res;
     const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
