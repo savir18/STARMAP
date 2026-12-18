@@ -54,29 +54,120 @@
     </div>
   </noscript>
   <section id="intro" class="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" hidden>
-    <div class="intro-frame">
-      <span class="ic tl" aria-hidden="true"></span><span class="ic tr" aria-hidden="true"></span><span class="ic bl" aria-hidden="true"></span><span class="ic br" aria-hidden="true"></span>
-      <div class="intro-top"><span>ESA GAIA DR4</span><span class="intro-status">LOADING STAR DATA…</span></div>
-      <svg viewBox="0 0 64 64" class="intro-logo" aria-hidden="true"><ellipse cx="32" cy="50" rx="21" ry="6" fill="none" class="lc" stroke-opacity=".55" stroke-width="2"/><path d="M11 50 32 16 53 50" fill="none" class="lc"  stroke-width="2.4" stroke-linejoin="round"/><circle cx="11" cy="50" r="3.8" class="lf"/><circle cx="53" cy="50" r="3.8" class="lf"/><path d="M32 4 35.3 11.7 43 15 35.3 18.3 32 26 28.7 18.3 21 15 28.7 11.7Z" class="star"/></svg>
-      <h1 id="intro-title" class="intro-title">StarMap</h1>
-      <p class="intro-tag">The real night sky, star by star. Three million stars measured by the Gaia space telescope, in your browser.</p>
-      <dl class="intro-stats">
-        <div><dt>Stars</dt><dd>3,052,326</dd></div>
-        <div><dt>Black holes</dt><dd>26</dd></div>
-        <div><dt>Planet candidates</dt><dd>9,586</dd></div>
-        <div><dt>Objects in 3D</dt><dd>31</dd></div>
-      </dl>
-      <button class="intro-launch" data-intro="launch">Launch star map <span aria-hidden="true">→</span></button>
-      <div class="intro-more" role="group" aria-label="Or start with">
-        <button data-intro="tonight">Tonight's sky</button>
-        <button data-intro="objects">Objects in 3D</button>
-        <button data-intro="tour">Guided tour</button>
-        <button data-intro="hunt">Star hunt game</button>
+    <div class="lp-boot" aria-live="polite">
+      <div class="lp-boot-top"><span>STARMAP — SKY ENGINE</span><span>ESA GAIA DR4</span></div>
+      <ol class="lp-steps">
+        <li data-step="fetch"><span>&gt; fetch gaia dr4 · brightest band</span><em></em><b>…</b></li>
+        <li data-step="index"><span>&gt; build sky index</span><em></em><b>…</b></li>
+        <li data-step="names"><span>&gt; load names and constellations</span><em></em><b>…</b></li>
+        <li data-step="place"><span>&gt; place you on earth</span><em></em><b>…</b></li>
+      </ol>
+      <div class="lp-boot-foot"><div><small>STARS ON THE MAP</small><div class="lp-count">0</div></div><small class="lp-boot-of">OF 3,052,326</small></div>
+      <div class="lp-bar"><i></i></div>
+    </div>
+    <div class="lp">
+      <header class="lp-nav">
+        <div class="lp-brand"><svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><ellipse cx="32" cy="50" rx="21" ry="6" fill="none" class="lc" stroke-opacity=".55" stroke-width="2"/><path d="M11 50 32 16 53 50" fill="none" class="lc" stroke-width="2.4" stroke-linejoin="round"/><circle cx="11" cy="50" r="3.8" class="lf"/><circle cx="53" cy="50" r="3.8" class="lf"/><path d="M32 4 35.3 11.7 43 15 35.3 18.3 32 26 28.7 18.3 21 15 28.7 11.7Z" class="star"/></svg><span>StarMap</span></div>
+        <nav aria-label="Sections"><a href="#lp-idea"><span>01</span> The idea</a><a href="#lp-data"><span>02</span> The data</a><a href="#lp-how"><span>03</span> How Gaia measures</a><a href="#lp-do"><span>04</span> Explore</a><a href="#lp-built"><span>05</span> Built with</a></nav>
+        <span class="intro-status">LOADING STAR DATA…</span>
+      </header>
+      <div class="lp-strip">
+        <div><b>StarMap</b><span>ESA Gaia DR4 sky</span></div>
+        <div><b>Your sky</b><span class="lp-place">…</span></div>
+        <div><b>Sidereal time</b><span class="lp-lst">…</span></div>
+        <div><b>Tonight</b><span class="lp-tonight">…</span></div>
       </div>
-      <div class="intro-foot">
-        <label class="intro-skipbox"><input type="checkbox" id="intro-skip" /> Go straight to the map next time</label>
-        <span>Data: ESA/Gaia/DPAC · Free and open source</span>
+      <div class="lp-hero">
+        <canvas class="lp-globe" aria-hidden="true"></canvas>
+        <div class="lp-hero-text">
+          <p class="lp-kicker"><i></i> [ 00 ] · 3,052,326 stars measured by Gaia</p>
+          <h1 id="intro-title" class="lp-h1"><span><span>The whole sky,</span></span><span><span>star by star.</span></span></h1>
+        </div>
+        <div class="lp-card">
+          <p>Every star the Gaia space telescope has pinned down, placed where it really is. Find tonight's sky over you, fly between the stars in 3D, and see what's out there.</p>
+          <button class="intro-launch" data-intro="launch">Launch star map <span aria-hidden="true">→</span></button>
+          <div class="intro-more" role="group" aria-label="Or start with">
+            <button data-intro="tonight">Tonight's sky</button><button data-intro="objects">Objects in 3D</button>
+            <button data-intro="tour">Guided tour</button><button data-intro="hunt">Star hunt</button>
+          </div>
+          <a class="lp-scroll" href="#lp-idea">Read the idea <span aria-hidden="true">↓</span></a>
+        </div>
       </div>
+      <div class="lp-ticker" aria-hidden="true"><div><span>Betelgeuse<i aria-hidden="true">✦</i></span><span>Sirius<i aria-hidden="true">✦</i></span><span>Andromeda Galaxy<i aria-hidden="true">✦</i></span><span>Pleiades<i aria-hidden="true">✦</i></span><span>Orion Nebula<i aria-hidden="true">✦</i></span><span>Gaia BH3<i aria-hidden="true">✦</i></span><span>Vega<i aria-hidden="true">✦</i></span><span>Crab Nebula<i aria-hidden="true">✦</i></span><span>Proxima Centauri<i aria-hidden="true">✦</i></span><span>Whirlpool Galaxy<i aria-hidden="true">✦</i></span><span>Eta Carinae<i aria-hidden="true">✦</i></span><span>Pillars of Creation<i aria-hidden="true">✦</i></span><span>Betelgeuse<i aria-hidden="true">✦</i></span><span>Sirius<i aria-hidden="true">✦</i></span><span>Andromeda Galaxy<i aria-hidden="true">✦</i></span><span>Pleiades<i aria-hidden="true">✦</i></span><span>Orion Nebula<i aria-hidden="true">✦</i></span><span>Gaia BH3<i aria-hidden="true">✦</i></span><span>Vega<i aria-hidden="true">✦</i></span><span>Crab Nebula<i aria-hidden="true">✦</i></span><span>Proxima Centauri<i aria-hidden="true">✦</i></span><span>Whirlpool Galaxy<i aria-hidden="true">✦</i></span><span>Eta Carinae<i aria-hidden="true">✦</i></span><span>Pillars of Creation<i aria-hidden="true">✦</i></span></div></div>
+
+      <section id="lp-idea" class="lp-sec">
+        <p class="lp-label">[ 01 / 05 ] · The idea</p>
+        <h2 class="lp-h2 rv">A map of the sky made from measurements, not drawings.</h2>
+        <div class="lp-cols rv">
+          <p>Most star maps show a few thousand bright stars, drawn where they appear from Earth. StarMap starts from the measurements instead: the position, distance, colour and motion that ESA's Gaia space telescope recorded for each star.</p>
+          <p>So every one of the three million stars here sits where it really is in space. That is what lets you see tonight's sky from your own place, step off Earth and fly between the stars, or wind the sky 100,000 years forward and watch the constellations drift apart.<button class="lp-hidden" data-hidden="1" aria-label="Hidden star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 13.8 10.2 21 12 13.8 13.8 12 21 10.2 13.8 3 12 10.2 10.2Z"/></svg></button></p>
+        </div>
+      </section>
+
+      <section id="lp-data" class="lp-sec">
+        <p class="lp-label">[ 02 / 05 ] · The data</p>
+        <h2 class="lp-h2 rv">One spacecraft, three million stars.</h2>
+        <dl class="lp-stats rv">
+          <div><dt>Stars on the map</dt><dd>3,052,326</dd><span>Gaia DR4, down to magnitude 12</span></div>
+          <div><dt>Black holes</dt><dd>26</dd><span>found by the wobble of their companion stars</span></div>
+          <div><dt>Planet candidates</dt><dd>9,586</dd><span>from Gaia's measurements, 14 already confirmed</span></div>
+          <div><dt>Stars with a profile</dt><dd>11,811</dd><span>temperature, size, mass and age from Gaia</span></div>
+          <div><dt>Hipparcos matches</dt><dd>117,607</dd><span>so the bright stars keep their familiar names</span></div>
+          <div><dt>Famous objects in 3D</dt><dd>31</dd><span>stars, clusters, nebulae and galaxies</span></div>
+        </dl>
+        <p class="lp-note rv">Gaia's fourth data release came out in December 2026. The very brightest stars are too bright for Gaia to measure well, so for those StarMap uses the earlier Hipparcos catalogue.</p>
+      </section>
+
+      <section id="lp-how" class="lp-sec lp-how">
+        <p class="lp-label">[ 03 / 05 ] · How Gaia measures a star</p>
+        <div class="lp-how-grid">
+          <div>
+            <h2 class="lp-h2 rv">Look from two places. Measure the shift.</h2>
+            <p class="rv">Hold a finger up and close one eye, then the other: the finger jumps against the background. Gaia does the same with stars, looking at each one from opposite sides of Earth's orbit, six months apart.</p>
+            <p class="rv">The nearer the star, the bigger the jump. Even for a star 100 light-years away it is only about 0.03 arcseconds, the width of a coin seen from 150 kilometres. Measuring that shift, the parallax, gives the distance. The StarMap logo is this picture.<button class="lp-hidden" data-hidden="2" aria-label="Hidden star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 13.8 10.2 21 12 13.8 13.8 12 21 10.2 13.8 3 12 10.2 10.2Z"/></svg></button></p>
+          </div>
+          <svg class="lp-diagram rv" viewBox="0 0 400 320" role="img" aria-label="Diagram: Earth seen at two points of its orbit around the Sun, six months apart, with lines of sight meeting at a distant star">
+            <ellipse cx="200" cy="250" rx="150" ry="40" class="d-orbit"/>
+            <circle cx="200" cy="250" r="9" class="d-sun"/>
+            <path d="M50 250 200 40 350 250" class="d-sight"/>
+            <path d="M184 62a22 22 0 0 0 32 0" class="d-angle"/>
+            <circle cx="50" cy="250" r="7" class="d-earth"/><circle cx="350" cy="250" r="7" class="d-earth"/>
+            <path d="M200 22 204.5 35.5 218 40 204.5 44.5 200 58 195.5 44.5 182 40 195.5 35.5Z" class="d-star"/>
+            <text x="50" y="282" text-anchor="middle">January</text><text x="350" y="282" text-anchor="middle">July</text>
+            <text x="200" y="285" text-anchor="middle">Sun</text><text x="228" y="80">parallax</text>
+          </svg>
+        </div>
+      </section>
+
+      <section id="lp-do" class="lp-sec">
+        <p class="lp-label">[ 04 / 05 ] · Explore</p>
+        <h2 class="lp-h2 rv">Eight ways in.</h2>
+        <ol class="lp-feats rv"><li><button data-intro="map"><span class="lp-n">01</span><b>Sky map</b><span class="lp-d">The whole sky on one page, with constellations, the Milky Way and every star Gaia measured down to magnitude 12.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tonight"><span class="lp-n">02</span><b>Tonight's sky</b><span class="lp-d">Your own horizon, for your place and time, with what's worth looking at after dark.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="space"><span class="lp-n">03</span><b>3D neighbourhood</b><span class="lp-d">Leave Earth and fly among the stars within 160 light-years, placed by their measured distances.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="objects"><span class="lp-n">04</span><b>Objects in 3D</b><span class="lp-d">Thirty-one famous stars, clusters, nebulae and galaxies as models you can turn, beside their real photographs.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="time"><span class="lp-n">05</span><b>Time travel</b><span class="lp-d">Run the sky 100,000 years forward or back and watch the constellations drift apart.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tour"><span class="lp-n">06</span><b>Guided tours</b><span class="lp-d">Short flights through the sky's highlights, our stellar neighbours and the life of a star.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="hunt"><span class="lp-n">07</span><b>Star hunt</b><span class="lp-d">A game: find the named star on the map before you run out of hints.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="find"><span class="lp-n">08</span><b>Find stars</b><span class="lp-d">Filter three million stars by brightness, distance, colour and motion.</span><span class="lp-go" aria-hidden="true">→</span></button></li></ol>
+      </section>
+
+      <section id="lp-built" class="lp-sec">
+        <p class="lp-label">[ 05 / 05 ] · Built with</p>
+        <h2 class="lp-h2 rv">Open data, open code, nothing tracked.</h2>
+        <div class="lp-built rv">
+          <dl>
+            <div><dt>Data</dt><dd>ESA Gaia DR4 and Hipparcos, cleaned by a Python pipeline (pandas, PyArrow).</dd></div>
+            <div><dt>Drawing</dt><dd>TypeScript and raw WebGL 2: the sky, the 3D space and the ray-marched nebulae.</dd></div>
+            <div><dt>Sky maths</dt><dd>astronomy-engine for the Sun, Moon and planets; constellation lines from d3-celestial.</dd></div>
+            <div><dt>Photos</dt><dd>Wikipedia and Wikimedia Commons, credited on each object.</dd></div>
+            <div><dt>Privacy</dt><dd>No accounts, no cookies, no analytics. It runs in your browser.<button class="lp-hidden" data-hidden="3" aria-label="Hidden star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 13.8 10.2 21 12 13.8 13.8 12 21 10.2 13.8 3 12 10.2 10.2Z"/></svg></button></dd></div>
+          </dl>
+          <p>Star data: ESA/Gaia/DPAC. StarMap is open source: <a href="https://github.com/savir18/STARMAP" target="_blank" rel="noopener">github.com/savir18/STARMAP ↗</a></p>
+        </div>
+      </section>
+
+      <footer class="lp-foot">
+        <button class="intro-launch" data-intro="launch">Launch star map <span aria-hidden="true">→</span></button>
+        <div class="intro-foot">
+          <label class="intro-skipbox"><input type="checkbox" id="intro-skip" /> Go straight to the map next time</label>
+          <span class="lp-found" aria-live="polite">0 / 3 hidden stars found</span>
+        </div>
+        <div class="lp-word" aria-hidden="true">StarMap</div>
+      </footer>
     </div>
   </section>
 

@@ -28,3 +28,16 @@ describe("title screen", () => {
     expect(thousands(3052326)).toBe("3,052,326");
   });
 });
+
+import { globeDots } from "../src/ui/intro";
+describe("halftone sky globe", () => {
+  it("fills a disc with dots, brightest along the Milky Way and dimmer towards the edge", () => {
+    const d = globeDots(20, 0);
+    expect(d.length).toBeGreaterThan(1100);
+    expect(d.length).toBeLessThan(1400); // about π·20²
+    expect(d.every((p) => p.x * p.x + p.y * p.y <= 1 && p.v >= 0 && p.v <= 1)).toBe(true);
+    const v = d.map((p) => p.v).sort((a, b) => a - b);
+    expect(v[v.length - 1] - v[0]).toBeGreaterThan(0.5); // a visible band, not a flat disc
+    expect(globeDots(20, 1).map((p) => p.v)).not.toEqual(d.map((p) => p.v)); // it turns
+  });
+});
