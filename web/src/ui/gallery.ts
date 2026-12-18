@@ -2,6 +2,7 @@
 import { FAMOUS, type ClusterData, type Famous, type ObjectKind } from "../data/objects";
 import { ModelViewer, webgl2Available } from "../render/model3d";
 import { teffToRgb, type Scene } from "../render/scene";
+import { fetchWiki } from "../data/wiki";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const KINDS: [ObjectKind | "all", string][] = [["all", "All"], ["star", "Stars"], ["system", "Star systems"], ["cluster", "Clusters"], ["nebula", "Nebulae"], ["galaxy", "Galaxies"]];
@@ -54,6 +55,7 @@ export class Gallery {
 </div>
 <div class="ov-viewer" hidden>
   <div class="ov-stage"><canvas class="ov-gl" aria-label="3D model"></canvas><canvas class="ov-labels" aria-hidden="true"></canvas>
+    <div class="ov-mode" role="tablist" hidden><button role="tab" data-mode="model" aria-selected="true">Model</button><button role="tab" data-mode="photo" aria-selected="false">Real photo in 3D</button></div>
     <div class="ov-hint">Drag to turn · scroll or pinch to zoom · double-click to reset</div></div>
   <aside class="ov-info"></aside>
 </div>`;
@@ -75,6 +77,8 @@ export class Gallery {
       const t = e.target as HTMLElement;
       if (t.closest("[data-act=back]")) this.close();
       if (t.closest("[data-act=sky]") && this.current) this.onSky(this.current);
+      const m = t.closest<HTMLElement>("[data-mode]");
+      if (m) this.setMode(m.dataset.mode === "photo");
     });
   }
 
@@ -105,7 +109,9 @@ export class Gallery {
 <p>${esc(f.text)}</p>
 <dl>${f.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
 <p class="note"></p>
+<figure class="ov-photo" hidden><img alt="" referrerpolicy="no-referrer" /><figcaption>The real thing. <a target="_blank" rel="noopener">Photo and credit on Wikipedia ↗</a></figcaption></figure>
 ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}`;
+    void this.showPhoto(f);
     if (!webgl2Available()) { this.viewerBox.querySelector(".ov-hint")!.textContent = "3D needs WebGL 2, which this browser lacks."; return; }
     if (!this.viewer) {
       try {
@@ -115,9 +121,44 @@ ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : 
     this.viewer.red = this.isRed();
     const scene = await sceneFor(f);
     if (this.current !== f) return;
+    this.viewer.clearPhoto();
+    this.viewer.photoMode = false;
+    (this.viewerBox.querySelector(".ov-mode") as HTMLElement).hidden = true;
+    this.viewerBox.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-selected", String((b as HTMLElement).dataset.mode === "model")));
     this.viewer.setScene(scene);
     this.viewerBox.querySelector(".note")!.textContent = scene.note ?? "";
     if (!this.el.hidden) this.viewer.start();
+  }
+
+  /** The real photograph from the object's Wikipedia article (live; needs a connection). */
+  private async showPhoto(f: Famous): Promise<void> {
+    const kind = f.kind === "star" || f.kind === "system" ? "star" : "dso";
+    const w = await fetchWiki([f.wiki ?? f.name, f.name], f.id === "sun" ? "planet" : kind).catch(() => null);
+    if (!w?.image || this.current !== f) return;
+    // nebulae, galaxies and clusters: also offer the photograph itself as a 3D relief
+    if (f.kind !== "star" && f.kind !== "system" && this.viewer) {
+      const ok = await this.viewer.setPhoto(w.image.replace(/\/(\d+)px-/, "/1280px-"));
+      if (ok && this.current === f) (this.viewerBox.querySelector(".ov-mode") as HTMLElement).hidden = false;
+    }
+    const fig = this.viewerBox.querySelector<HTMLElement>(".ov-photo");
+    if (!fig) return;
+    const img = fig.querySelector("img")!;
+    img.src = w.image.replace(/\/(\d+)px-/, "/640px-");   // a sharper copy than the default thumbnail
+    img.alt = `Photo of ${f.name}`;
+    const a = fig.querySelector("a")!;
+    a.href = w.url;
+    if (window.top !== window.self) { a.removeAttribute("target"); a.removeAttribute("rel"); }
+    img.onload = () => { fig.hidden = false; };
+  }
+
+  private setMode(photo: boolean): void {
+    if (!this.viewer) return;
+    this.viewer.photoMode = photo;
+    this.viewer.resetView();
+    this.viewerBox.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-selected", String((b as HTMLElement).dataset.mode === (photo ? "photo" : "model"))));
+    this.viewerBox.querySelector(".ov-hint")!.textContent = photo
+      ? "The real photograph, with its bright parts lifted towards you. Drag to tilt it."
+      : "Drag to turn · scroll or pinch to zoom · double-click to reset";
   }
 
   close(): void {

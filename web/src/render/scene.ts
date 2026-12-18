@@ -19,8 +19,23 @@ export interface Sphere {
 export interface Cloud { pos: Float32Array; col: Float32Array; size: Float32Array; spin?: number }
 export interface Ring { radius: number; rgb: V3; label?: string; tilt?: number }
 export interface Beam { at: V3; length: number; turns: number; tilt: number }
+/** A glowing, dusty volume drawn by ray-marching: nebulae and galaxies. */
+export type VolumeKind = "emission" | "planetary" | "remnant" | "pillars" | "galaxy" | "bipolar";
+export interface Volume {
+  kind: VolumeKind;
+  radius: number;          // scene units
+  tilt?: number;           // degrees, about the x axis (galaxies: 0 = disc seen edge-on from the side)
+  turn?: number;           // degrees, about the y axis
+  brightness?: number;     // default 1
+  /** galaxy: arms, winding, bulge size, dust; others: free tuning */
+  p?: [number, number, number, number];
+  /** galaxy: bar length, dust ring radius, ring strength, young-star blue */
+  q?: [number, number, number, number];
+  spin?: number;           // turns per minute
+}
 export interface Scene {
   spheres: Sphere[]; clouds: Cloud[]; rings: Ring[]; beams?: Beam[];
+  volume?: Volume;
   dist: number;       // starting camera distance
   pitch?: number;     // degrees
   autoSpin?: number;  // camera turns per minute

@@ -37,3 +37,26 @@ describe("elliptical orbits", () => {
     expect(far).toBeCloseTo(18, 1);
   });
 });
+
+import { invert4, mul4 } from "../src/render/model3d";
+describe("4x4 matrix inverse", () => {
+  it("undoes a camera matrix", () => {
+    const m = new Float32Array([1.2, 0.1, 0, 0, 0, 1.5, 0.2, 0, 0.3, 0, -1.01, -1, 0.5, -0.2, -0.4, 2]);
+    const id = mul4(m, invert4(m)!);
+    for (let i = 0; i < 16; i++) expect(id[i]).toBeCloseTo(i % 5 === 0 ? 1 : 0, 5);
+  });
+  it("returns null for a flat matrix", () => {
+    expect(invert4(new Float32Array(16))).toBeNull();
+  });
+});
+
+import { photoGrid } from "../src/render/model3d";
+describe("photo relief mesh", () => {
+  it("covers the picture with a grid of triangles, keeping its shape", () => {
+    const g = photoGrid(4, 1.5);
+    expect(g.pos.length).toBe(5 * 5 * 2);
+    expect(g.index.length).toBe(4 * 4 * 6);
+    expect(Math.max(...Array.from(g.pos).filter((_, i) => i % 2 === 0))).toBeCloseTo(0.5 * 1.5);
+    expect(Math.max(...Array.from(g.pos).filter((_, i) => i % 2 === 1))).toBeCloseTo(0.5);
+  });
+});
