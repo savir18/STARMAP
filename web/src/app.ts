@@ -2,6 +2,8 @@ import "@fontsource/michroma/400.css";
 import "@fontsource/dm-mono/400.css";
 import "@fontsource/dm-mono/500.css";
 import "@fontsource-variable/inter/index.css";
+import { Cursor } from "./ui/cursor";
+import { formatDec, formatRa } from "./ui/format";
 import { Intro, introSkipped, shouldShowIntro, type IntroAction } from "./ui/intro";
 import { deeperBand, isPreview, loadCatalog, loadManifest, type Catalog, type Manifest } from "./data/catalog";
 import { SkyIndex } from "./data/index";
@@ -1416,6 +1418,15 @@ const openIntro = () => { if (!intro.open) { tours.stop(); intro.show(); } };
 brandEl.addEventListener("click", openIntro);
 brandEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openIntro(); } });
 document.fonts?.ready.then(() => { dirty = true; }).catch(() => {});
+
+// ---------------------------------------------------------------- pointer
+new Cursor((x, y) => {
+  if (settings.view === "space" || settings.view === "objects" || intro.open) return null;
+  const v = cam.unproject(x, y);
+  if (!v) return null;
+  const { ra, dec } = vecToRadec(v);
+  return `RA ${formatRa(ra).slice(0, 7)} · DEC ${formatDec(dec).slice(0, 8)}`;
+}).start();
 
 // ---------------------------------------------------------------- start
 async function start(): Promise<void> {
