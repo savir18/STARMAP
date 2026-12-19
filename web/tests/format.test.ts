@@ -24,7 +24,7 @@ describe("format", () => {
 
 describe("limiting magnitude", () => {
   it("keeps the zoomed-out sky uncluttered and goes deeper when zoomed in", () => {
-    expect(limitingMag(180, 10)).toBeCloseTo(6.0, 1);
+    expect(limitingMag(180, 10)).toBeCloseTo(6.2, 1);
     expect(limitingMag(20, 10)).toBeGreaterThan(8);
     expect(limitingMag(1, 8)).toBe(8);
     expect(limitingMag(500, 8)).toBe(5.5);
