@@ -143,7 +143,7 @@
       <section id="lp-do" class="lp-sec">
         <p class="lp-label">[ 04 / 05 ] · Explore</p>
         <h2 class="lp-h2 rv">Eight ways in.</h2>
-        <ol class="lp-feats rv"><li><button data-intro="map"><span class="lp-n">01</span><b>Sky map</b><span class="lp-d">The whole sky on one page, with constellations, the Milky Way and every star Gaia measured down to magnitude 12.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tonight"><span class="lp-n">02</span><b>Tonight's sky</b><span class="lp-d">Your own horizon, for your place and time, with what's worth looking at after dark.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="space"><span class="lp-n">03</span><b>3D neighbourhood</b><span class="lp-d">Leave Earth and fly among the stars within 160 light-years, placed by their measured distances.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="objects"><span class="lp-n">04</span><b>Objects in 3D</b><span class="lp-d">Thirty-one famous stars, clusters, nebulae and galaxies as models you can turn, beside their real photographs.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="time"><span class="lp-n">05</span><b>Time travel</b><span class="lp-d">Run the sky 100,000 years forward or back and watch the constellations drift apart.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tour"><span class="lp-n">06</span><b>Guided tours</b><span class="lp-d">Short flights through the sky's highlights, our stellar neighbours and the life of a star.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="hunt"><span class="lp-n">07</span><b>Star hunt</b><span class="lp-d">A game: find the named star on the map before you run out of hints.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="find"><span class="lp-n">08</span><b>Find stars</b><span class="lp-d">Filter three million stars by brightness, distance, colour and motion.</span><span class="lp-go" aria-hidden="true">→</span></button></li></ol>
+        <ol class="lp-feats rv"><li><button data-intro="map"><span class="lp-n">01</span><b>Sky map</b><span class="lp-d">The whole sky on one page, with constellations, the Milky Way and every star Gaia measured down to magnitude 12.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tonight"><span class="lp-n">02</span><b>Tonight's sky</b><span class="lp-d">Your own horizon, for your place and time, with what's worth looking at after dark.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="space"><span class="lp-n">03</span><b>3D neighbourhood</b><span class="lp-d">Leave Earth and fly among the stars within 160 light-years, placed by their measured distances.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="objects"><span class="lp-n">04</span><b>Objects in 3D</b><span class="lp-d">Thirty-one famous stars, clusters, nebulae and galaxies as models you can turn, beside their real photographs, plus two simulations: Andromeda meeting the Milky Way, and Betelgeuse exploding.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="time"><span class="lp-n">05</span><b>Time travel</b><span class="lp-d">Run the sky 100,000 years forward or back and watch the constellations drift apart.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tour"><span class="lp-n">06</span><b>Guided tours</b><span class="lp-d">Short flights through the sky's highlights, our stellar neighbours and the life of a star.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="hunt"><span class="lp-n">07</span><b>Star hunt</b><span class="lp-d">A game: find the named star on the map before you run out of hints.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="find"><span class="lp-n">08</span><b>Find stars</b><span class="lp-d">Filter three million stars by brightness, distance, colour and motion.</span><span class="lp-go" aria-hidden="true">→</span></button></li></ol>
       </section>
 
       <section id="lp-built" class="lp-sec">
@@ -256,7 +256,14 @@
     <div id="tour-list"></div>
   </div>
 
+  <div id="cine" aria-hidden="true">
+    <div class="cine-vignette"></div>
+    <div class="cine-spot"><span class="cine-ring"></span></div>
+    <div class="cine-bar top"></div><div class="cine-bar bottom"></div>
+    <div class="cine-title"><small class="cine-kicker">Guided tour</small><h2 class="cine-name"></h2><p class="cine-blurb"></p></div>
+  </div>
   <section id="tourcard" class="card tourcard" hidden aria-live="polite">
+    <div class="tour-progress"><i></i></div>
     <div class="card-top"><span id="tour-name"></span><span id="tour-count"></span></div>
     <h2 id="tour-title"></h2>
     <p id="tour-text"></p>
@@ -265,6 +272,7 @@
       <button id="tour-back" aria-label="Previous stop">◀</button>
       <button id="tour-play" aria-label="Pause">❚❚</button>
       <button id="tour-next" class="primary">Next ▶</button>
+      <button id="tour-voice" aria-pressed="false" aria-label="Read aloud" title="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none"/></svg></button>
       <button id="tour-exit" class="ghost" aria-label="End the tour">✕</button>
     </div>
   </section>

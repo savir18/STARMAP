@@ -1,10 +1,12 @@
 // Famous stars, star systems, clusters, nebulae and galaxies, each with a 3D scene and facts.
 // Sizes and temperatures are published values, rounded; scenes say where they are not to scale.
 import type { Cloud, Ring, Scene, Sphere, V3 } from "../render/scene";
+import { GalaxyCollision } from "../sim/collision";
+import { supernovaAt } from "../sim/supernova";
 
 const AU = 215; // solar radii per astronomical unit
 
-export type ObjectKind = "star" | "system" | "cluster" | "nebula" | "galaxy";
+export type ObjectKind = "star" | "system" | "cluster" | "nebula" | "galaxy" | "simulation";
 export interface Famous {
   id: string;
   name: string;
@@ -254,6 +256,98 @@ function magellanic(): Scene {
 const system = (spheres: Sphere[], dist: number, note: string, extra: Partial<Scene> = {}): Scene =>
   ({ spheres, clouds: [background(3, 500, dist * 6)], rings: [], dist, note, ...extra });
 
+// ---------------------------------------------------------------- simulations
+
+const small = () => typeof matchMedia !== "undefined" && matchMedia("(max-width: 700px)").matches;
+
+/** The Milky Way and Andromeda meeting, from a restricted three-body-style simulation (see sim/collision). */
+function collisionScene(): Scene {
+  const sim = new GalaxyCollision(small() ? 2000 : 3200);
+  const pos = new Float32Array(3 * sim.n), col = Float32Array.from(sim.colour);
+  const cloud: Cloud = { pos, col, size: sim.size.map((x) => x * 1.6), dirty: true };
+  const labels = [{ at: [0, 0, 0] as V3, text: "Milky Way" }, { at: [0, 0, 0] as V3, text: "Andromeda" }];
+  const scene: Scene = { spheres: [], clouds: [background(77, 600, 160), cloud], rings: [], labels, dist: 70, pitch: 28, autoSpin: 0.15,
+    note: "A simplified simulation: two galaxy cores carrying discs of stars. Time is sped up about 8 trillion times." };
+  // keep working out the future in the background, a little at a time, so scrubbing ahead is instant
+  let ahead = 0;
+  const work = () => { const t0 = performance.now(); while (ahead < sim.frames && performance.now() - t0 < 8) sim.frame(ahead++); if (ahead < sim.frames) setTimeout(work, 30); };
+  setTimeout(work, 400);
+  scene.timeline = {
+    duration: 45,
+    seek(t) {
+      const f = t * (sim.frames - 1), f0 = Math.floor(f), f1 = Math.min(sim.frames - 1, f0 + 1), a = f - f0;
+      const p0 = sim.frame(f0), c0 = Array.from(sim.core);
+      const p1 = sim.frame(f1), c1 = sim.core;
+      for (let i = 0; i < pos.length; i++) pos[i] = p0[i] + (p1[i] - p0[i]) * a;
+      cloud.dirty = true;
+      const core = c0.map((v, i) => v + (c1[i] - v) * a);
+      const sep = Math.hypot(core[3] - core[0], core[4] - core[1], core[5] - core[2]);
+      labels[0].at = [core[0], core[1] + 3, core[2]];
+      labels[1].at = [core[3], core[4] + 3, core[5]];
+      labels[1].text = sep < 1.5 ? "" : "Andromeda";
+      labels[0].text = sep < 1.5 ? "Milky Way and Andromeda, merged" : "Milky Way";
+      scene.camDist = Math.max(14, sep * 0.85 + 10);
+      const gyr = sim.gyr(f);
+      const caption = gyr < 2.5 ? "Today Andromeda is 2.5 million light-years away, closing at about 110 kilometres a second."
+        : gyr < 3.9 ? "As they near, each galaxy's gravity starts pulling the other out of shape."
+        : gyr < 4.8 ? "First pass: the cores swing by each other and long tails of stars are flung out."
+        : gyr < 6.3 ? "They fly apart, slow down and fall back together."
+        : gyr < 8 ? "On the next passes they lose more speed and spiral in."
+        : "One big, round galaxy is left. Stars almost never hit each other: they are far too far apart.";
+      return { time: gyr < 0.03 ? "Today" : `+${gyr.toFixed(1)} billion years`, caption };
+    },
+  };
+  scene.timeline.seek(0);
+  return scene;
+}
+
+/** Betelgeuse exploding, from today's red supergiant to its remnant (see sim/supernova). */
+function supernovaScene(): Scene {
+  const r = rng(54), n = small() ? 1800 : 3000;
+  const dir = new Float32Array(3 * n), speed = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const th = r() * Math.PI * 2, z = 2 * r() - 1, s = Math.sqrt(1 - z * z);
+    // a lumpy shell: knots and filaments, not a perfect sphere
+    const lump = 0.75 + 0.25 * Math.sin(th * 5 + z * 7) * Math.cos(th * 3 - z * 4);
+    dir.set([s * Math.cos(th), z, s * Math.sin(th)], 3 * i);
+    speed[i] = (0.55 + 0.45 * r()) * lump;
+  }
+  const pos = new Float32Array(3 * n), col = new Float32Array(3 * n), size = new Float32Array(n).fill(0.35);
+  const ejecta: Cloud = { pos, col, size, dirty: true };
+  const star: Sphere = { pos: [0, 0, 0], r: 4, teff: 3600, spots: 0.7, pulse: { amp: 0.04, period: 6 }, label: "Betelgeuse" };
+  const flash: Sphere = { pos: [0, 0, 0], r: 0, teff: 20000, glow: 1 };
+  const core: Sphere = { pos: [0, 0, 0], r: 0.25, teff: 30000, minPx: 3, glow: 2, label: "Neutron star" };
+  const scene: Scene = { spheres: [star], clouds: [background(55, 700, 220), ejecta], rings: [], dist: 22, pitch: 12, autoSpin: 0.3,
+    note: "Illustration of the expected sequence; sizes and times are not to scale, and no one knows when it will happen." };
+  scene.timeline = {
+    duration: 40,
+    seek(t) {
+      const st = supernovaAt(t);
+      star.r = st.starRadius; star.teff = st.starTeff; star.spots = st.starTeff > 5000 ? 0 : 0.7;
+      flash.r = st.photoRadius; flash.teff = st.photoTeff;
+      flash.glow = 1 + st.flash;
+      if (st.starRadius > 0) star.glow = 1 + st.flash * 1.6;
+      scene.spheres = [...(st.starRadius > 0 ? [star] : []), ...(st.photoRadius > 0.05 && st.starRadius === 0 ? [flash] : []), ...(st.neutronStar ? [core] : [])];
+      scene.beams = st.neutronStar ? [{ at: [0, 0, 0], length: 10, turns: 0.6, tilt: 28 }] : undefined;
+      // the debris: blue-white while hot, then the red and teal glow of a remnant
+      const hot = Math.max(0, Math.min(1, st.flash * 1.2)), b = st.shellBrightness * (0.6 + 0.6 * hot);
+      for (let i = 0; i < n; i++) {
+        const k = st.shellRadius * speed[i];
+        pos[3 * i] = dir[3 * i] * k; pos[3 * i + 1] = dir[3 * i + 1] * k; pos[3 * i + 2] = dir[3 * i + 2] * k;
+        const teal = i % 3 === 0;
+        const cr = hot + (1 - hot) * (teal ? 0.25 : 1), cg = hot + (1 - hot) * (teal ? 0.8 : 0.35), cb = hot + (1 - hot) * (teal ? 0.8 : 0.3);
+        col[3 * i] = cr * b; col[3 * i + 1] = cg * b; col[3 * i + 2] = cb * b;
+      }
+      ejecta.dirty = true;
+      scene.volume = st.shellRadius > 6 ? { kind: "remnant", radius: st.shellRadius * 1.05, brightness: st.shellBrightness * 0.7 } : undefined;
+      scene.camDist = st.camDist;
+      return { time: st.time, caption: st.caption };
+    },
+  };
+  scene.timeline.seek(0);
+  return scene;
+}
+
 export const FAMOUS: Famous[] = [
   { id: "sun", wiki: "Sun", name: "The Sun", kind: "star", body: "Sun", tagline: "Our own star",
     text: "A middle-aged yellow dwarf, 4.6 billion years old. Every second it turns 4 million tonnes of matter into energy. Dark sunspots come and go on an 11-year cycle.",
@@ -340,7 +434,7 @@ export const FAMOUS: Famous[] = [
     facts: [["Distance", "about 6,500 light-years"], ["Size", "about 11 light-years"], ["Pulsar", "30 turns a second"]],
     scene: crabNebula },
   { id: "m31", wiki: "Andromeda Galaxy", name: "Andromeda Galaxy", kind: "galaxy", dso: "M31", sky: [10.68, 41.27], tagline: "Our big neighbour galaxy",
-    text: "A spiral galaxy of about a trillion stars, 2.5 million light-years away. It is coming towards us and will merge with the Milky Way in about 4.5 billion years.",
+    text: "A spiral galaxy of about a trillion stars, 2.5 million light-years away. It is coming towards us, and the two galaxies may meet in 4 to 5 billion years, though a 2025 study gives only about even odds that they merge within 10 billion.",
     facts: [["Distance", "2.5 million light-years"], ["Width", "about 220,000 light-years"], ["Stars", "about 1 trillion"]],
     scene: () => ({ spheres: [], clouds: [background(31, 500, 90)], rings: [],
       volume: { kind: "galaxy", radius: 16, tilt: 13, p: [2, 1.1, 0.1, 2.2], q: [0, 0, 0, 0.35], brightness: 1.8 }, dist: 46, pitch: 8, autoSpin: 0.25,
@@ -397,6 +491,14 @@ export const FAMOUS: Famous[] = [
     text: "A small galaxy orbiting the Milky Way, 160,000 light-years away, easy to see from the southern hemisphere. Its Tarantula Nebula is the most active star nursery near us.",
     facts: [["Distance", "about 160,000 light-years"], ["Stars", "about 30 billion"]],
     scene: magellanic },
+  { id: "sim-collision", name: "Milky Way meets Andromeda", kind: "simulation", sky: [10.68, 41.27], tagline: "A collision billions of years ahead",
+    text: "Andromeda is heading our way at about 110 kilometres a second. In this simulation the two galaxies make a first close pass after about 4 billion years, throw out long tails of stars, fall back together and merge into one large, round galaxy. It is one possible future: a 2025 study using Hubble and Gaia data found about a 50-50 chance of a merger within the next 10 billion years.",
+    facts: [["Now apart", "2.5 million light-years"], ["Closing speed", "about 110 km/s"], ["Chance of merging", "about 50% within 10 billion years"]],
+    scene: collisionScene },
+  { id: "sim-supernova", name: "Betelgeuse explodes", kind: "simulation", sky: [88.79, 7.41], tagline: "A supernova on Orion's shoulder",
+    text: "Betelgeuse is a red supergiant that will end as a supernova, some time in the next 100,000 years. When it does, it will shine about as bright as a half Moon for months, be visible in daylight for about a year, and leave a neutron star inside a glowing cloud of debris. At 550 light-years it is far too far away to harm Earth.",
+    facts: [["When", "within about 100,000 years"], ["Peak brightness", "about a half Moon"], ["Left behind", "a neutron star"]],
+    scene: supernovaScene },
 ];
 
 export const findByHip = (hip: number) => FAMOUS.find((f) => f.hip?.includes(hip));
