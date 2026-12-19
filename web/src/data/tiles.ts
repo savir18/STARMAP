@@ -1,7 +1,7 @@
 import { angSepDeg, radecToVec, type Vec3 } from "../astro/vec";
 
 /** Same rule as pipeline/starmap_data/tiles.py: keep them in step. */
-const SIZES: Record<number, number> = { 1: 15, 2: 7.5 };
+const SIZES: Record<number, number> = { 1: 15, 2: 7.5, 3: 3.75 };
 
 export function tileId(level: number, raDeg: number, decDeg: number): string {
   const size = SIZES[level];

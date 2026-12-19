@@ -22,6 +22,7 @@ The short way: one command does everything and writes a report to send back.
 cd pipeline
 pip install -e .
 starmap-data all                   # probe, pull to G 12 (~3M stars), export, validate -> data/run-report-gaiadr4.txt
+starmap-data pull g13 --workers 6  # optional: the 12 <= G < 13 band (~4M more); export adds it
 starmap-data package               # packs ../web/public/data into data/starmap-data.tar.gz
 gh release create data data/starmap-data.tar.gz --title "Star data" --notes gaiadr4
 ```

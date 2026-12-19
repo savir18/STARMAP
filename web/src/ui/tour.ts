@@ -80,7 +80,7 @@ export const LESSONS: Tour[] = [
       { view: "planetarium", target: { star: 11767 }, fov: 50, title: "Polaris: magnitude 2",
         text: "The North Star is magnitude 2. Each step of one magnitude is about 2.5 times fainter, so Polaris is about 25 times fainter than Sirius." },
       { view: "planetarium", target: { dso: "M45" }, fov: 15, title: "The faintest you can see",
-        text: "From a dark place your eyes reach about magnitude 6, the faint members of the Pleiades. The stars on this map go down to magnitude 12, about 250 times fainter than that." },
+        text: "From a dark place your eyes reach about magnitude 6, the faint members of the Pleiades. The stars on this map go down to magnitude 13, about 600 times fainter than that." },
     ],
     check: { prompt: "Which looks brighter: a magnitude 1 star or a magnitude 4 star?", choices: ["Magnitude 1", "Magnitude 4", "They look the same"], answer: 0,
       explain: "Smaller numbers are brighter. Three magnitudes is about 16 times brighter." },

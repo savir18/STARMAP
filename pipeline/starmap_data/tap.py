@@ -35,7 +35,7 @@ class TapClient:
         for attempt in range(1, self.retries + 1):
             try:
                 return fn()
-            except (_Transient, requests.ConnectionError, requests.Timeout) as e:
+            except (_Transient, requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError) as e:
                 if attempt == self.retries:
                     raise RuntimeError(f"{what} failed after {attempt} tries: {e}") from e
                 print(f"    {what} failed ({e}); retrying in {delay:.0f}s")

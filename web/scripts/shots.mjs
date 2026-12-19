@@ -195,6 +195,21 @@ async function run(width, height, prefix) {
   const still = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
   check(`${prefix}: zooming in loads fainter stars and keeps the selection`, gmax > 8 && still === "Sirius", `gmax ${gmax}, ${still}`);
   await page.screenshot({ path: `${out}/${prefix}-7-deep.png` });
+  // the deepest Gaia tiles (12 <= G < 13) arrive when zoomed in close, if the data has them
+  const hasL3 = await page.evaluate(async () => {
+    const j = await fetch("data/tiles.json").then((r) => r.json()).catch(() => null);
+    return !!j?.levels?.some((l) => l.level === 3);
+  });
+  if (hasL3) {
+    await page.evaluate(() => { window.starmap.cam.lookAtRaDec(305.5, 40.3); window.starmap.cam.fovDeg = 2; window.starmap.redraw(); });
+    await page.waitForFunction(() => window.starmap.gmax >= 13, { timeout: 20000 }).catch(() => {});
+    await wait(800);
+    const deep = await page.evaluate(() => ({ gmax: window.starmap.gmax, drawn: window.starmap.starsDrawn }));
+    check(`${prefix}: zooming in close loads Gaia stars to G 13`, deep.gmax >= 13, JSON.stringify(deep));
+    await page.screenshot({ path: `${out}/${prefix}-7b-deepest.png` });
+    await page.evaluate(() => { window.starmap.cam.lookAtRaDec(101.287, -16.716); window.starmap.cam.fovDeg = 15; window.starmap.redraw(); });
+    await wait(400);
+  }
 
   await page.click('[data-view="space"]');
   await page.waitForFunction(() => window.starmap.nearCount > 0, { timeout: 15000 }).catch(() => {});

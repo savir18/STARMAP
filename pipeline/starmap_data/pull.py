@@ -33,28 +33,48 @@ def _run_range(s: Slice, release: str, a: int, b: int, tap, depth: int = 0) -> p
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
 
-def pull_slice(s: Slice, release: str, data_dir: Path, tap) -> Path:
-    """Pull every chunk not already on disk, merge them, write a manifest."""
+def pull_slice(s: Slice, release: str, data_dir: Path, tap, workers: int = 1) -> Path:
+    """Pull every chunk not already on disk, merge them, write a manifest.
+
+    With workers > 1, several archive jobs run at once (each with its own connection)."""
     data_dir = Path(data_dir)
     stem = f"{s.name}_{release}"
     raw = data_dir / "raw" / stem
     raw.mkdir(parents=True, exist_ok=True)
     queries = _part_queries(s, release)
 
-    for i, q in enumerate(queries):
+    def one(i: int, client) -> None:
         part = raw / f"part_{i:03d}.parquet"
         if part.exists():
             print(f"  {stem} chunk {i + 1}/{len(queries)}: already done")
-            continue
-        print(f"  {stem} chunk {i + 1}/{len(queries)}: querying")
+            return
+        print(f"  {stem} chunk {i + 1}/{len(queries)}: querying", flush=True)
         if s.chunks > 1:
             a, b = chunk_ranges(s.chunks)[i]
-            df = _run_range(s, release, a, b, tap)
+            df = _run_range(s, release, a, b, client)
         else:
-            df = tap.run_async(q)
-        tmp = part.with_suffix(".tmp")
+            df = client.run_async(queries[i])
+        tmp = part.with_suffix(f".{i}.tmp")
         df.to_parquet(tmp, index=False)
         tmp.rename(part)  # only complete parts ever carry the final name
+
+    if workers <= 1:
+        for i in range(len(queries)):
+            one(i, tap)
+    else:
+        import copy
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+        local = threading.local()
+
+        def client():  # one connection per thread
+            if not hasattr(local, "tap"):
+                local.tap = copy.copy(tap)
+                if hasattr(local.tap, "session"):
+                    local.tap.session = type(tap.session)()
+            return local.tap
+        with ThreadPoolExecutor(workers) as pool:
+            list(pool.map(lambda i: one(i, client()), range(len(queries))))
 
     parts = [pd.read_parquet(raw / f"part_{i:03d}.parquet") for i in range(len(queries))]
     parts = [p for p in parts if len(p)]  # empty parts would upcast int64 ids to float

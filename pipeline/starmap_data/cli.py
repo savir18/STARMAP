@@ -65,7 +65,7 @@ def _pull(names, args) -> int:
         return 2
     tap = make_tap(args.tap_url)
     for name in names:
-        pull_slice(SLICES[name], args.release, args.data_dir, tap)
+        pull_slice(SLICES[name], args.release, args.data_dir, tap, workers=getattr(args, "workers", 1))
     return 0
 
 
@@ -92,6 +92,11 @@ def _build_sky(args):
               file=sys.stderr)
         return None
     gaia = pd.read_parquet(sky)
+    deeper = d / f"g13_{rel}.parquet"  # the 12 <= G < 13 band, pulled on its own
+    if sky.name.startswith("g12_") and deeper.exists():
+        extra = pd.read_parquet(deeper)
+        print(f"Adding {deeper.name}: {len(extra):,} stars with 12 <= G < 13")
+        gaia = pd.concat([gaia, extra[gaia.columns]], ignore_index=True).drop_duplicates("source_id", ignore_index=True)
     epoch = float(gaia["ref_epoch"].dropna().iloc[0]) if "ref_epoch" in gaia and \
         gaia["ref_epoch"].notna().any() else RELEASE_EPOCH.get(rel, 2017.5)
     print(f"Sky source: {sky.name}  (reference epoch J{epoch})")
@@ -283,6 +288,7 @@ def build_parser() -> argparse.ArgumentParser:
         c = sub.add_parser(name, help=helptext)
         c.add_argument("slices", nargs="+")
         c.add_argument("--release", default="gaiadr4")
+        c.add_argument("--workers", type=int, default=1, help="archive jobs to run at once (pull only)")
         c.set_defaults(func=func)
     st = sub.add_parser("starter", help="pull the starter set")
     st.add_argument("--release", default="gaiadr4")
