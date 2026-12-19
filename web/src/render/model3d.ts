@@ -1,7 +1,7 @@
 // A small WebGL2 viewer for one object at a time: ray-traced star surfaces with boiling
 // granulation, limb darkening, spots and glow; additive point clouds for clusters, nebulae and
 // galaxies; rings for scale. Drag to turn, scroll or pinch to zoom; it turns slowly on its own.
-import { sphereAt, teffToRgb, type Scene, type V3 } from "./scene";
+import { sphereAt, teffToRgb, type Cloud, type Scene, type V3 } from "./scene";
 
 const SPHERE_VS = `#version 300 es
 in vec2 corner;
@@ -379,7 +379,7 @@ export class ModelViewer {
   /** Show the photograph instead of the model. */
   photoMode = false;
   private quad: WebGLVertexArrayObject;
-  private clouds: { vao: WebGLVertexArrayObject; n: number; spin: number; bufs: WebGLBuffer[] }[] = [];
+  private clouds: { vao: WebGLVertexArrayObject; n: number; spin: number; bufs: WebGLBuffer[]; src: Cloud }[] = [];
   private rings: { vao: WebGLVertexArrayObject; n: number; rgb: V3; buf: WebGLBuffer }[] = [];
   private lineBuf: WebGLBuffer;
   private lineVao: WebGLVertexArrayObject;
@@ -482,13 +482,14 @@ export class ModelViewer {
       for (const [name, data, n] of [["pos", c.pos, 3], ["col", c.col, 3], ["size", c.size, 1]] as const) {
         const b = gl.createBuffer()!;
         gl.bindBuffer(gl.ARRAY_BUFFER, b);
-        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        gl.bufferData(gl.ARRAY_BUFFER, data, c.dirty !== undefined ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
         const loc = ATTR[name];
         gl.enableVertexAttribArray(loc);
         gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0);
         bufs.push(b);
       }
-      this.clouds.push({ vao, n: c.size.length, spin: c.spin ?? 0, bufs });
+      c.dirty = c.dirty === undefined ? undefined : false;
+      this.clouds.push({ vao, n: c.size.length, spin: c.spin ?? 0, bufs, src: c });
     }
     for (const r of s.rings) {
       const pts = new Float32Array(129 * 3);
@@ -605,6 +606,8 @@ export class ModelViewer {
       this.yaw = Math.max(-0.7, Math.min(0.7, this.yaw));
       this.pitch = Math.max(-0.5, Math.min(0.5, this.pitch));
     } else if (!reduce && now - this.lastInput > 2500) this.yaw += ((s.autoSpin ?? 1.2) / 60) * 2 * Math.PI / 60;
+    // a simulation can ask the camera to pull back or close in; the viewer's own zoom wins for a few seconds
+    if (s.camDist && now - this.lastInput > 3000) this.dist += (s.camDist - this.dist) * Math.min(1, gap * 0.0025);
 
     const eye = this.eye();
     const fwd = norm(sub([0, 0, 0], eye));
@@ -672,6 +675,11 @@ export class ModelViewer {
     gl.uniformMatrix4fv(gl.getUniformLocation(this.pointProg, "uViewProj"), false, vp);
     gl.uniform1f(gl.getUniformLocation(this.pointProg, "uScale"), pxPerUnitAt1);
     for (const c of this.clouds) {
+      if (c.src.dirty) { // a simulation moved its points: send the new positions and colours
+        gl.bindBuffer(gl.ARRAY_BUFFER, c.bufs[0]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, c.src.pos);
+        gl.bindBuffer(gl.ARRAY_BUFFER, c.bufs[1]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, c.src.col);
+        c.src.dirty = false;
+      }
       gl.uniform1f(gl.getUniformLocation(this.pointProg, "uAngle"), reduce ? 0 : dt * c.spin * Math.PI * 2);
       gl.bindVertexArray(c.vao);
       gl.drawArrays(gl.POINTS, 0, c.n);

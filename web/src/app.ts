@@ -211,6 +211,13 @@ function frame(): void {
   if (tt.tick((now - lastFrame) / 1000)) { syncTravelUi(); dirty = true; }
   lastFrame = now;
   stepMotion(now, dtMs);
+  // on a tour: keep the spotlight on the stop, and push in very slowly while holding on it
+  if (tours.tour) {
+    if (tours.playing && !slew && !prefersReducedMotion() && (settings.view === "planetarium" || settings.view === "horizon") && cam.fovDeg > 6) {
+      cam.fovDeg *= 1 - dtMs * 0.000014; dirty = true;
+    }
+    placeSpotlight();
+  }
   // behind the title screen the sky turns slowly
   // (about 20 updates a second is plenty for so slow a turn, and spares phones a full redraw every frame)
   if (intro.open && settings.view !== "space" && settings.view !== "objects" && !prefersReducedMotion()) {
@@ -1201,9 +1208,64 @@ addEventListener("hashchange", () => { const v = viewFromHash(location.hash); if
 const tourCard = $<HTMLElement>("#tourcard");
 const hipIndex = (hip: number): number => names.find((n) => n.hip === hip)?.index ?? (cat ? cat.hip.indexOf(hip) : -1);
 let tourStep = 0; // bumps on every step, so a slow step that finishes late does nothing
+// cinematic touches: letterbox, a spotlight on the stop, a title card, a progress bar and optional narration
+const cine = $<HTMLElement>("#cine");
+let tourTarget: { ra: number; dec: number } | null = null;
+let lastSpot = "";
+let narrate = false;
+const canSpeak = typeof speechSynthesis !== "undefined";
+const voiceBtn = $<HTMLButtonElement>("#tour-voice");
+voiceBtn.hidden = !canSpeak;
+voiceBtn.addEventListener("click", () => {
+  narrate = !narrate;
+  voiceBtn.setAttribute("aria-pressed", String(narrate));
+  if (!narrate) speechSynthesis.cancel();
+  else if (tours.tour) speakStep();
+});
+function speakStep(): void {
+  if (!narrate || !canSpeak || !tours.tour) return;
+  const st = tours.tour.steps[tours.step];
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(`${st.title}. ${st.text}`);
+  u.rate = 0.98;
+  speechSynthesis.speak(u);
+}
+function restartProgress(seconds: number): void {
+  const bar = $<HTMLElement>(".tour-progress i");
+  bar.style.animation = "none";
+  void bar.offsetWidth;
+  bar.style.animation = `tour-fill ${seconds}s linear forwards`;
+  bar.style.animationPlayState = tours.playing ? "running" : "paused";
+}
+function showTitleCard(title: string, blurb: string): void {
+  cine.querySelector(".cine-name")!.textContent = title;
+  cine.querySelector(".cine-blurb")!.textContent = blurb;
+  cine.classList.remove("titled"); void cine.offsetWidth; cine.classList.add("titled");
+}
+/** Keep the spotlight on the stop as the camera moves. */
+function placeSpotlight(): void {
+  let x = cam.width / 2, y = cam.height / 2, on = settings.view !== "space";
+  if (tourTarget && settings.view !== "space") {
+    const p = cam.project(radecToVec(tourTarget.ra, tourTarget.dec));
+    if (p) { x = p.x; y = p.y; } else on = false;
+  } else if (settings.view !== "space") on = false;
+  const key = `${Math.round(x)},${Math.round(y)},${on}`;
+  if (key === lastSpot) return;
+  lastSpot = key;
+  cine.style.setProperty("--sx", `${x}px`);
+  cine.style.setProperty("--sy", `${y}px`);
+  cine.classList.toggle("spot", on);
+}
+
 const tours = new TourPlayer(async (step, i, t) => {
   const mine = ++tourStep;
+  if (!document.body.classList.contains("touring")) showTitleCard(t.title, t.blurb);
   document.body.classList.add("touring");
+  // narration reads at about 2.6 words a second: give each stop time to finish
+  tours.secondsPerStep = narrate ? Math.max(9, (step.title + " " + step.text).split(/\s+/).length / 2.6 + 2.5) : 9;
+  restartProgress(tours.secondsPerStep);
+  speakStep();
+  tourTarget = null;
   tourCard.hidden = false;
   $<HTMLElement>("#tour-name").textContent = t.title;
   $<HTMLElement>("#tour-count").textContent = `${i + 1} of ${t.steps.length}`;
@@ -1226,18 +1288,20 @@ const tours = new TourPlayer(async (step, i, t) => {
     renderDetails();
     return;
   }
-  if ("look" in tg) { select(-1); goTo(tg.look[0], tg.look[1], step.fov); return; }
+  if ("look" in tg) { select(-1); tourTarget = { ra: tg.look[0], dec: tg.look[1] }; goTo(tg.look[0], tg.look[1], step.fov); return; }
   if ("star" in tg) {
     const k = hipIndex(tg.star);
     if (k < 0) return;
     select(k);
     const p = starNow(k);
+    tourTarget = { ra: p.ra, dec: p.dec };
     goTo(p.ra, p.dec, step.fov);
     return;
   }
   const d = dso.find((o) => o.id === tg.dso);
   if (d) {
     select(-1);
+    tourTarget = { ra: d.ra, dec: d.dec };
     selectedDso = d.id;
     if (!settings.showDso) toggle("showDso", true);
     goTo(d.ra, d.dec, step.fov);
@@ -1245,7 +1309,11 @@ const tours = new TourPlayer(async (step, i, t) => {
 }, () => {
   tourStep++;
   tourCard.hidden = true;
+  tourTarget = null;
   document.body.classList.remove("touring");
+  cine.classList.remove("titled", "spot");
+  lastSpot = "";
+  if (canSpeak) speechSynthesis.cancel();
 });
 function syncTourPlay(): void {
   const b = $<HTMLButtonElement>("#tour-play");
@@ -1263,7 +1331,10 @@ $<HTMLElement>("#tour-list").addEventListener("click", (e) => {
 });
 $<HTMLButtonElement>("#tour-next").addEventListener("click", () => tours.next());
 $<HTMLButtonElement>("#tour-back").addEventListener("click", () => tours.back());
-$<HTMLButtonElement>("#tour-play").addEventListener("click", () => { tours.toggle(); syncTourPlay(); });
+$<HTMLButtonElement>("#tour-play").addEventListener("click", () => {
+  tours.toggle(); syncTourPlay();
+  $<HTMLElement>(".tour-progress i").style.animationPlayState = tours.playing ? "running" : "paused";
+});
 $<HTMLButtonElement>("#tour-exit").addEventListener("click", () => tours.stop());
 
 // ---------------------------------------------------------------- star hunt game

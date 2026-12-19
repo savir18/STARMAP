@@ -5,8 +5,8 @@ import { teffToRgb, type Scene } from "../render/scene";
 import { fetchWiki, wikiImage } from "../data/wiki";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-const KINDS: [ObjectKind | "all", string][] = [["all", "All"], ["star", "Stars"], ["system", "Star systems"], ["cluster", "Clusters"], ["nebula", "Nebulae"], ["galaxy", "Galaxies"]];
-const KIND_WORD: Record<ObjectKind, string> = { star: "Star", system: "Star system", cluster: "Star cluster", nebula: "Nebula", galaxy: "Galaxy" };
+const KINDS: [ObjectKind | "all", string][] = [["all", "All"], ["star", "Stars"], ["system", "Star systems"], ["cluster", "Clusters"], ["nebula", "Nebulae"], ["galaxy", "Galaxies"], ["simulation", "Simulations"]];
+const KIND_WORD: Record<ObjectKind, string> = { star: "Star", system: "Star system", cluster: "Star cluster", nebula: "Nebula", galaxy: "Galaxy", simulation: "Simulation" };
 
 const CLUSTER_DATA: Record<string, string> = { pleiades: "pleiades.json", hyades: "hyades.json" };
 const clusterCache = new Map<string, Promise<ClusterData | undefined>>();
@@ -39,6 +39,8 @@ function swatch(f: Famous): string {
       ? `radial-gradient(circle at 38% 50%, rgb(${a}) 0 13%, transparent 30%), radial-gradient(circle at 66% 52%, rgb(${b}) 0 9%, transparent 24%), radial-gradient(circle at 50% 50%, rgba(${a},.25), transparent 70%)`
       : `radial-gradient(circle at 50% 50%, #fff 0 4%, rgb(${a}) 14%, rgba(${a},.35) 32%, transparent 60%)`;
   }
+  if (f.id === "sim-collision") return "radial-gradient(ellipse 30% 12% at 34% 46%, #ffe9c4 0 6%, rgba(160,180,255,.55) 30%, transparent 70%), radial-gradient(ellipse 26% 14% at 68% 56%, #ffd9b0 0 6%, rgba(255,190,150,.45) 32%, transparent 70%)";
+  if (f.id === "sim-supernova") return "radial-gradient(circle at 50% 50%, #fff 0 5%, rgba(255,240,220,.9) 9%, rgba(255,120,90,.5) 24%, rgba(80,220,210,.35) 38%, transparent 56%)";
   if (f.kind === "galaxy") return "radial-gradient(ellipse 50% 18% at 50% 50%, #ffe9c4 0 8%, rgba(160,180,255,.55) 35%, transparent 70%)";
   if (f.kind === "nebula") return f.id === "m57"
     ? "radial-gradient(circle at 50% 50%, transparent 0 12%, rgba(90,230,210,.7) 20%, rgba(255,100,90,.6) 34%, transparent 46%)"
@@ -67,6 +69,15 @@ export class Gallery {
 <div class="ov-viewer" hidden>
   <div class="ov-stage"><canvas class="ov-gl" aria-label="3D model"></canvas><canvas class="ov-labels" aria-hidden="true"></canvas>
     <div class="ov-mode" role="tablist" hidden><button role="tab" data-mode="model" aria-selected="true">Model</button><button role="tab" data-mode="photo" aria-selected="false">Real photo in 3D</button></div>
+    <div class="ov-sim" hidden>
+      <p class="ov-sim-cap" aria-live="polite"></p>
+      <div class="ov-sim-bar">
+        <button class="ov-play" data-act="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+        <input class="ov-scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Time through the simulation" />
+        <output class="ov-time">Today</output>
+        <button class="ov-speed" data-act="speed" aria-label="Playback speed">1×</button>
+      </div>
+    </div>
     <div class="ov-hint">Drag to turn · scroll or pinch to zoom · double-click to reset</div></div>
   <aside class="ov-info"></aside>
 </div>`;
@@ -96,6 +107,11 @@ export class Gallery {
       const t = e.target as HTMLElement;
       if (t.closest("[data-act=back]")) this.close();
       if (t.closest("[data-act=sky]") && this.current) this.onSky(this.current);
+      if (t.closest("[data-act=play]")) this.setPlaying(!this.playing);
+      if (t.closest("[data-act=speed]")) {
+        this.speed = this.speed >= 4 ? 1 : this.speed * 2;
+        this.viewerBox.querySelector(".ov-speed")!.textContent = `${this.speed}×`;
+      }
       const m = t.closest<HTMLElement>("[data-mode]");
       if (m) this.setMode(m.dataset.mode === "photo");
     });
@@ -113,6 +129,59 @@ export class Gallery {
 
   show(): void { this.el.hidden = false; if (this.current && !this.viewerBox.hidden) this.viewer?.start(); }
   hide(): void { this.el.hidden = true; this.viewer?.stop(); }
+
+  // ---------------------------------------------------------------- simulation playback
+  private sim: Scene["timeline"] | null = null;
+  private simT = 0;
+  private playing = false;
+  private speed = 1;
+  private simRaf = 0;
+  private simLast = 0;
+
+  private initSim(scene: Scene): void {
+    this.setPlaying(false);
+    this.sim = scene.timeline ?? null;
+    const box = this.viewerBox.querySelector<HTMLElement>(".ov-sim")!;
+    box.hidden = !this.sim;
+    if (!this.sim) return;
+    const scrub = box.querySelector<HTMLInputElement>(".ov-scrub")!;
+    scrub.oninput = () => { this.seek(Number(scrub.value) / 1000); };
+    this.seek(0);
+    // play on its own unless the visitor prefers less motion
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setTimeout(() => { if (this.sim === scene.timeline && !this.el.hidden) this.setPlaying(true); }, 900);
+  }
+
+  private seek(t: number): void {
+    if (!this.sim) return;
+    this.simT = Math.max(0, Math.min(1, t));
+    const { time, caption } = this.sim.seek(this.simT);
+    const box = this.viewerBox.querySelector<HTMLElement>(".ov-sim")!;
+    box.querySelector<HTMLInputElement>(".ov-scrub")!.value = String(Math.round(this.simT * 1000));
+    const out = box.querySelector("output")!;
+    if (out.textContent !== time) out.textContent = time;
+    const cap = box.querySelector(".ov-sim-cap")!;
+    if (cap.textContent !== caption) { cap.textContent = caption; cap.classList.remove("in"); void (cap as HTMLElement).offsetWidth; cap.classList.add("in"); }
+  }
+
+  private setPlaying(on: boolean): void {
+    this.playing = on && !!this.sim;
+    const btn = this.viewerBox.querySelector<HTMLElement>(".ov-play");
+    if (btn) { btn.classList.toggle("on", this.playing); btn.setAttribute("aria-label", this.playing ? "Pause" : "Play"); }
+    cancelAnimationFrame(this.simRaf);
+    if (!this.playing) return;
+    if (this.simT >= 1) this.seek(0); // play again from the start
+    this.simLast = performance.now();
+    const tick = (now: number) => {
+      if (!this.playing || !this.sim) return;
+      if (this.el.hidden) { this.setPlaying(false); return; } // left the Objects tab
+      const dt = Math.min(100, now - this.simLast);
+      this.simLast = now;
+      this.seek(this.simT + (dt / 1000) * this.speed / this.sim.duration);
+      if (this.simT >= 1) { this.setPlaying(false); return; }
+      this.simRaf = requestAnimationFrame(tick);
+    };
+    this.simRaf = requestAnimationFrame(tick);
+  }
 
   /** Set up the 3D viewer ahead of time (shader compiling is the slow part), so the first object opens quickly. */
   prewarm(): void {
@@ -138,7 +207,7 @@ export class Gallery {
 <p class="note"></p>
 <figure class="ov-photo" hidden><img alt="" /><figcaption>The real thing. <a target="_blank" rel="noopener">Photo and credit on Wikipedia ↗</a></figcaption></figure>
 ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}`;
-    void this.showPhoto(f);
+    if (f.kind !== "simulation") void this.showPhoto(f);
     if (!webgl2Available()) { this.viewerBox.querySelector(".ov-hint")!.textContent = "3D needs WebGL 2, which this browser lacks."; return; }
     if (!this.viewer) {
       try {
@@ -154,6 +223,7 @@ ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : 
     this.viewer.photoMode = false;
     (this.viewerBox.querySelector(".ov-mode") as HTMLElement).hidden = true;
     this.viewerBox.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-selected", String((b as HTMLElement).dataset.mode === "model")));
+    this.initSim(scene);
     this.viewer.setScene(scene);
     this.viewerBox.querySelector(".note")!.textContent = scene.note ?? "";
     if (!this.el.hidden) this.viewer.start();
@@ -196,6 +266,7 @@ ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : 
   }
 
   close(): void {
+    this.setPlaying(false);
     this.current = null;
     this.viewer?.stop();
     this.viewerBox.hidden = true;

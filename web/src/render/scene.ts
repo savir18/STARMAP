@@ -16,7 +16,11 @@ export interface Sphere {
   blackHole?: boolean;
   pulse?: { amp: number; period: number }; // radius swells by ±amp (fraction) every period seconds
 }
-export interface Cloud { pos: Float32Array; col: Float32Array; size: Float32Array; spin?: number }
+export interface Cloud {
+  pos: Float32Array; col: Float32Array; size: Float32Array; spin?: number;
+  /** set when `pos` or `col` changed and the viewer should upload them again (simulations) */
+  dirty?: boolean;
+}
 export interface Ring { radius: number; rgb: V3; label?: string; tilt?: number }
 export interface Beam { at: V3; length: number; turns: number; tilt: number }
 /** A glowing, dusty volume drawn by ray-marching: nebulae and galaxies. */
@@ -42,6 +46,17 @@ export interface Scene {
   timeScale?: number; // simulation seconds per real second (orbits)
   labels?: { at: V3; text: string }[];
   note?: string;      // a line under the model, e.g. "Sizes to scale; orbit sped up"
+  /** a simulation that plays over time: the viewer's controls call `seek`, which updates this scene in place */
+  timeline?: Timeline;
+  /** where the camera should drift to (scene units), e.g. as a simulation spreads out */
+  camDist?: number;
+}
+
+export interface Timeline {
+  /** seconds to play from start to end at normal speed */
+  duration: number;
+  /** set the scene to fraction t (0..1) of the way through; returns the time readout and a caption */
+  seek(t: number): { time: string; caption: string };
 }
 
 /** Approximate colour of a blackbody of this temperature, 0..1 per channel (after Tanner Helland). */
