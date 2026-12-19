@@ -129,7 +129,7 @@ export class QuizRun {
   }
   next(): void { if (!this.answered && this.q) this.marks.push(false); this.i++; this.answered = false; }
   shareText(dateLabel: string, url = "https://savir18.github.io/STARMAP/"): string {
-    return `StarMap daily challenge · ${dateLabel}\n${this.marks.map((m) => (m ? "✓" : "✗")).join("")} ${this.score}/${this.questions.length}\n${url}`;
+    return `Starloom daily challenge · ${dateLabel}\n${this.marks.map((m) => (m ? "✓" : "✗")).join("")} ${this.score}/${this.questions.length}\n${url}`;
   }
 }
 
