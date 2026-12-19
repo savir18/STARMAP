@@ -879,3 +879,11 @@ body.quizzing .details { display: none !important; }
   .quiz-choices button { min-height: 40px; padding: 6px 10px; font-size: .86rem; }
   .quizcard h2 { font-size: 1.05rem; }
 }
+
+/* constellation card: its named stars */
+.const-stars { display: grid; gap: 6px; margin: 8px 0 12px; }
+.const-stars button { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px 10px; min-height: 40px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, .02); color: var(--text); border-radius: 3px; font: inherit; text-align: left; cursor: pointer; transition: border-color .2s; }
+.const-stars button:hover, .const-stars button:focus-visible { border-color: var(--accent); }
+.const-stars span { font: 400 .72rem var(--mono); color: var(--muted); white-space: nowrap; }
+#results li.none { white-space: normal; }
