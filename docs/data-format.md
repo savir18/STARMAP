@@ -57,12 +57,13 @@ Missing numbers are NaN. A star needs only `ra`, `dec` and `g` to be drawn.
 ## Sky tiles (faint stars)
 
 Stars fainter than G = 8 are not in the band files. They are cut into sky tiles that the website loads
-only for the part of the sky in view, so ~3 million stars stay smooth:
+only for the part of the sky in view, so millions of stars stay smooth:
 
 | Level | Stars | Tile size | Loaded when the view is narrower than |
 |---|---|---|---|
 | 1 | 8 ≤ G < 10 | 15° | about 70° |
 | 2 | 10 ≤ G < 12 | 7.5° | about 25° |
+| 3 | 12 ≤ G < 13 | 3.75° | about 4° |
 
 `tiles.json` lists every tile: `{"levels": [{"level", "gmin", "gmax", "size_deg", "stars",
 "tiles": [{"id", "file", "count", "bytes", "centre": [ra, dec], "radius"}]}], "columns": [...]}`.

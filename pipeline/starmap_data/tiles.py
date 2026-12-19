@@ -1,6 +1,7 @@
 """Sky tiles for faint stars, so the website loads only the part of the sky in view.
 
-Level 1 holds 8 <= G < 10 in 15-degree tiles; level 2 holds 10 <= G < 12 in 7.5-degree tiles.
+Level 1 holds 8 <= G < 10 in 15-degree tiles; level 2 holds 10 <= G < 12 in 7.5-degree tiles;
+level 3 holds 12 <= G < 13 in 3.75-degree tiles.
 The sky is cut into declination bands; each band is cut into RA cells whose number
 follows cos(dec), so tiles have roughly equal area. The website uses the same rule
 (web/src/data/tiles.ts): keep the two in step.
@@ -9,7 +10,8 @@ from __future__ import annotations
 
 import numpy as np
 
-LEVELS = {1: {"size": 15.0, "gmin": 8.0, "gmax": 10.0}, 2: {"size": 7.5, "gmin": 10.0, "gmax": 12.0}}
+LEVELS = {1: {"size": 15.0, "gmin": 8.0, "gmax": 10.0}, 2: {"size": 7.5, "gmin": 10.0, "gmax": 12.0},
+          3: {"size": 3.75, "gmin": 12.0, "gmax": 13.0}}
 
 
 def _cells(size: float, band: int) -> int:

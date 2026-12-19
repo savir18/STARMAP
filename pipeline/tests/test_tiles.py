@@ -34,7 +34,7 @@ def sample(n=3000, seed=0):
     return pd.DataFrame({
         "source_id": np.arange(1, n + 1, dtype="int64") * 7,
         "ra": rng.uniform(0, 360, n), "dec": np.degrees(np.arcsin(rng.uniform(-1, 1, n))),
-        "phot_g_mean_mag": rng.uniform(5, 11.99, n), "bp_rp": 1.0, "parallax": 2.0,
+        "phot_g_mean_mag": rng.uniform(5, 12.99, n), "bp_rp": 1.0, "parallax": 2.0,
         "parallax_over_error": 20.0, "pmra": 1.0, "pmdec": 1.0, "radial_velocity": np.nan, "colour_ok": True,
     })
 
@@ -49,13 +49,13 @@ def test_export_tiles_puts_every_faint_star_in_exactly_one_tile(tmp_path):
             assert (cols["g"] >= lvl["gmin"]).all() and (cols["g"] < lvl["gmax"]).all()
             assert all(tile_id(lvl["level"], r, d) == t["id"] for r, d in zip(cols["ra"], cols["dec"]))
             total += t["count"]
-    faint = ((df.phot_g_mean_mag >= 8) & (df.phot_g_mean_mag < 12)).sum()
+    faint = ((df.phot_g_mean_mag >= 8) & (df.phot_g_mean_mag < 13)).sum()
     assert total == faint
 
 
 def test_tiles_in_manifest(tmp_path):
     export_tiles(sample(), tmp_path, "gaiadr4", 2017.5)
     m = json.loads((tmp_path / "tiles.json").read_text())
-    assert [l["gmin"] for l in m["levels"]] == [8.0, 10.0]
+    assert [l["gmin"] for l in m["levels"]] == [8.0, 10.0, 12.0]
     assert m["levels"][0]["size_deg"] == 15.0
     assert all("centre" in t and "radius" in t for t in m["levels"][0]["tiles"])
