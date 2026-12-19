@@ -1,4 +1,4 @@
-# StarMap
+# Starloom (formerly StarMap)
 
 An interactive star map website built from ESA's Gaia DR4 catalogue, with Hipparcos filling in the brightest stars.
 

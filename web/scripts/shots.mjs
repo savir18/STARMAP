@@ -427,7 +427,7 @@ await wait(800);
 check("link #3d opens the 3D view", await page.evaluate(() => document.body.classList.contains("mode-space")));
 await page.keyboard.press("?");
 await wait(200);
-check("? opens help", (await page.$eval("#details h2", (h) => h.textContent).catch(() => null)) === "Using StarMap");
+check("? opens help", (await page.$eval("#details h2", (h) => h.textContent).catch(() => null)) === "Using Starloom");
 await page.goto(`${url}#tonight`, { waitUntil: "networkidle0" });
 await page.waitForFunction(() => navigator.serviceWorker?.controller, { timeout: 10000 }).catch(() => {});
 await page.reload({ waitUntil: "networkidle0" });       // fills the cache through the worker

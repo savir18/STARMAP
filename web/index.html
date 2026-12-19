@@ -4,29 +4,30 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#05080c" />
-  <title>StarMap · Explore 7 million real stars from ESA's Gaia telescope</title>
-  <meta name="description" content="A free interactive star map and planetarium in your browser, built on ESA Gaia DR4: 7 million stars, tonight's sky for your place, 3D models of famous stars, nebulae and galaxies, Gaia black holes and planets, guided tours and a star-finding game." />
+  <title>Star Map in 3D · Starloom · 7 million real stars from ESA's Gaia</title>
+  <meta name="description" content="Starloom is a free interactive 3D star map and planetarium in your browser, built on ESA Gaia DR4: 7 million stars, tonight's sky for your place, 3D models of famous stars, nebulae and galaxies, Gaia black holes and planets, guided tours and a star-finding game." />
   <link rel="canonical" href="https://savir18.github.io/STARMAP/" />
   <meta name="google-site-verification" content="3S3BAqAGwS0SDltfxUQkyxcfdqIiSdPbYTHpnfE2v-E" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="StarMap" />
-  <meta property="og:title" content="StarMap · 7 million real stars from ESA's Gaia" />
+  <meta property="og:site_name" content="Starloom" />
+  <meta property="og:title" content="Star Map in 3D · Starloom · 7 million real Gaia stars" />
   <meta property="og:description" content="Explore the real night sky star by star: tonight's sky, 3D nebulae and galaxies, Gaia black holes and planets, tours and a star hunt game." />
   <meta property="og:url" content="https://savir18.github.io/STARMAP/" />
   <meta property="og:image" content="https://savir18.github.io/STARMAP/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="The StarMap title screen over a starry sky" />
+  <meta property="og:image:alt" content="The Starloom title screen over a starry sky" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="StarMap · 7 million real stars from ESA's Gaia" />
+  <meta name="twitter:title" content="Star Map in 3D · Starloom · 7 million real Gaia stars" />
   <meta name="twitter:description" content="A free interactive star map and planetarium built on ESA Gaia DR4." />
   <meta name="twitter:image" content="https://savir18.github.io/STARMAP/og.png" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    "name": "StarMap",
+    "name": "Starloom",
+    "alternateName": ["StarMap", "Star Map", "Starloom Star Map"],
     "url": "https://savir18.github.io/STARMAP/",
     "description": "A free interactive star map and planetarium built on ESA Gaia DR4 with 7 million stars, 3D models of famous objects, Gaia black holes and planet candidates, guided tours and a star-finding game.",
     "applicationCategory": "EducationalApplication",
@@ -49,14 +50,14 @@
   <canvas id="overlay"></canvas>
   <noscript>
     <div class="noscript">
-      <h1>StarMap</h1>
+      <h1>Starloom: interactive 3D star map</h1>
       <p>A free interactive star map and planetarium built on ESA Gaia DR4: 7 million stars, tonight's sky for your place and time, 3D models of famous stars, nebulae and galaxies, 26 Gaia black holes and 9,586 Gaia planet candidates, guided tours and a star-finding game.</p>
-      <p>StarMap needs JavaScript and WebGL 2 to draw the sky. Star data: ESA/Gaia/DPAC.</p>
+      <p>Starloom needs JavaScript and WebGL 2 to draw the sky. Star data: ESA/Gaia/DPAC.</p>
     </div>
   </noscript>
   <section id="intro" class="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" hidden>
     <div class="lp-boot" aria-live="polite">
-      <div class="lp-boot-top"><span>STARMAP — SKY ENGINE</span><span>ESA GAIA DR4</span></div>
+      <div class="lp-boot-top"><span>STARLOOM — SKY ENGINE</span><span>ESA GAIA DR4</span></div>
       <ol class="lp-steps">
         <li data-step="fetch"><span>&gt; fetch gaia dr4 · brightest band</span><em></em><b>…</b></li>
         <li data-step="index"><span>&gt; build sky index</span><em></em><b>…</b></li>
@@ -68,12 +69,12 @@
     </div>
     <div class="lp">
       <header class="lp-nav">
-        <div class="lp-brand"><svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><ellipse cx="32" cy="50" rx="21" ry="6" fill="none" class="lc" stroke-opacity=".55" stroke-width="2"/><path d="M11 50 32 16 53 50" fill="none" class="lc" stroke-width="2.4" stroke-linejoin="round"/><circle cx="11" cy="50" r="3.8" class="lf"/><circle cx="53" cy="50" r="3.8" class="lf"/><path d="M32 4 35.3 11.7 43 15 35.3 18.3 32 26 28.7 18.3 21 15 28.7 11.7Z" class="star"/></svg><span>StarMap</span></div>
+        <div class="lp-brand"><svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><ellipse cx="32" cy="50" rx="21" ry="6" fill="none" class="lc" stroke-opacity=".55" stroke-width="2"/><path d="M11 50 32 16 53 50" fill="none" class="lc" stroke-width="2.4" stroke-linejoin="round"/><circle cx="11" cy="50" r="3.8" class="lf"/><circle cx="53" cy="50" r="3.8" class="lf"/><path d="M32 4 35.3 11.7 43 15 35.3 18.3 32 26 28.7 18.3 21 15 28.7 11.7Z" class="star"/></svg><span>Starloom</span></div>
         <nav aria-label="Sections"><a href="#lp-idea"><span>01</span> The idea</a><a href="#lp-data"><span>02</span> The data</a><a href="#lp-how"><span>03</span> How Gaia measures</a><a href="#lp-do"><span>04</span> Explore</a><a href="#lp-built"><span>05</span> Built with</a></nav>
         <span class="intro-status">LOADING STAR DATA…</span>
       </header>
       <div class="lp-strip">
-        <div><b>StarMap</b><span>ESA Gaia DR4 sky</span></div>
+        <div><b>Starloom</b><span>Star map · ESA Gaia DR4</span></div>
         <div><b>Your sky</b><span class="lp-place">…</span></div>
         <div><b>Sidereal time</b><span class="lp-lst">…</span></div>
         <div><b>Tonight</b><span class="lp-tonight">…</span></div>
@@ -81,11 +82,11 @@
       <div class="lp-hero">
         <canvas class="lp-globe" aria-hidden="true"></canvas>
         <div class="lp-hero-text">
-          <p class="lp-kicker"><i></i> [ 00 ] · 7,296,421 stars measured by Gaia</p>
+          <p class="lp-kicker"><i></i> [ 00 ] · Star map · 7,296,421 stars measured by Gaia</p>
           <h1 id="intro-title" class="lp-h1"><span><span>The whole sky,</span></span><span><span>star by star.</span></span></h1>
         </div>
         <div class="lp-card">
-          <p>Every star the Gaia space telescope has pinned down, placed where it really is. Find tonight's sky over you, fly between the stars in 3D, and see what's out there.</p>
+          <p>A star map of every star the Gaia space telescope has pinned down, placed where it really is. Find tonight's sky over you, fly between the stars in 3D, and see what's out there.</p>
           <button class="intro-launch" data-intro="launch">Launch star map <span aria-hidden="true">→</span></button>
           <div class="intro-more" role="group" aria-label="Or start with">
             <button data-intro="tonight">Tonight's sky</button><button data-intro="objects">Objects in 3D</button>
@@ -100,7 +101,7 @@
         <p class="lp-label rv">[ 01 / 05 ] · The idea</p>
         <h2 class="lp-h2 rv">A map of the sky made from measurements, not drawings.</h2>
         <div class="lp-cols rv">
-          <p>Most star maps show a few thousand bright stars, drawn where they appear from Earth. StarMap starts from the measurements instead: the position, distance, colour and motion that ESA's Gaia space telescope recorded for each star.</p>
+          <p>Most star maps show a few thousand bright stars, drawn where they appear from Earth. Starloom starts from the measurements instead: the position, distance, colour and motion that ESA's Gaia space telescope recorded for each star.</p>
           <p>So every one of the seven million stars here sits where it really is in space. That is what lets you see tonight's sky from your own place, step off Earth and fly between the stars, or wind the sky 100,000 years forward and watch the constellations drift apart.<button class="lp-hidden" data-hidden="1" aria-label="Hidden star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 13.8 10.2 21 12 13.8 13.8 12 21 10.2 13.8 3 12 10.2 10.2Z"/></svg></button></p>
         </div>
       </section>
@@ -116,7 +117,7 @@
           <div><dt>Hipparcos matches</dt><dd data-count="117607">117,607</dd><span>so the bright stars keep their familiar names</span></div>
           <div><dt>Famous objects in 3D</dt><dd data-count="31">31</dd><span>stars, clusters, nebulae and galaxies</span></div>
         </dl>
-        <p class="lp-note rv">Gaia's fourth data release came out in December 2026. The very brightest stars are too bright for Gaia to measure well, so for those StarMap uses the earlier Hipparcos catalogue.</p>
+        <p class="lp-note rv">Gaia's fourth data release came out in December 2026. The very brightest stars are too bright for Gaia to measure well, so for those Starloom uses the earlier Hipparcos catalogue.</p>
       </section>
 
       <section id="lp-how" class="lp-sec lp-how">
@@ -125,7 +126,7 @@
           <div>
             <h2 class="lp-h2 rv">Look from two places. Measure the shift.</h2>
             <p class="rv">Hold a finger up and close one eye, then the other: the finger jumps against the background. Gaia does the same with stars, looking at each one from opposite sides of Earth's orbit, six months apart.</p>
-            <p class="rv">The nearer the star, the bigger the jump. Even for a star 100 light-years away it is only about 0.03 arcseconds, the width of a coin seen from 150 kilometres. Measuring that shift, the parallax, gives the distance. The StarMap logo is this picture.<button class="lp-hidden" data-hidden="2" aria-label="Hidden star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 13.8 10.2 21 12 13.8 13.8 12 21 10.2 13.8 3 12 10.2 10.2Z"/></svg></button></p>
+            <p class="rv">The nearer the star, the bigger the jump. Even for a star 100 light-years away it is only about 0.03 arcseconds, the width of a coin seen from 150 kilometres. Measuring that shift, the parallax, gives the distance. The Starloom logo is this picture.<button class="lp-hidden" data-hidden="2" aria-label="Hidden star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 13.8 10.2 21 12 13.8 13.8 12 21 10.2 13.8 3 12 10.2 10.2Z"/></svg></button></p>
           </div>
           <svg class="lp-diagram rv" viewBox="0 0 400 320" role="img" aria-label="Diagram: Earth seen at two points of its orbit around the Sun, six months apart, with lines of sight meeting at a distant star">
             <ellipse cx="200" cy="250" rx="150" ry="40" class="d-orbit"/>
@@ -157,7 +158,7 @@
             <div><dt>Photos</dt><dd>Wikipedia and Wikimedia Commons, credited on each object.</dd></div>
             <div><dt>Privacy</dt><dd>No accounts, no cookies, no analytics. It runs in your browser.<button class="lp-hidden" data-hidden="3" aria-label="Hidden star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 13.8 10.2 21 12 13.8 13.8 12 21 10.2 13.8 3 12 10.2 10.2Z"/></svg></button></dd></div>
           </dl>
-          <p>Star data: ESA/Gaia/DPAC. StarMap is open source: <a href="https://github.com/savir18/STARMAP" target="_blank" rel="noopener">github.com/savir18/STARMAP ↗</a></p>
+          <p>Star data: ESA/Gaia/DPAC. Starloom is open source: <a href="https://github.com/savir18/STARMAP" target="_blank" rel="noopener">github.com/savir18/STARMAP ↗</a></p>
         </div>
       </section>
 
@@ -167,13 +168,13 @@
           <label class="intro-skipbox"><input type="checkbox" id="intro-skip" /> Go straight to the map next time</label>
           <span class="lp-found" aria-live="polite">0 / 3 hidden stars found</span>
         </div>
-        <div class="lp-word rv" aria-hidden="true"><span style="--i:0">S</span><span style="--i:1">t</span><span style="--i:2">a</span><span style="--i:3">r</span><span style="--i:4">M</span><span style="--i:5">a</span><span style="--i:6">p</span></div>
+        <div class="lp-word rv" aria-hidden="true"><span style="--i:0">S</span><span style="--i:1">t</span><span style="--i:2">a</span><span style="--i:3">r</span><span style="--i:4">l</span><span style="--i:5">o</span><span style="--i:6">o</span><span style="--i:7">m</span></div>
       </footer>
     </div>
   </section>
 
   <header class="topbar">
-    <div class="brand" role="button" tabindex="0" aria-label="StarMap title screen" title="Title screen"><svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><ellipse cx="32" cy="50" rx="21" ry="6" fill="none" class="lc" stroke-opacity=".55" stroke-width="2"/><path d="M11 50 32 16 53 50" fill="none" class="lc"  stroke-width="2.4" stroke-linejoin="round"/><circle cx="11" cy="50" r="3.8" class="lf"/><circle cx="53" cy="50" r="3.8" class="lf"/><path d="M32 4 35.3 11.7 43 15 35.3 18.3 32 26 28.7 18.3 21 15 28.7 11.7Z" class="star"/></svg><span class="name">StarMap</span></div>
+    <div class="brand" role="button" tabindex="0" aria-label="Starloom title screen" title="Title screen"><svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><ellipse cx="32" cy="50" rx="21" ry="6" fill="none" class="lc" stroke-opacity=".55" stroke-width="2"/><path d="M11 50 32 16 53 50" fill="none" class="lc"  stroke-width="2.4" stroke-linejoin="round"/><circle cx="11" cy="50" r="3.8" class="lf"/><circle cx="53" cy="50" r="3.8" class="lf"/><path d="M32 4 35.3 11.7 43 15 35.3 18.3 32 26 28.7 18.3 21 15 28.7 11.7Z" class="star"/></svg><span class="name">Starloom</span></div>
     <div class="search">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
       <input id="search" type="search" placeholder="Search stars, planets, Messier objects…" autocomplete="off" spellcheck="false" aria-label="Search" />
@@ -335,7 +336,7 @@
   <div class="space-hud" id="space-hud" hidden><span></span><button id="home">Back to the Sun</button></div>
   <div class="hint" id="space-hint">Every star within 50 parsecs (163 light-years) of the Sun. Drag to turn, scroll or pinch to zoom.</div>
 
-  <noscript><p class="fallback">StarMap needs JavaScript.</p></noscript>
+  <noscript><p class="fallback">Starloom needs JavaScript.</p></noscript>
   <script type="module" src="./src/app.ts"></script>
 </body>
 </html>
