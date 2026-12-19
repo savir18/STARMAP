@@ -10,6 +10,7 @@ describe("tile scheme", () => {
     fx.points.forEach(([ra, dec]: [number, number], k: number) => {
       expect(tileId(1, ra, dec)).toBe(fx.L1[k]);
       expect(tileId(2, ra, dec)).toBe(fx.L2[k]);
+      expect(tileId(3, ra, dec)).toBe(fx.L3[k]);
     });
   });
 });

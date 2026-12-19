@@ -293,6 +293,7 @@ function updateTiles(): void {
   const want: TileEntry[] = [];
   if (f < 70) want.push(...tileSet.wanted(1, cone.centre, cone.radius));
   if (f < 25) want.push(...tileSet.wanted(2, cone.centre, cone.radius));
+  if (f < 4) want.push(...tileSet.wanted(3, cone.centre, cone.radius));
   // nearest the centre first
   want.sort((a, b) => angSepDeg(a.vec, cone.centre) - angSepDeg(b.vec, cone.centre));
   const keys = want.map((t) => t.key);
@@ -1710,7 +1711,10 @@ const intro = new Intro($<HTMLElement>("#intro"), (a: IntroAction) => {
   else if (a === "space") sky("space");
   else if (a === "time") { if (settings.view === "objects" || settings.view === "space") sky("map"); $<HTMLButtonElement>("#time-btn").click(); }
   else if (a === "find") { if (settings.view === "objects") sky("map"); $<HTMLButtonElement>("#find").click(); }
-  else if (a === "hunt") { if (settings.view === "objects" || settings.view === "space") sky("map"); void dataReady.then(() => { if (!hunt) startHunt(); }); }
+  else if (a === "hunt") { // "Play & learn": open the menu of lessons and games
+    if (settings.view === "objects" || settings.view === "space") sky("map");
+    void dataReady.then(() => { if (!hunt && !quiz) { refreshPlayPanel(); togglePanel(playBtn, playPanel, true); } });
+  }
   if (location.hash === "" || location.hash === "#intro") { try { history.replaceState(null, "", hashForView(settings.view)); } catch { /* ignore */ } }
   dirty = true;
 });
