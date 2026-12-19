@@ -26,3 +26,17 @@ def test_invalid_coordinates_dropped():
 
 def test_attribution_kept():
     assert "Olaf Frohn" in convert(LINES, NAMES)["attribution"]
+
+
+def test_deepsky_keeps_named_objects_and_skips_messier_duplicates():
+    from starmap_data.constellations import convert_deepsky
+    f = lambda i, t, mag, lon, lat: {"id": i, "properties": {"desig": i, "type": t, "mag": mag, "dim": "10"},
+                                     "geometry": {"type": "Point", "coordinates": [lon, lat]}}
+    dsos = {"features": [f("NGC 5139", "gc", 3.7, -158.3, -47.48), f("NGC 224", "s", 3.4, 10.68, 41.27),
+                         f("M 45", "oc", 1.2, 56.75, 24.12), f("B 999", "dn", 99, 10, 10), f("B 33", "dn", 99, 85.24, -2.46)]}
+    out = convert_deepsky(dsos, {"NGC 5139": {"name": "ω Cen Cluster"}}, {"NGC 224"})
+    rows = {r[0]: r for r in out["objects"]}
+    assert set(rows) == {"NGC 5139", "B 33"}
+    assert rows["NGC 5139"][1] == "Omega Centauri" and "ω Cen Cluster" in rows["NGC 5139"][7]
+    assert rows["NGC 5139"][2] == "globular cluster" and abs(rows["NGC 5139"][5] - 201.7) < 0.01
+    assert rows["B 33"][3] is None and rows["B 33"][7] == ["Horsehead Nebula"]

@@ -196,6 +196,14 @@ def cmd_constellations(args) -> int:
         m = convert_messier(json.loads(messier.read_text()))
         (Path(args.out) / "messier.json").write_text(json.dumps(m, separators=(",", ":")))
         print(f"  {len(m['objects'])} Messier objects written")
+        dsos, dnames = src / "dsos.14.json", src / "dsonames.json"
+        if dsos.exists():
+            from .constellations import convert_deepsky
+            d = convert_deepsky(json.loads(dsos.read_text()),
+                                json.loads(dnames.read_text()) if dnames.exists() else {},
+                                {o["ngc"] for o in m["objects"] if o.get("ngc")})
+            (Path(args.out) / "deepsky.json").write_text(json.dumps(d, separators=(",", ":"), ensure_ascii=False))
+            print(f"  {len(d['objects'])} more deep-sky objects written (searchable)")
     return 0
 
 

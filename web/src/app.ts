@@ -31,7 +31,8 @@ import { fetchWiki, wikiCandidates } from "./data/wiki";
 import { spectralClass, starFacts } from "./data/query";
 import { temperatureFromBpRp } from "./ui/format";
 import { TimeTravel } from "./astro/timetravel";
-import { parseDso, searchDso, type DeepSky } from "./data/dso";
+import { parseDso, type DeepSky } from "./data/dso";
+import { bayerKey, bayerOf, constellationSpan, fold, gaiaIdFromQuery, gaiaIdPosition, parseDeepSky, searchConstellations, searchDeepSky, type Constellation } from "./data/find";
 import { Glide, Slew, prefersReducedMotion } from "./render/motion";
 import { drawHR } from "./ui/learn";
 import { LESSONS, TOURS, TourPlayer, type Check } from "./ui/tour";
@@ -39,7 +40,7 @@ import { BADGES, compareQuestion, constellationQuestion, dailyQuestions, daySeed
 import { EVENTS } from "./ui/learn";
 import { StarHunt, quizPool } from "./ui/quiz";
 import { Gallery, sceneFor } from "./ui/gallery";
-import { dsoScene, findByBody, findByDso, findByHip, starScene, type Famous } from "./data/objects";
+import { dsoScene, FAMOUS, findByBody, findByDso, findByHip, starScene, type Famous } from "./data/objects";
 import { ModelViewer, webgl2Available } from "./render/model3d";
 import type { Scene } from "./render/scene";
 import { Locator, facing, galacticDirection, nearestConstellation } from "./ui/locator";
@@ -101,7 +102,9 @@ let index: SkyIndex | null = null;
 let names: NameEntry[] = [];
 let constellations: ConstellationFigure[] = [];
 let selected = -1;                                  // index into the base catalogue
-let selTile: { cat: Catalog; i: number } | null = null;   // or a star from a sky tile
+let selTile: { cat: Catalog; i: number } | null = null;
+let litConst: string | null = null;   // a constellation picked from search, drawn highlighted
+let litVia = "";                      // ...and the star pattern the search named, e.g. "Big Dipper"   // or a star from a sky tile
 interface LoadedTile { cat: Catalog; index: SkyIndex | null; entry: TileEntry }
 let tileSet: TileSet | null = null;
 const loadedTiles = new Map<string, LoadedTile>();
@@ -256,7 +259,7 @@ function frame(): void {
     overlay.draw(cam, {
       cat, names, constellations, years: yearsOffset(), selectedRef: selRef(), limitMag: limit,
       showGrid: settings.showGrid, showLines: settings.showLines, showNames: settings.showNames,
-      showConstNames: settings.showLines && cam.fieldDeg() > 25 && !focusConst, red: settings.red, focusConst,
+      showConstNames: settings.showLines && cam.fieldDeg() > 25 && !focusConst, red: settings.red, focusConst: focusConst ?? litConst,
       bodies: tt.years === 0 ? bodies : [], selectedBody, dso, showDso: settings.showDso && !focusConst, selectedDso,
       marks: tt.years === 0 && !focusConst ? visibleMarks() : [], selectedMark,
       highlights: finder.matches, avoid: uiRects(), selectedLabel: selRef() ? starLabel(selRef()!.i, selRef()!.cat, selRef()!.cat === cat ? names : []) : "",
@@ -532,7 +535,7 @@ async function drawStarTypes(canvas: HTMLCanvasElement): Promise<void> {
 let lastSubject = "";
 function renderDetails(): void {
   const panel = $<HTMLElement>("#details");
-  const subject = `${helpShown}|${tonightShown ? 1 : 0}|${selected}|${selTile ? selTile.i : ""}|${selectedBody}|${selectedDso}|${nearSelected}|${selectedMark}`;
+  const subject = `${helpShown}|${tonightShown ? 1 : 0}|${selected}|${selTile ? selTile.i : ""}|${selectedBody}|${selectedDso}|${nearSelected}|${selectedMark}|${litConst ?? ""}`;
   if (subject !== lastSubject) {
     lastSubject = subject;
     openTerms.clear();
@@ -545,7 +548,7 @@ function renderDetails(): void {
   queueMicrotask(() => document.body.classList.toggle("has-details", !panel.hidden));
   // the details card is hidden during the game and tours: don't build pictures nobody sees
   if (hunt || tours.tour) { setMedia(null); panel.hidden = true; return; }
-  if (panel.hidden && !helpShown && !tonightShown && !selRef() && !selectedBody && !selectedDso && !selectedMark && nearSelected < 0) setMedia(null);
+  if (panel.hidden && !helpShown && !tonightShown && !selRef() && !selectedBody && !selectedDso && !selectedMark && !litConst && nearSelected < 0) setMedia(null);
   if (helpShown) {
     setMedia(null);
     setBody(helpHtml());
@@ -556,6 +559,12 @@ function renderDetails(): void {
   if (tonightShown && settings.view === "horizon") {
     setMedia(null);
     setBody(tonightShown);
+    panel.hidden = false;
+    return;
+  }
+  if (litConst && settings.view !== "space") {
+    setMedia(null);
+    setBody(constellationHtml(litConst));
     panel.hidden = false;
     return;
   }
@@ -685,6 +694,7 @@ function stepMotion(now: number, dtMs: number): void {
 function select(i: number, centre = false): void {
   selected = i;
   selTile = null;
+  litConst = null;
   selectedMark = "";
   helpShown = false;
   selectedBody = "";
@@ -713,7 +723,7 @@ function pick(px: number, py: number): void {
       const p = cam.project(radecToVec(b.ra, b.dec));
       return p && Math.hypot(p.x - px, p.y - py) < 14;
     });
-    if (hit) { selected = -1; selectedDso = ""; selectedBody = hit.name; tonightShown = ""; dirty = true; renderDetails(); return; }
+    if (hit) { selected = -1; selectedDso = ""; litConst = null; selectedBody = hit.name; tonightShown = ""; dirty = true; renderDetails(); return; }
   }
 
   const { ra, dec } = vecToRadec(v);
@@ -971,7 +981,7 @@ $<HTMLButtonElement>("#whatsup").addEventListener("click", () => {
   const place = city.value === "geo" ? "your location" : city.options[city.selectedIndex].text;
   const fmt = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   tonightShown = tonightHtml(tonight(cam.observer.latDeg, cam.observer.lonDeg, noon), place, fmt);
-  selected = -1; selectedBody = "";
+  selected = -1; selectedBody = ""; litConst = null;
   dirty = true;
   renderDetails();
 });
@@ -1060,51 +1070,149 @@ function chooseMark(m: Marker): void {
   goTo(m.ra, m.dec, cam.mode === "planetarium" ? Math.min(cam.fovDeg, 30) : undefined);
   renderDetails();
 }
+/** One line in the search list: what it is, a short note on the right, and what picking it does. */
+interface Found { label: string; note: string; score: number; group: number; act: () => void }
+
+// The big NGC/IC list is ~200 kB, so it loads the first time someone uses the search box.
+let deepSky: DeepSky[] = [];
+let deepSkyLoad: Promise<void> | null = null;
+function ensureDeepSky(): Promise<void> {
+  deepSkyLoad ??= fetch(`${DATA}/deepsky.json`).then((r) => (r.ok ? r.json() : null))
+    .then((j) => { deepSky = parseDeepSky(j); if (searchBox.value.trim()) showResults(); })
+    .catch(() => { deepSkyLoad = null; });
+  return deepSkyLoad;
+}
+
+function chooseDeep(d: DeepSky): void {
+  if (!dso.includes(d) && !dso.some((x) => x.id === d.id)) dso.push(d); // drawn and described like the Messier objects
+  chooseDso(dso.find((x) => x.id === d.id) ?? d);
+}
+
+/** A constellation picked from search: the figure lights up and its card lists its named stars. */
+function chooseConstellation(c: Constellation, via?: string): void {
+  toSkyView();
+  results.hidden = true;
+  searchBox.blur();
+  select(-1);
+  litConst = c.id;
+  litVia = via ?? "";
+  if (!settings.showLines) toggle("showLines", true);
+  if (c.label) goTo(c.label[0], c.label[1], cam.mode === "planetarium" || cam.mode === "horizon" ? constellationSpan(c) : undefined);
+  dirty = true;
+  renderDetails();
+}
+
+function constellationHtml(id: string): string {
+  const figs = constellations.filter((f) => f.id === id);
+  const f = figs[0] as (ConstellationFigure & { genitive?: string; english?: string }) | undefined;
+  if (!f) return "";
+  const name = figs.length > 1 ? f.name.replace(/\s+\S+$/, "") : f.name;
+  const abbr = fold(id);
+  const stars = names.filter((e) => bayerOf(e.bayer).endsWith(` ${abbr}`) && cat && e.index < cat.count)
+    .sort((a, b) => cat!.g[a.index] - cat!.g[b.index]).slice(0, 8);
+  const sub = [litVia ? `${litVia} is part of it` : f.english && f.english !== name ? `“${f.english}”` : "", `Constellation · ${id}`, f.genitive ? `genitive ${f.genitive}` : ""].filter(Boolean).join(" · ");
+  const esc = (t: string) => t.replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[m]!);
+  const list = stars.length ? `<div class="const-stars">${stars.map((e) => `<button data-star="${e.index}"><b>${esc(e.name || e.bayer)}</b><span>${esc(e.bayer)} · mag ${cat!.g[e.index].toFixed(1)}</span></button>`).join("")}</div>` : "";
+  return `<h2>${esc(name)}</h2><div class="sub">${esc(sub)}</div>
+${stars.length ? `<p>Its brightest named stars:</p>${list}` : `<p>None of its stars has a common name.</p>`}
+<div class="links"><a href="https://en.wikipedia.org/wiki/${encodeURIComponent(name.replace(/ /g, "_"))}_(constellation)" target="_blank" rel="noopener">Read about ${esc(name)} on Wikipedia ↗</a></div>`;
+}
+$<HTMLElement>("#details-body").addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>("[data-star]");
+  if (b) select(Number(b.dataset.star), true);
+});
+
+/** Faint Gaia stars live in tiles that load on demand: go to where the id says the star is, then pick it out. */
+let gaiaLookup = 0;
+function findGaiaStar(id: bigint): boolean {
+  const pos = gaiaIdPosition(id);
+  if (!pos || !cat) return false;
+  for (let i = 0; i < cat.count; i++) if (cat.ids[i] === id) { choose(i); return true; }
+  toSkyView();
+  results.hidden = true;
+  searchBox.blur();
+  select(-1);
+  goTo(pos.ra, pos.dec, cam.mode === "planetarium" || cam.mode === "horizon" ? 1.5 : 3);
+  const ticket = ++gaiaLookup, t0 = performance.now();
+  const look = () => {
+    if (ticket !== gaiaLookup) return;
+    for (const t of loadedTiles.values()) {
+      const c = t.cat;
+      for (let i = 0; i < c.count; i++) if (c.ids[i] === id) { selTile = { cat: c, i }; dirty = true; renderDetails(); return; }
+    }
+    if (performance.now() - t0 < 15000) setTimeout(look, 400);
+    else {
+      const el = document.getElementById("toast");
+      if (el) { el.textContent = `Gaia ${id} isn't in this map, which shows stars to G 13. This is where its id puts it.`; el.hidden = false; setTimeout(() => (el.hidden = true), 6000); }
+    }
+  };
+  setTimeout(look, 600);
+  return true;
+}
+
+function gather(q: string): Found[] {
+  if (!cat) return [];
+  const t = q.trim();
+  if (!t) return [];
+  const out: Found[] = [];
+  for (const b of bodyHits(t)) out.push({ label: b.name, note: b.name === "Sun" || b.name === "Moon" ? "" : "planet", score: fold(b.name) === fold(t) ? 0 : 1, group: 0, act: () => chooseBody(b) });
+  for (const h of searchConstellations(t, constellations as Constellation[])) {
+    const name = h.c.name.replace(/^Serpens \S+$/, "Serpens");
+    if (out.some((o) => o.label === name && o.group === 1)) continue;
+    out.push({ label: h.via ? `${h.via} (${name})` : name, note: h.via ? "star pattern" : "constellation", score: h.score, group: 1, act: () => chooseConstellation(h.c, h.via) });
+  }
+  // stars: common names, then Bayer names ("alpha centauri"), HIP numbers and coordinates
+  const key = bayerKey(t, constellations as Constellation[]);
+  const starIdx = new Set<number>();
+  if (key) for (const e of names) if (bayerOf(e.bayer) === key && starIdx.size < 4) {
+    starIdx.add(e.index);
+    out.push({ label: e.name ? `${e.name} (${e.bayer})` : e.bayer, note: `mag ${cat.g[e.index].toFixed(1)}`, score: 0, group: 2, act: () => choose(e.index) });
+  }
+  const gid = gaiaIdFromQuery(t);
+  if (gid !== null && gid > 1_000_000n) {
+    out.push({ label: `Gaia DR4 ${gid}`, note: "find this star", score: 0, group: 2, act: () => { findGaiaStar(gid); } });
+  } else {
+    for (const h of search(t, cat, names)) {
+      if (starIdx.has(h.index)) continue;
+      starIdx.add(h.index);
+      const n = names.find((e) => e.index === h.index);
+      const exact = !!n && (fold(n.name) === fold(t) || fold(n.bayer) === fold(t));
+      out.push({ label: h.label, note: `mag ${cat.g[h.index].toFixed(1)}`, score: exact ? 0 : 1, group: 2, act: () => choose(h.index) });
+    }
+  }
+  for (const h of searchDeepSky(t, [dso, deepSky])) out.push({ label: h.d.name === h.d.id ? h.d.id : `${h.d.name} (${h.d.id})`, note: h.d.kind, score: h.score, group: 3, act: () => chooseDeep(h.d) });
+  // famous objects with a 3D model ("Proxima Centauri", "Sagittarius A*", the simulations…)
+  const ft = fold(t);
+  if (ft.length >= 3) for (const f of FAMOUS) {
+    const n = fold(f.name.replace(/^The /, ""));
+    const sc = n === ft ? 0 : n.startsWith(ft) ? 1 : ft.length >= 4 && n.includes(ft) ? 3 : 9;
+    if (sc < 9) out.push({ label: f.name, note: "3D model", score: sc + 0.5, group: 5, act: () => { results.hidden = true; searchBox.blur(); openObject(f.id); } });
+  }
+  for (const m of gaia?.search(t) ?? []) out.push({ label: m.label, note: m.kind === "bh" ? "black hole (Gaia)" : "planet (Gaia)", score: fold(m.label) === fold(t) ? 0 : 1.5, group: 4, act: () => chooseMark(m) });
+  return out.sort((a, b) => a.score - b.score || a.group - b.group).slice(0, 10);
+}
+
+let found: Found[] = [];
 function showResults(): void {
   if (!cat) return;
   updateBodies();
-  const planetHits = bodyHits(searchBox.value);
-  const dsoHits = searchDso(searchBox.value, dso).slice(0, 4);
-  const markHits = gaia?.search(searchBox.value) ?? [];
-  const hits = search(searchBox.value, cat, names);
+  void ensureDeepSky();
+  found = gather(searchBox.value);
+  active = Math.min(active, Math.max(0, found.length - 1));
   results.innerHTML = "";
-  planetHits.forEach((b) => {
-    const li = document.createElement("li");
-    li.setAttribute("role", "option");
-    li.innerHTML = `<span></span><span class="mag">${b.name === "Sun" || b.name === "Moon" ? "" : "planet"}</span>`;
-    (li.firstChild as HTMLElement).textContent = b.name;
-    li.addEventListener("mousedown", (e) => { e.preventDefault(); chooseBody(b); });
-    results.appendChild(li);
-  });
-  dsoHits.forEach((d) => {
-    const li = document.createElement("li");
-    li.setAttribute("role", "option");
-    li.innerHTML = `<span></span><span class="mag"></span>`;
-    (li.firstChild as HTMLElement).textContent = d.name === d.id ? d.id : `${d.name} (${d.id})`;
-    (li.lastChild as HTMLElement).textContent = d.kind;
-    li.addEventListener("mousedown", (e) => { e.preventDefault(); chooseDso(d); });
-    results.appendChild(li);
-  });
-  markHits.forEach((m) => {
-    const li = document.createElement("li");
-    li.setAttribute("role", "option");
-    li.innerHTML = `<span></span><span class="mag">${m.kind === "bh" ? "black hole (Gaia)" : "planet (Gaia)"}</span>`;
-    (li.firstChild as HTMLElement).textContent = m.label;
-    li.addEventListener("mousedown", (e) => { e.preventDefault(); chooseMark(m); });
-    results.appendChild(li);
-  });
-  hits.forEach((h, k) => {
+  found.forEach((f, k) => {
     const li = document.createElement("li");
     li.setAttribute("role", "option");
     li.setAttribute("aria-selected", String(k === active));
-    li.innerHTML = `<span></span><span class="mag">mag ${cat!.g[h.index].toFixed(1)}</span>`;
-    (li.firstChild as HTMLElement).textContent = h.label;
-    li.addEventListener("mousedown", (e) => { e.preventDefault(); choose(h.index); });
+    li.innerHTML = `<span></span><span class="mag"></span>`;
+    (li.firstChild as HTMLElement).textContent = f.label;
+    (li.lastChild as HTMLElement).textContent = f.note;
+    li.addEventListener("mousedown", (e) => { e.preventDefault(); f.act(); });
     results.appendChild(li);
   });
-  results.hidden = hits.length + planetHits.length + dsoHits.length + markHits.length === 0;
-  if (searchBox.value.trim() && !hits.length && !planetHits.length && !dsoHits.length && !markHits.length) {
-    results.innerHTML = `<li class="none">No match</li>`;
+  results.hidden = found.length === 0;
+  if (searchBox.value.trim() && !found.length) {
+    results.innerHTML = `<li class="none">No match. Try a star, constellation, Messier or NGC number, or a Gaia id</li>`;
     results.hidden = false;
   }
 }
@@ -1120,21 +1228,13 @@ function choose(i: number): void {
   }
   select(i, true);
 }
+searchBox.addEventListener("focus", () => { void ensureDeepSky(); });
 searchBox.addEventListener("input", () => { active = 0; showResults(); });
 searchBox.addEventListener("keydown", (e) => {
-  const n = results.querySelectorAll("li[role=option]").length;
+  const n = found.length;
   if (e.key === "ArrowDown") { active = Math.min(n - 1, active + 1); showResults(); e.preventDefault(); }
   if (e.key === "ArrowUp") { active = Math.max(0, active - 1); showResults(); e.preventDefault(); }
-  if (e.key === "Enter" && cat) {
-    const ph = bodyHits(searchBox.value);
-    if (ph.length && active === 0) { chooseBody(ph[0]); return; }
-    const dh = searchDso(searchBox.value, dso);
-    if (dh.length && active === 0) { chooseDso(dh[0]); return; }
-    const mh = gaia?.search(searchBox.value) ?? [];
-    if (mh.length && active === 0 && !search(searchBox.value, cat, names).length) { chooseMark(mh[0]); return; }
-    const hits = search(searchBox.value, cat, names);
-    if (hits[active]) choose(hits[active].index);
-  }
+  if (e.key === "Enter") { found = gather(searchBox.value); found[Math.min(active, found.length - 1)]?.act(); e.preventDefault(); }
   if (e.key === "Escape") { results.hidden = true; searchBox.blur(); }
 });
 searchBox.addEventListener("blur", () => setTimeout(() => (results.hidden = true), 100));

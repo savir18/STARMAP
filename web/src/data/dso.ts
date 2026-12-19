@@ -1,5 +1,6 @@
 export interface DeepSky {
   id: string; name: string; ngc: string; kind: string; mag: number | null; size: string; sizeArcmin: number; ra: number; dec: number;
+  aliases?: string[];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
