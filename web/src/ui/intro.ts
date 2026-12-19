@@ -64,6 +64,7 @@ export class Intro {
   private infoTimer = 0;
   private info: (() => IntroInfo) | null = null;
   private observer: IntersectionObserver | null = null;
+  private wordFitted = false;
   isBooted = false;
   /** Called when the visitor has found every hidden star. */
   onAllHidden: (() => void) | null = null;
@@ -110,6 +111,7 @@ export class Intro {
     requestAnimationFrame(() => this.launchBtn.focus({ preventScroll: true }));
     this.startGlobe();
     this.watchReveals();
+    requestAnimationFrame(() => this.fitWord());
     this.tickInfo();
   }
 
@@ -197,9 +199,28 @@ export class Intro {
     if (!items.length) return;
     if (typeof IntersectionObserver === "undefined") { items.forEach((x) => x.classList.add("in")); return; }
     this.observer ??= new IntersectionObserver((es) => es.forEach((e) => {
-      if (e.isIntersecting) { e.target.classList.add("in"); this.observer!.unobserve(e.target); }
+      if (e.isIntersecting) { e.target.classList.add("in"); this.observer!.unobserve(e.target); countUp(e.target as HTMLElement); }
     }), { root: this.el, threshold: 0.15 });
     items.forEach((x) => this.observer!.observe(x));
+  }
+
+  /** Size the big closing word so it spans the page exactly, never cut off at the edge. */
+  private fitWord(): void {
+    const w = this.el.querySelector<HTMLElement>(".lp-word");
+    const box = w?.parentElement;
+    if (!w || !box) return;
+    const fit = () => {
+      w.style.fontSize = "";
+      const cs = getComputedStyle(box);
+      const avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const fs = parseFloat(getComputedStyle(w).fontSize), wide = w.scrollWidth;
+      if (avail > 0 && wide > 0) w.style.fontSize = `${Math.floor(fs * (avail / wide) * 0.99 * 100) / 100}px`;
+    };
+    fit();
+    if (this.wordFitted) return;
+    this.wordFitted = true;
+    document.fonts?.ready.then(fit).catch(() => {});
+    addEventListener("resize", fit);
   }
 
   private findHidden(b: HTMLElement): void {
@@ -245,4 +266,18 @@ export class Intro {
     this.hide();
     this.onAction(a);
   }
+}
+
+/** Numbers in a revealed stats block run up from zero to their value. */
+function countUp(root: HTMLElement): void {
+  const els = root.querySelectorAll<HTMLElement>("[data-count]");
+  if (!els.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const fmt = new Intl.NumberFormat("en-GB");
+  const t0 = performance.now(), dur = 1400;
+  const step = (now: number) => {
+    const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    els.forEach((d) => { d.textContent = fmt.format(Math.round(Number(d.dataset.count) * e)); });
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
