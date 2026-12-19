@@ -327,10 +327,23 @@ async function run(width, height, prefix) {
   await wait(300);
   await clickEl('[data-game="hunt"]');
   await wait(500);
-  const target = await page.evaluate(() => window.starmap.huntTarget);
+  // a star can sit behind the side rail or a card, where no one could tap it: deal a new game until it's in the open
+  const uncovered = (n) => page.evaluate((name) => {
+    const p = window.starmap.starScreen(name);
+    return p && document.elementFromPoint(p.x, p.y)?.tagName === "CANVAS" ? p : null;
+  }, n);
+  let target = await page.evaluate(() => window.starmap.huntTarget);
+  for (let k = 0; k < 10 && target && !(await uncovered(target)); k++) {
+    await clickEl("#hunt-exit");
+    await clickEl("#hunt-btn");
+    await wait(200);
+    await clickEl('[data-game="hunt"]');
+    await wait(400);
+    target = await page.evaluate(() => window.starmap.huntTarget);
+  }
   check(`${prefix}: star hunt asks for a star`, !!target, target);
   await page.screenshot({ path: `${out}/${prefix}-12d-hunt.png` });
-  const at = await page.evaluate((n) => window.starmap.starScreen(n), target);
+  const at = await uncovered(target);
   if (at) await page.mouse.click(at.x, at.y);
   await wait(300);
   const right = await page.$eval("#huntcard", (e) => e.classList.contains("right"));
