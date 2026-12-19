@@ -111,6 +111,25 @@ async function run(width, height, prefix) {
   check(`${prefix}: search finds the Orion Nebula (M42)`, neb === "Orion Nebula", neb);
   await page.screenshot({ path: `${out}/${prefix}-3c-m42.png` });
 
+  // constellations, star patterns, Bayer names, NGC objects and Gaia ids
+  for (const [q, want, label] of [
+    ["Ursa Major", "Ursa Major", "a constellation"],
+    ["big dipper", "Ursa Major", "a star pattern (Big Dipper)"],
+    ["alpha centauri", "Rigil Kentaurus", "a Bayer name (alpha Centauri)"],
+    ["Omega Centauri", "Omega Centauri", "a cluster beyond Messier (Omega Centauri)"],
+    ["NGC 7000", "North America Nebula", "an NGC number"],
+    ["Gaia DR4 4472832822427129472", "HIP 87937", "a Gaia DR4 id (Barnard's Star)"],
+  ]) {
+    await page.click("#search", { clickCount: 3 });
+    await page.type("#search", q);
+    await wait(500);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((w) => document.querySelector("#details h2")?.textContent === w, { timeout: 12000 }, want).catch(() => {});
+    const got = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
+    check(`${prefix}: search finds ${label}`, got === want, got);
+  }
+  await page.screenshot({ path: `${out}/${prefix}-3d-search-gaia.png` });
+
   await page.click('[data-view="horizon"]');
   await page.click("#close-details").catch(() => {});
   await page.click("#place-btn");

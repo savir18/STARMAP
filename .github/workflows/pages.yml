@@ -25,22 +25,28 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm test
+      # The star data replaces only the star files; names, constellations and the deep-sky lists come from this repo.
       - name: Use the Gaia star data (the "data" release, else the site-data branch)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view data -R "${{ github.repository }}" >/dev/null 2>&1; then
             gh release download data -p starmap-data.tar.gz -R "${{ github.repository }}" -D /tmp
-            rm -rf public/data && mkdir -p public/data
+            rm -rf public/data/tiles public/data/stars_*.bin
             tar -xzf /tmp/starmap-data.tar.gz -C public/data
           elif git ls-remote --exit-code origin site-data >/dev/null 2>&1; then
             git clone --depth 1 --branch site-data "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" /tmp/site-data
-            rm -rf public/data && mkdir -p public/data
+            rm -rf public/data/tiles public/data/stars_*.bin
             cp -r /tmp/site-data/. public/data/ && rm -rf public/data/.git public/data/README.md
           else
             echo "No Gaia data published yet: building with the preview data."
           fi
       - run: npm run build
+      - name: Check the site has its data files
+        run: |
+          for f in manifest.json tiles.json names.json constellations.json messier.json deepsky.json near.json milkyway.json; do
+            test -s "dist/data/$f" || { echo "::error::dist/data/$f is missing"; exit 1; }
+          done
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist
