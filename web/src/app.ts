@@ -88,7 +88,7 @@ try {
   space = new SpaceRenderer(renderer.gl);
 } catch {
   hasGl = false;
-  status.textContent = "Your browser doesn't support WebGL2, which StarMap needs to draw the stars. Try a recent Chrome, Edge, Firefox or Safari.";
+  status.textContent = "Your browser doesn't support WebGL2, which Starloom needs to draw the stars. Try a recent Chrome, Edge, Firefox or Safari.";
 }
 const overlay = new Overlay(ovCanvas);
 

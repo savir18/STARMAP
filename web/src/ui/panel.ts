@@ -187,11 +187,11 @@ export function helpHtml(): string {
     ["r", "Red light"], ["l", "Layers"], ["t", "Time travel"], ["Space", "Play or pause time travel"], ["+ −", "Zoom"],
     ["Arrow keys", "Move around"], ["w s", "3D: travel forwards or back"], ["Double-click", "3D: fly to a star"], ["Esc", "Close details"], ["?", "This help"],
   ];
-  return `<h2>Using StarMap</h2><div class="sub">Drag to move, scroll or pinch to zoom, tap a star for details.</div>
+  return `<h2>Using Starloom</h2><div class="sub">Drag to move, scroll or pinch to zoom, tap a star for details.</div>
 <dl>${keys.map(([k, v]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(v)}</dd>`).join("")}</dl>
 <div class="links">Lost? The box in the bottom corner shows where you are looking on the whole sky (or, in 3D, where you are around the Sun). Click it to go somewhere; ⌂ resets the view.</div>
 <div class="links">Share a view by adding <code>#map</code>, <code>#planetarium</code>, <code>#tonight</code>, <code>#3d</code> or <code>#objects</code> to the address.
-Once loaded, StarMap also works offline, for dark sites with no signal (not inside the Claude preview).</div>
+Once loaded, Starloom also works offline, for dark sites with no signal (not inside the Claude preview).</div>
 <h3 class="tonight-h">Credits</h3>
 <div class="links credits">Star data: ESA/Gaia/DPAC (Gaia DR4), with the brightest stars from ESA's Hipparcos mission. Constellation lines and Messier objects: d3-celestial by Olaf Frohn (BSD 3-Clause). Planet positions: astronomy-engine (MIT). Star summaries and photos: Wikipedia (CC BY-SA). 3D models of nebulae, galaxies and the Milky Way are illustrations.</div>`;
 }
