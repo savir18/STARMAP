@@ -1,4 +1,4 @@
-// StarMap offline use: always try the network first (so new star data shows up),
+// Starloom offline use: always try the network first (so new star data shows up),
 // keep a copy of everything, and fall back to that copy when there is no signal.
 const CACHE = "starmap-v1";
 

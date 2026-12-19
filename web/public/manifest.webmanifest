@@ -1,6 +1,6 @@
 {
-  "name": "StarMap",
-  "short_name": "StarMap",
+  "name": "Starloom",
+  "short_name": "Starloom",
   "description": "An interactive star map built from ESA's Gaia catalogue.",
   "start_url": "./#tonight",
   "display": "standalone",
