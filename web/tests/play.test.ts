@@ -96,3 +96,24 @@ describe("star hunt pacing", () => {
     expect(q.reveal()).toBe(false);
   });
 });
+
+import { LESSONS } from "../src/ui/tour";
+describe("Sky school lessons", () => {
+  it("are tours with a check question at the end", () => {
+    expect(LESSONS.length).toBe(4);
+    for (const l of LESSONS) {
+      expect(l.steps.length).toBeGreaterThanOrEqual(3);
+      expect(l.check).toBeDefined();
+      expect(l.check!.choices[l.check!.answer]).toBeTruthy();
+    }
+  });
+  it("say whether a lesson ended by finishing it or by leaving early", () => {
+    const ends: boolean[] = [];
+    const p = new TourPlayer(() => {}, (finished) => ends.push(finished));
+    p.start(LESSONS[0].id);
+    p.stop();
+    p.start(LESSONS[0].id);
+    for (let i = 0; i < LESSONS[0].steps.length; i++) p.next();
+    expect(ends).toEqual([false, true]);
+  });
+});

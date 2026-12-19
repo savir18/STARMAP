@@ -56,7 +56,7 @@ export function dlHtml(rows: [string, string][]): string {
 }
 
 // ---------------------------------------------------------------- light travel
-const EVENTS: [number, string][] = [
+export const EVENTS: [number, string][] = [
   [2015, "New Horizons flew past Pluto"], [1990, "the Hubble Space Telescope was launched"],
   [1977, "the Voyager probes set off"], [1969, "people first walked on the Moon"],
   [1957, "Sputnik, the first satellite, was launched"], [1947, "India became independent"],
