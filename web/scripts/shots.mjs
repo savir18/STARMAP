@@ -278,19 +278,78 @@ async function run(width, height, prefix) {
   await page.click("#tour-exit");
   check(`${prefix}: tour ends`, await page.$eval("#tourcard", (e) => e.hidden));
 
+  // play & learn panel
+  const clickEl = (sel) => page.evaluate((q) => document.querySelector(q).click(), sel);
+  await clickEl("#hunt-btn");
+  await wait(400);
+  const lessons = await page.$$eval("#lesson-list [data-lesson]", (b) => b.length);
+  check(`${prefix}: play panel lists the sky school lessons and games`, !(await page.$eval("#playpanel", (e) => e.hidden)) && lessons === 4, `${lessons} lessons`);
+  await page.screenshot({ path: `${out}/${prefix}-12-play.png` });
+  await clickEl('[data-game="daily"]');
+  await wait(1500);
+  let answered = 0;
+  for (let k = 0; k < 5; k++) {
+    const n = await page.$$eval("#quiz-choices button", (b) => b.length);
+    if (!n) break;
+    if (k === 0) await page.screenshot({ path: `${out}/${prefix}-12a-daily.png` });
+    await clickEl("#quiz-choices button");
+    await wait(150);
+    if (await page.$eval("#quiz-explain", (e) => !e.hidden && e.textContent.length > 10)) answered++;
+    await clickEl("#quiz-next");
+    await wait(900);
+  }
+  const final = await page.$eval("#quiz-prompt", (e) => e.textContent);
+  const badge = await page.evaluate(() => (localStorage.getItem("starmap.badges") ?? "").includes("daily"));
+  check(`${prefix}: daily challenge runs five questions and scores them`, answered === 5 && /out of 5/.test(final ?? "") && badge, `${answered} answered, "${final}", badge ${badge}`);
+  await page.screenshot({ path: `${out}/${prefix}-12b-daily-done.png` });
+  await clickEl("#quiz-next");
+  await wait(200);
+  check(`${prefix}: quiz closes`, await page.$eval("#quizcard", (e) => e.hidden));
+  await clickEl("#hunt-btn");
+  await wait(300);
+  await clickEl('[data-game="con"]');
+  await wait(2500);
+  const conQ = await page.$eval("#quiz-prompt", (e) => e.textContent);
+  check(`${prefix}: constellation quiz flies to a figure and asks its name`, /constellation/i.test(conQ ?? ""), conQ);
+  await page.screenshot({ path: `${out}/${prefix}-12c-con.png` });
+  await clickEl("#quiz-exit");
+  await wait(200);
+  await clickEl("#hunt-btn");
+  await wait(300);
+  await clickEl('[data-lesson="lesson-brightness"]');
+  await wait(800);
+  check(`${prefix}: a sky school lesson starts`, !(await page.$eval("#tourcard", (e) => e.hidden)), await page.$eval("#tour-name", (e) => e.textContent).catch(() => ""));
+  await clickEl("#tour-exit");
+  await wait(200);
+
   // star hunt
-  await page.click("#hunt-btn");
+  await clickEl("#hunt-btn");
+  await wait(300);
+  await clickEl('[data-game="hunt"]');
   await wait(500);
-  const target = await page.evaluate(() => window.starmap.huntTarget);
+  // a star can sit behind the side rail or a card, where no one could tap it: deal a new game until it's in the open
+  const uncovered = (n) => page.evaluate((name) => {
+    const p = window.starmap.starScreen(name);
+    return p && document.elementFromPoint(p.x, p.y)?.tagName === "CANVAS" ? p : null;
+  }, n);
+  let target = await page.evaluate(() => window.starmap.huntTarget);
+  for (let k = 0; k < 10 && target && !(await uncovered(target)); k++) {
+    await clickEl("#hunt-exit");
+    await clickEl("#hunt-btn");
+    await wait(200);
+    await clickEl('[data-game="hunt"]');
+    await wait(400);
+    target = await page.evaluate(() => window.starmap.huntTarget);
+  }
   check(`${prefix}: star hunt asks for a star`, !!target, target);
-  await page.screenshot({ path: `${out}/${prefix}-12-hunt.png` });
-  const at = await page.evaluate((n) => window.starmap.starScreen(n), target);
+  await page.screenshot({ path: `${out}/${prefix}-12d-hunt.png` });
+  const at = await uncovered(target);
   if (at) await page.mouse.click(at.x, at.y);
   await wait(300);
   const right = await page.$eval("#huntcard", (e) => e.classList.contains("right"));
   const msg = await page.$eval("#hunt-msg", (e) => e.textContent);
   check(`${prefix}: finding the star scores`, right && /^Yes!/.test(msg ?? ""), `${target} at ${JSON.stringify(at)}: ${msg}`);
-  await page.screenshot({ path: `${out}/${prefix}-12b-hunt-right.png` });
+  await page.screenshot({ path: `${out}/${prefix}-12e-hunt-right.png` });
   await page.click("#hunt-exit");
   // objects in 3D
   await page.click('[data-view="objects"]');

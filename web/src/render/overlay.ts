@@ -34,6 +34,8 @@ export interface OverlayState {
   showLines: boolean;
   showNames: boolean;
   showConstNames: boolean;
+  /** a constellation to pick out (the quiz): its lines drawn bold in amber, the rest faint */
+  focusConst?: string | null;
   red: boolean;
   bodies: SolarBody[];
   selectedBody: string;
@@ -196,7 +198,10 @@ export class Overlay {
 
   private constellationLines(cam: Camera, proj: (v: Vec3) => Pt, s: OverlayState): void {
     const colour = this.colour("line");
+    const focus = s.focusConst ?? null;
     for (const f of s.constellations) {
+      const mine = focus !== null && f.id === focus;
+      const col = focus === null ? colour : mine ? (s.red ? "rgba(255,90,90,1)" : "rgba(242,179,61,.95)") : (s.red ? "rgba(255,80,80,.12)" : "rgba(63,208,224,.13)");
       f.lines.forEach((seg, si) => {
         const verts: Vec3[] = seg.map(([ra, dec], vi) => {
           const idx = f.stars?.[si]?.[vi] ?? -1;
@@ -211,7 +216,7 @@ export class Overlay {
             pts.push(proj(normalize([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t])));
           }
           // shorten the ends so lines don't run through the star discs
-          this.stroke(pts, cam, colour, [], 0.9);
+          this.stroke(pts, cam, col, [], mine ? 2.2 : 0.9);
         }
       });
     }
