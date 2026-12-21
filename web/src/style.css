@@ -887,3 +887,34 @@ body.quizzing .details { display: none !important; }
 .const-stars button:hover, .const-stars button:focus-visible { border-color: var(--accent); }
 .const-stars span { font: 400 .72rem var(--mono); color: var(--muted); white-space: nowrap; }
 #results li.none { white-space: normal; }
+
+/* ---------------------------------------------------------------- phone VR */
+.vr-open { display: flex; gap: 12px; align-items: center; width: 100%; margin-top: 10px; padding: 10px 12px; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-soft); color: var(--text); border-radius: 3px; font: inherit; cursor: pointer; }
+.vr-open svg { width: 28px; height: 28px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.4; }
+.vr-open > span { display: grid; gap: 2px; }
+.vr-open > span > span { font-size: .8rem; color: var(--muted); }
+#vrsheet { width: 340px; max-height: min(82vh, 700px); overflow-y: auto; }
+.vr-intro, .vr-note { font-size: .86rem; color: var(--muted); line-height: 1.45; margin: 6px 0 4px; }
+.vr-note:empty { display: none; }
+.vr-modes { display: grid; gap: 6px; }
+.vr-modes label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 3px; cursor: pointer; }
+.vr-modes label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.vr-modes input { accent-color: var(--accent); margin-top: 3px; }
+.vr-modes b { display: block; font-size: .9rem; }
+.vr-modes span span { font-size: .78rem; color: var(--muted); }
+.vr-fit { display: grid; gap: 8px; margin-bottom: 8px; }
+.vr-fit label { display: flex; justify-content: space-between; align-items: center; font-size: .88rem; }
+.vr-fit span { display: flex; align-items: center; gap: 6px; }
+.vr-fit button { width: 34px; height: 34px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); border-radius: 3px; font-size: 1.1rem; cursor: pointer; }
+.vr-fit output { min-width: 56px; text-align: center; font: 400 .85rem var(--mono); }
+#vrsheet .intro-launch { width: 100%; margin-top: 6px; }
+
+#vr { position: fixed; inset: 0; z-index: 60; background: #000; touch-action: none; }
+#vr[hidden] { display: none; }
+#vr canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#vr-exit { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; padding: 8px 14px; z-index: 2;
+  background: rgba(10, 14, 20, .8); color: #dfe8f0; border: 1px solid rgba(255, 255, 255, .25); border-radius: 3px; font: 500 .8rem var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.vr-rotate { display: none; position: absolute; inset: 0; z-index: 1; place-content: center; padding: 30px; text-align: center; color: #dfe8f0; background: #000; font-size: 1.1rem; line-height: 1.5; }
+@media (orientation: portrait) { .vr-rotate { display: grid; } }
+body.in-vr > :not(#vr):not(canvas):not(script) { visibility: hidden !important; }

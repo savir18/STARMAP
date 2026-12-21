@@ -24,7 +24,7 @@ function safeStorage(): Storage | null {
 /** "3052326" → "3,052,326" */
 export const thousands = (n: number): string => Math.round(n).toLocaleString("en-US");
 
-export type IntroAction = "launch" | "map" | "objects" | "tour" | "hunt" | "tonight" | "space" | "time" | "find";
+export type IntroAction = "launch" | "map" | "objects" | "tour" | "hunt" | "vr" | "tonight" | "space" | "time" | "find";
 
 /** One dot of the halftone sky globe: screen offset from the centre (in radii), size and brightness (0..1). */
 export interface GlobeDot { x: number; y: number; v: number }
