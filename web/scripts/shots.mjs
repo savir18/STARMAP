@@ -312,6 +312,23 @@ async function run(width, height, prefix) {
   await page.click("#tour-exit");
   check(`${prefix}: tour ends`, await page.$eval("#tourcard", (e) => e.hidden));
 
+  // phone VR: the sheet, two eye views, look-to-select, and a clean exit
+  await page.evaluate(() => document.querySelector("#tours-btn").click());
+  await wait(300);
+  await page.evaluate(() => document.querySelector("#vr-open").click());
+  await wait(300);
+  check(`${prefix}: phone VR sheet offers free look and tours`, await page.$$eval("#vr-modes input", (i) => i.length) >= 2);
+  await page.evaluate(() => document.querySelector("#vr-start").click());
+  await wait(1200);
+  await page.evaluate(() => window.starmap.vrAim(279.23, 38.78)); // Vega
+  await wait(1800);
+  const vrState = await page.evaluate(() => ({ vr: window.starmap.vr, half: document.querySelector("#gl").width < document.querySelector("#vr-canvas").width }));
+  check(`${prefix}: in phone VR, looking at Vega opens its card`, vrState.vr?.locked === "Vega" && vrState.half, JSON.stringify(vrState));
+  await page.screenshot({ path: `${out}/${prefix}-11v-vr.png` });
+  await page.evaluate(() => document.querySelector("#vr-exit").click());
+  await wait(500);
+  check(`${prefix}: leaving phone VR restores the map`, await page.evaluate(() => !window.starmap.vr && !window.starmap.cam.perspective && document.querySelector("#vr").hidden));
+
   // play & learn panel
   const clickEl = (sel) => page.evaluate((q) => document.querySelector(q).click(), sel);
   await clickEl("#hunt-btn");
