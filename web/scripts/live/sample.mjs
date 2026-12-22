@@ -32,7 +32,7 @@ export function samplePlanets(now = new Date()) {
   const P = (pl_name, hostname, ra, dec, sy_dist, sy_pnum, pl_rade, pl_bmasse, pl_orbper, pl_orbsmax, pl_eqt, pl_insol, disc_year, discoverymethod, st_teff, st_rad, st_mass, sy_vmag, pl_orbeccen = 0) =>
     ({ pl_name, hostname, ra, dec, sy_dist, sy_pnum, pl_rade, pl_bmasse, pl_orbper, pl_orbsmax, pl_orbeccen, pl_eqt, pl_insol, disc_year, discoverymethod, st_teff, st_rad, st_mass, sy_vmag });
   const T = (n, r, m, per, a, eqt, f, y) => P(`TRAPPIST-1 ${n}`, "TRAPPIST-1", 346.6224, -5.0414, 12.43, 7, r, m, per, a, eqt, f, y, "Transit", 2566, 0.119, 0.09, 17.02);
-  const K = (n, r, per, a, eqt, y) => P(`Kepler-90 ${n}`, "Kepler-90", 284.4334, 49.3052, 855.8, 8, r, null, per, a, eqt, null, y, "Transit", 6080, 1.2, 1.2, 14);
+  const K = (n, r, per, a, eqt, y) => P(`KOI-351 ${n}`, "KOI-351", /* NASA's name for Kepler-90 */ 284.4334, 49.3052, 855.8, 8, r, null, per, a, eqt, null, y, "Transit", 6080, 1.2, 1.2, 14);
   return compactPlanets([
     T("b", 1.116, 1.374, 1.51, 0.01154, 398, 4.153, 2016), T("c", 1.097, 1.308, 2.4219, 0.0158, 340, 2.214, 2016), T("d", 0.788, 0.388, 4.0492, 0.02227, 286, 1.115, 2016),
     T("e", 0.92, 0.692, 6.101, 0.02925, 250, 0.646, 2017), T("f", 1.045, 1.039, 9.2065, 0.03849, 218, 0.373, 2017), T("g", 1.129, 1.321, 12.3529, 0.04683, 197, 0.252, 2017), T("h", 0.755, 0.326, 18.7672, 0.06189, 172, 0.144, 2017),
