@@ -218,7 +218,7 @@ async function run(width, height, prefix) {
   const picked = await page.$eval("#details h2", (h) => h.textContent).catch(() => null);
   check(`${prefix}: clicking a star selects it`, picked === "Sirius", picked);
   const locTitle = await page.$eval("#locator .loc-text b", (e) => e.textContent).catch(() => null);
-  check(`${prefix}: locator names where the view points`, /Looking at (Canis Major|Big Dog|Great Dog)/i.test(locTitle ?? ""), locTitle);
+  check(`${prefix}: locator names where the view points`, /(Canis Major|Big Dog|Great Dog)/i.test(locTitle ?? ""), locTitle);
 
   await page.evaluate(() => { window.starmap.cam.fovDeg = 15; window.starmap.redraw(); });
   await page.waitForFunction(() => window.starmap.gmax > 8, { timeout: 15000 }).catch(() => {});

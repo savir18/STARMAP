@@ -45,6 +45,10 @@ export async function checkExtras(page, { check, wait, out, prefix }) {
   await click("#listenbar-again"); await wait(300); await click("#listenbar-stop");
   check(`${prefix}: listening: stops at once`, await page.evaluate(() => document.querySelector("#listen").hidden && document.querySelector("#listenbar").hidden));
 
+  await start("listen"); await wait(300); await page.evaluate(() => window.starmap.setView("map"));
+  check(`${prefix}: listening: stops when you go to another view`, await page.evaluate(() => document.querySelector("#listen").hidden && document.querySelector("#listenbar").hidden));
+  await page.evaluate(() => window.starmap.setView("planetarium"));
+
   await start("hologram");
   const holo = await page.waitForFunction(() => document.querySelector("#hologram canvas"), { timeout: 20000 }).then(() => true).catch(() => false);
   check(`${prefix}: hologram opens with its settings`, holo && /Pyramid/.test(await text("#hologram")));
