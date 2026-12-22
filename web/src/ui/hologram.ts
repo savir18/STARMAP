@@ -209,5 +209,5 @@ export function openHologram(host: HTMLElement, o: HologramOptions): Hologram {
   host.hidden = false; host.className = "holo";
   void show(subject);
   raf = requestAnimationFrame(draw);
-  return { close, state: () => ({ subject, layout: st.layout, above: st.above, ready, drawn, on: host.classList.contains("on"), recording: !!rec }) };
+  return { close, state: () => ({ subject, layout: st.layout, above: st.above, ready, drawn, sim: sim ? sim.t : null, on: host.classList.contains("on"), recording: !!rec }) };
 }

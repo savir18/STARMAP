@@ -195,7 +195,7 @@ function trappist1(): Scene {
   const P = [1.51, 2.42, 4.05, 6.1, 9.21, 12.35, 18.77], A = [0.0115, 0.0158, 0.0223, 0.0293, 0.0385, 0.0469, 0.0619];
   const R = [1.12, 1.1, 0.79, 0.92, 1.05, 1.13, 0.76]; // Earth radii
   const col: V3[] = [[0.75, 0.6, 0.5], [0.7, 0.6, 0.55], [0.6, 0.65, 0.75], [0.45, 0.6, 0.85], [0.5, 0.65, 0.8], [0.6, 0.7, 0.85], [0.7, 0.75, 0.85]];
-  const planets: Sphere[] = P.map((p, k) => ({ pos: [0, 0, 0], r: R[k] * 0.0092, teff: 0, planet: col[k], minPx: 3.5,
+  const planets: Sphere[] = P.map((p, k) => ({ pos: [0, 0, 0], r: R[k] * 0.0092, teff: 0, planet: col[k], minPx: 7,
     orbit: { a: A[k] * AU, period: p * 1.2, phase: k * 0.37 }, label: "bcdefgh"[k] }));
   return {
     spheres: [{ pos: [0, 0, 0], r: 0.119, teff: 2566, spots: 0.4, flare: 0.5, label: "TRAPPIST-1" }, ...planets],
@@ -219,7 +219,7 @@ function sagittariusA(): Scene {
     disk.add([rad * Math.cos(th), gauss(r) * 0.4, rad * Math.sin(th)], [0.9, 0.45, 0.15].map((v) => v * 0.12 * (21 - rad) / 14) as V3, 0.9);
   }
   return {
-    spheres: [{ pos: [0, 0, 0], r: 5, teff: 0, blackHole: true, glow: 1.4, minPx: 6, label: "Sagittarius A*" }, ...stars],
+    spheres: [{ pos: [0, 0, 0], r: 8, teff: 0, blackHole: true, disc: 0.9, glow: 1.2, minPx: 6, label: "Sagittarius A*" }, ...stars],
     clouds: [background(3, 900, 900), disk.build(0.08)], rings: [], dist: 330, pitch: 25, autoSpin: 0.4,
     note: "Illustration. Stars race round a black hole of 4 million Suns; tracking them earned the 2020 Nobel Prize. One year here is one second.",
   };
@@ -262,11 +262,11 @@ const small = () => typeof matchMedia !== "undefined" && matchMedia("(max-width:
 
 /** The Milky Way and Andromeda meeting, from a restricted three-body-style simulation (see sim/collision). */
 function collisionScene(): Scene {
-  const sim = new GalaxyCollision(small() ? 2000 : 3200);
+  const sim = new GalaxyCollision(small() ? 3600 : 9000);
   const pos = new Float32Array(3 * sim.n), col = Float32Array.from(sim.colour);
   const cloud: Cloud = { pos, col, size: sim.size.map((x) => x * 1.6), dirty: true };
   const labels = [{ at: [0, 0, 0] as V3, text: "Milky Way" }, { at: [0, 0, 0] as V3, text: "Andromeda" }];
-  const scene: Scene = { spheres: [], clouds: [background(77, 600, 160), cloud], rings: [], labels, dist: 70, pitch: 28, autoSpin: 0.15,
+  const scene: Scene = { spheres: [], clouds: [background(77, 600, 260), cloud], rings: [], labels, dist: 112, pitch: 28, autoSpin: 0.15,
     note: "A simplified simulation: two galaxy cores carrying discs of stars. Time is sped up about 8 trillion times." };
   // keep working out the future in the background, a little at a time, so scrubbing ahead is instant
   let ahead = 0;
@@ -286,7 +286,7 @@ function collisionScene(): Scene {
       labels[1].at = [core[3], core[4] + 3, core[5]];
       labels[1].text = sep < 1.5 ? "" : "Andromeda";
       labels[0].text = sep < 1.5 ? "Milky Way and Andromeda, merged" : "Milky Way";
-      scene.camDist = Math.max(14, sep * 0.85 + 10);
+      scene.camDist = Math.max(15, sep * 1.4 + 11);
       const gyr = sim.gyr(f);
       const caption = gyr < 2.5 ? "Today Andromeda is 2.5 million light-years away, closing at about 110 kilometres a second."
         : gyr < 3.9 ? "As they near, each galaxy's gravity starts pulling the other out of shape."
@@ -463,6 +463,11 @@ export const FAMOUS: Famous[] = [
     text: "26,000 light-years away, at the centre of our galaxy, sits a black hole of 4 million Suns. Astronomers proved it is there by following stars whipping round it; in 2022 the Event Horizon Telescope photographed its shadow.",
     facts: [["Mass", "4.3 million Suns"], ["Distance", "26,000 light-years"], ["Star S2's orbit", "16 years, within 120 AU of it"]],
     scene: sagittariusA },
+  { id: "m87star", wiki: "Messier 87", name: "M87*", kind: "system", sky: [187.71, 12.39], tagline: "The first black hole ever photographed",
+    text: "At the heart of the giant galaxy M87 sits a black hole of 6.5 billion Suns, wider than our whole Solar System. In 2019 the Event Horizon Telescope showed the first picture of one: a ring of glowing gas around a dark shadow.",
+    facts: [["Mass", "about 6.5 billion Suns"], ["Distance", "about 55 million light-years"], ["First photograph", "April 2019"]],
+    scene: () => ({ spheres: [{ pos: [0, 0, 0], r: 1, teff: 0, blackHole: true, disc: 1.1, glow: 1.2 }], clouds: [background(90, 600, 42)], rings: [], dist: 13, pitch: 9, autoSpin: 0.6,
+      note: "The hot disc is flat. Its far side seems to rise above and below because the black hole bends light round itself. One side is brighter because that gas is rushing towards you." }) },
   { id: "trappist1", wiki: "TRAPPIST-1", name: "TRAPPIST-1", kind: "system", sky: [346.62, -5.04], tagline: "Seven Earth-sized worlds",
     text: "A cool red dwarf 40 light-years away with seven rocky planets packed closer to it than Mercury is to the Sun. Three are in the zone where liquid water could exist.",
     facts: [["Star", "2,570 K, 12% of the Sun's width"], ["Planets", "7, all about Earth's size"], ["Distance", "40 light-years"]],
