@@ -934,3 +934,84 @@ body.in-vr > :not(#vr):not(canvas):not(script) { visibility: hidden !important; 
 .narr-check input { accent-color: var(--accent); }
 .narr-test { min-height: 36px; padding: 6px 12px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); border-radius: 3px; font: inherit; font-size: .84rem; cursor: pointer; }
 .narr-test:hover { border-color: var(--accent); }
+
+/* ---------------------------------------------------------------- badges */
+.medal { width: 44px; height: 44px; flex: none; display: block; }
+.medal.earned { filter: drop-shadow(0 0 6px rgba(240, 190, 80, .45)); }
+.pp-log { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.pp-log-head { display: flex; justify-content: space-between; align-items: baseline; font: 400 .74rem var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.pp-log-head b { color: var(--gold); font-weight: 500; }
+.pp-bar { height: 4px; background: rgba(255, 255, 255, .08); border-radius: 2px; margin: 8px 0 12px; overflow: hidden; }
+.pp-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #c4851e, #ffe9a8); transition: width .8s cubic-bezier(.2, .8, .2, 1); }
+ul.medals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 10px 6px; }
+ul.medals li { display: grid; justify-items: center; text-align: center; gap: 4px; padding: 6px 2px; border: 0; opacity: 1; }
+ul.medals li b { font-size: .74rem; line-height: 1.2; color: var(--muted); font-weight: 500; }
+ul.medals li span { display: none; }
+ul.medals li.got b { color: var(--text); }
+ul.medals li.got b::before { content: none; }
+ul.medals li .medal { width: 52px; height: 52px; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+ul.medals li:hover .medal { transform: scale(1.08) rotate(-4deg); }
+ul.medals li:hover span, ul.medals li:focus-within span { display: block; font-size: .7rem; color: var(--muted); }
+.medal.earned { animation: medal-shine 6s ease-in-out infinite; }
+@keyframes medal-shine { 0%, 82%, 100% { filter: drop-shadow(0 0 6px rgba(240, 190, 80, .45)); } 90% { filter: drop-shadow(0 0 14px rgba(255, 230, 150, .9)) brightness(1.15); } }
+
+.toast { display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 10px; }
+.toast-medal .medal { width: 46px; height: 46px; animation: medal-pop .9s cubic-bezier(.2, 1.4, .3, 1) both; }
+.toast > span:last-child { display: grid; }
+.toast-name { font: 200 1.35rem/1.1 "Antonio", "Arial Narrow", sans-serif; text-transform: uppercase; letter-spacing: .02em; }
+@keyframes medal-pop { 0% { transform: scale(.2) rotate(-200deg); opacity: 0; } 60% { transform: scale(1.18) rotate(8deg); opacity: 1; } 100% { transform: none; } }
+
+/* ---------------------------------------------------------------- explore: birthday, meteors, maker */
+#birthpanel, #meteorpanel { width: 340px; max-height: min(80vh, 680px); overflow-y: auto; }
+#birthpanel input[type=date] { flex: 1; min-height: 36px; background: rgba(255, 255, 255, .04); color: var(--text); border: 1px solid var(--line-strong); border-radius: 3px; font: inherit; padding: 0 8px; color-scheme: dark; }
+#birthpanel .intro-launch { width: 100%; margin: 4px 0 10px; }
+.birth-hero { display: flex; gap: 12px; align-items: center; padding: 10px; margin-bottom: 10px; border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent); border-radius: 3px; background: rgba(240, 190, 80, .06); animation: fade .5s ease-out both; }
+.birth-hero .medal { width: 56px; height: 56px; }
+.birth-hero b { display: block; font: 200 1.6rem/1.1 "Antonio", "Arial Narrow", sans-serif; text-transform: uppercase; color: var(--gold); }
+.birth-hero span { font-size: .84rem; color: var(--muted); line-height: 1.45; }
+.meteor-item .meteor-note { display: block; margin-top: 4px; font-size: .76rem; opacity: .8; }
+.meteor-item .hot { font-style: normal; font: 500 .6rem var(--mono); letter-spacing: .1em; color: #0a0f14; background: var(--gold); padding: 1px 5px; border-radius: 2px; margin-left: 6px; vertical-align: middle; }
+.meteorbar { position: fixed; left: 50%; top: 74px; translate: -50% 0; z-index: 30; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 14px; background: rgba(5, 8, 12, .9); border: 1px solid color-mix(in srgb, var(--gold) 60%, transparent); border-radius: 3px; font-size: .84rem; }
+.meteorbar[hidden] { display: none; }
+.meteorbar button { min-height: 34px; padding: 0 12px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); border-radius: 3px; font: inherit; }
+.makercard { bottom: 22px; }
+.makercard p { font-size: .86rem; color: var(--muted); margin: 6px 0 8px; }
+.makercard input { width: 100%; min-height: 38px; padding: 0 10px; margin-bottom: 8px; background: rgba(255, 255, 255, .04); color: var(--text); border: 1px solid var(--line-strong); border-radius: 3px; font: inherit; }
+body.making #gl, body.making #overlay { cursor: crosshair; }
+.mine-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.mine-list .pp-label { width: 100%; margin-bottom: 0; }
+.mine-item { display: inline-flex; border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); border-radius: 3px; overflow: hidden; }
+.mine-item button { min-height: 32px; padding: 0 10px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: .82rem; cursor: pointer; }
+.mine-item button + button { border-left: 1px solid var(--line); color: var(--muted); }
+@media (min-width: 701px) { .makercard { left: auto; right: 22px; translate: none; width: min(380px, calc(100vw - 140px)); } }
+@media (max-width: 700px) { .makercard { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 76px); } .meteorbar { top: 64px; font-size: .78rem; } #birthpanel, #meteorpanel { width: auto; } }
+
+/* ---------------------------------------------------------------- title page: play */
+.lp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1px; background: var(--hair); border: 1px solid var(--hair); margin-top: 30px; }
+.lp-tile { display: grid; gap: 8px; align-content: start; min-height: 150px; padding: 22px 20px; text-align: left; border: 0; background: var(--bg, #05080c); color: var(--ink); font: inherit; cursor: pointer; position: relative; overflow: hidden; transition: background .3s ease; }
+.lp-tile::after { content: "→"; position: absolute; right: 18px; bottom: 16px; color: var(--accent); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.lp-tile:hover, .lp-tile:focus-visible { background: rgba(63, 208, 224, .06); }
+.lp-tile:hover::after { transform: translateX(6px); }
+.lp-tile-n { font: 400 .72rem var(--mono); color: var(--dim); }
+.lp-tile b { font: 200 clamp(1.4rem, 2.2vw, 1.9rem)/1.05 var(--cond); text-transform: uppercase; }
+.lp-tile > span:last-child { color: var(--dim); line-height: 1.5; font-size: .92rem; padding-right: 18px; }
+.lp-medals { margin-top: 40px; }
+.lp-medals p { font: 400 .78rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.lp-medals b { color: #f0bd52; font-weight: 500; }
+#lp-medal-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
+.lp-medal { display: grid; justify-items: center; gap: 6px; width: 76px; text-align: center; }
+.lp-medal .medal { width: 56px; height: 56px; transition: transform .35s cubic-bezier(.2, 1.4, .3, 1); }
+.lp-medal:hover .medal { transform: translateY(-4px) rotate(-6deg); }
+.lp-medal i { font-style: normal; font-size: .7rem; line-height: 1.2; color: var(--dim); }
+.lp-medal.got i { color: var(--ink); }
+@media (max-width: 700px) {
+  .lp-tiles { grid-template-columns: 1fr 1fr; }
+  .lp-tile { min-height: 128px; padding: 16px 14px 30px; }
+  .lp-tile b { font-size: 1.25rem; }
+  .lp-tile > span:last-child { font-size: .8rem; padding-right: 0; }
+  .lp-tile::after { right: 12px; bottom: 10px; }
+  #lp-medal-row { gap: 8px; }
+  .lp-medal { width: 64px; }
+  .lp-medal .medal { width: 46px; height: 46px; }
+}
