@@ -298,7 +298,7 @@ function frame(): void {
     dirty = true;
     if (st.done) { atStar = flight.to; flight = null; warp = 0; spaceCam.fovy = 55; updateHud(); renderDetails(); }
   }
-  if (glLost) { requestAnimationFrame(frame); return; }
+  if (glLost || holo) { requestAnimationFrame(frame); return; }
   if (settings.view === "space") stepSpace(now, dtMs);
   if (settings.view === "objects") { requestAnimationFrame(frame); return; }
   if (dirty && settings.view === "space") {
@@ -2089,7 +2089,9 @@ function vrMenuDo(id: string): void {
 function vrMenu(now: number): { items: { label: string; at: { x: number; y: number }; part: number }[]; busy: boolean } {
   const none = { items: [], busy: false };
   if (!vr) return none;
-  const { lon, lat } = cam.centre;
+  const { lon, lat } = cam.centre, stop = vr.tour?.stop;
+  // a tour can lead below the horizon: there the menu stays away, unless the person looks well past the stop
+  if (stop && !vr.menu && angSepDeg(cam.centreVec(), radecToVec(stop.ra, stop.dec)) < 35) return none;
   if (lat > MENU_BELOW + (vr.menu ? 8 : 0)) { vr.menu = null; return none; }
   vr.menu ??= { lon, on: null, since: now };
   const view = cam.view(), gaze = radecToVec(lon, lat), items = gazeMenu(vrMenuItems(), vr.menu.lon);
@@ -2487,6 +2489,7 @@ function startGame(game: string): void {
   if (game === "birthday") { togglePanel(playBtn, birthPanel, true); renderBirth(); return; }
   if (game === "meteors") { togglePanel(playBtn, meteorPanel, true); renderMeteors(); return; }
   if (game === "maker") { startMaker(); return; }
+  if (game === "hologram") { void openHologramMode(); return; }
   if (game === "offline") { openOffline(); return; }
   if (game === "point") { void startPointing(); return; }
   if (game === "scale") { openScale(); return; }
@@ -2504,6 +2507,43 @@ pops.push([playBtn, offPanel]);
 const offline = setupOffline($<HTMLElement>("#offline-body"), { toast: (t) => showToastText(t), done: () => earn("offline"), status: (t) => { $<HTMLElement>("#offline-status").textContent = t; } });
 const openOffline = () => { togglePanel(playBtn, offPanel, true); offline.open(); };
 $<HTMLButtonElement>("#offline-open").addEventListener("click", openOffline);
+
+// ---------------------------------------------------------------- hologram mode
+let holo: { close: () => void; state: () => Record<string, unknown> } | null = null;
+/** The whole sky as a glass globe: the brighter stars and the constellation lines, seen from outside. */
+function skyGlobe(): Scene {
+  const pos: number[] = [], col: number[] = [], size: number[] = [], R = 10;
+  const put = (ra: number, dec: number, c: [number, number, number], s: number) => { const v = radecToVec(ra, dec); pos.push(v[0] * R, v[2] * R, -v[1] * R); col.push(...c); size.push(s); };
+  for (let i = 0; cat && i < cat.count; i++) { const m = cat.g[i]; if (m < 5.2) { const k = Math.min(1, 0.35 + (5.2 - m) * 0.16), c = cat.rgb[i]; put(cat.ra[i], cat.dec[i], [(((c >> 16) & 255) / 255) * k, (((c >> 8) & 255) / 255) * k, ((c & 255) / 255) * k], 0.12 + 0.07 * (5.2 - m)); } }
+  for (const f of constellations) for (const seg of f.lines) for (let k = 1; k < seg.length; k++) {
+    const a = radecToVec(seg[k - 1][0], seg[k - 1][1]), b = radecToVec(seg[k][0], seg[k][1]), n = Math.max(2, Math.ceil(angSepDeg(a, b) / 0.7));
+    for (let j = 1; j < n; j++) { const v: Vec3 = [a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n, a[2] + ((b[2] - a[2]) * j) / n], q = vecToRadec(v); put(q.ra, q.dec, [0.1, 0.38, 0.43], 0.13); }
+  }
+  return { spheres: [], clouds: [{ pos: Float32Array.from(pos), col: Float32Array.from(col), size: Float32Array.from(size) }], rings: [], dist: 34, pitch: 12 };
+}
+/** The stars within 40 light-years, around the Sun. */
+async function nearbyModel(): Promise<Scene> {
+  await ensureNear();
+  const pos: number[] = [], col: number[] = [], size: number[] = [];
+  for (let i = 0; near && i < near.count; i++) { const [x, y, z] = nearPos(i); if (Math.hypot(x, y, z) < 12.3) { pos.push(x, z, -y); const c = near.rgb[i]; col.push(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255); size.push(Math.max(0.16, 0.62 - 0.034 * near.absmag[i])); } }
+  return { spheres: [{ pos: [0, 0, 0], r: 0.35, teff: 5772 }], clouds: [{ pos: Float32Array.from(pos), col: Float32Array.from(col), size: Float32Array.from(size) }], rings: [{ radius: 3.066, rgb: [0.2, 0.6, 0.7] }, { radius: 9.2, rgb: [0.2, 0.6, 0.7] }], dist: 36, pitch: 14 };
+}
+async function openHologramMode(first = "globe"): Promise<void> {
+  if (holo) return;
+  try {
+    const m = await import("./ui/hologram");
+    const word: Record<string, string> = { star: "Stars", system: "Star systems", cluster: "Clusters", nebula: "Nebulae", galaxy: "Galaxies", simulation: "Simulations" };
+    holo = m.openHologram($<HTMLElement>("#hologram"), {
+      first,
+      subjects: [{ id: "globe", name: "The whole sky as a globe", group: "The sky", scene: async () => skyGlobe() }, { id: "nearby", name: "Stars near the Sun", group: "The sky", scene: nearbyModel },
+        ...["galaxy", "nebula", "cluster", "star", "system", "simulation"].flatMap((k) => FAMOUS.filter((f) => f.kind === k).map((f) => ({ id: f.id, name: f.name, group: word[k], scene: () => sceneFor(f) })))],
+      closed: () => { holo = null; document.body.classList.remove("in-holo"); dirty = true; },
+      started: () => earn("hologram"),
+      toast: (t) => showToastText(t),
+    });
+    document.body.classList.add("in-holo");
+  } catch (e) { console.warn("hologram", e); showToastText("Hologram mode could not be loaded. Check your connection."); }
+}
 
 // ---------------------------------------------------------------- your birthday star
 const birthPanel = $<HTMLElement>("#birthpanel");
@@ -3363,6 +3403,7 @@ async function start(): Promise<void> {
     get depth() { return depth ? { name: depth.d.name, stars: depth.d.stars.length, side: depth.side } : null; }, openDepth,
     get scale() { return scale ? { stop: scale.stop, t: scale.t, title: $<HTMLElement>("#scale-title").textContent } : null; },
     get pointing() { return pointing ? { label: $<HTMLElement>("#pointbar-text").textContent, roll: cam.roll } : null; },
+    get hologram() { return holo?.state() ?? null; },
     get offline() { return offline.state(); },
     get vr() { return vr ? { locked: vr.locked?.title ?? null, stop: vr.tour ? vr.tour.i : null, phase: vr.tour?.phase ?? null, menu: vr.menu ? vrMenuItems().map((i) => i.id) : null } : null; },
   };

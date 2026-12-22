@@ -387,6 +387,12 @@ export class ModelViewer {
   private t0 = performance.now();
   private lastInput = -1e9;
   private scene: Scene | null = null;
+  /** Draw a square of this many pixels, whatever size the canvas is on the page (hologram mode). */
+  sized: number | null = null;
+  /** Turn by itself. */
+  turns = true;
+  /** Smoothed time between drawings, in milliseconds. */
+  get speed(): number { return this.frameMs; }
   yaw = 0.6;
   pitch = 0.25;
   dist = 10;
@@ -599,7 +605,8 @@ export class ModelViewer {
     if (++this.sinceRes > 12) { this.sinceRes = 0; this.res = nextRes(this.res, this.frameMs); }
     // ray-marched volumes are costly per pixel: draw those scenes at most at 1.25× pixel density
     const dpr = Math.min(s.volume ? 1.25 : 2, globalThis.devicePixelRatio || 1) * this.res;
-    const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+    const full = this.sized && Math.max(64, Math.round(this.sized * Math.min(1, this.res)));
+    const w = full || Math.max(1, Math.round(cv.clientWidth * dpr)), h = full || Math.max(1, Math.round(cv.clientHeight * dpr));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const reduce = this.reduce?.matches ?? false;
     const dt = (now - this.t0) / 1000;
@@ -608,7 +615,7 @@ export class ModelViewer {
       if (!reduce && now - this.lastInput > 2500) this.yaw += (Math.sin(dt * 0.35) * 0.18 - this.yaw) * 0.02;
       this.yaw = Math.max(-0.7, Math.min(0.7, this.yaw));
       this.pitch = Math.max(-0.5, Math.min(0.5, this.pitch));
-    } else if (!reduce && now - this.lastInput > 2500) this.yaw += ((s.autoSpin ?? 1.2) / 60) * 2 * Math.PI / 60;
+    } else if (this.turns && !reduce && now - this.lastInput > 2500) this.yaw += ((s.autoSpin ?? 1.2) / 60) * 2 * Math.PI / 60;
     // a simulation can ask the camera to pull back or close in; the viewer's own zoom wins for a few seconds
     if (s.camDist && now - this.lastInput > 3000) this.dist += (s.camDist - this.dist) * Math.min(1, gap * 0.0025);
 
