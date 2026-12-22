@@ -16,6 +16,7 @@
 - Data that changes daily is fetched by a daily deploy
 - Fixed: the title-page calendar could take up to a minute to appear on slow devices
 - Documentation rewritten
+- MIT licence for the code
 
 ### Scale, sharing and teaching (#17)
 - Scale of the universe, share cards, teacher mode with worksheets and projector mode
