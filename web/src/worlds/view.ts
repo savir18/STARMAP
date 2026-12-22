@@ -5,8 +5,8 @@ import { onTap, type Backdrop } from "../three/stage";
 import { ballCss, climate, feelsLike, findSystems, METHODS, parseWorlds, planetKind, planetTitle, PRESETS, SOLAR_SYSTEM, starColour, warmth, yearWords, type Planet, type System, type Worlds } from "./data";
 import { WorldScene, type Mode } from "./scene";
 
-export interface WorldsOptions { data: string; backdrop: Backdrop | null; goTo: (ra: number, dec: number, label: string) => void; onClose: () => void; did?: (what: "system" | "temperate" | "sizes" | "home", name: string) => void }
-export interface WorldsHandle { close: () => void; state: () => Record<string, unknown>; openSystem: (name: string) => boolean }
+export interface WorldsOptions { data: string; backdrop: Backdrop | null; goTo: (ra: number, dec: number, label: string) => void; onClose: () => void; did?: (badge: string, item?: string) => void }
+export interface WorldsHandle { close: () => void; scene: WorldScene | null; state: () => Record<string, unknown>; openSystem: (name: string) => boolean }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const int = (n: number) => Math.round(n).toLocaleString("en-GB");
@@ -75,7 +75,7 @@ export function openWorlds(host: HTMLElement, o: WorldsOptions): WorldsHandle {
   };
   const showSystem = (s: System, m: Mode = mode) => {
     sys = s; mode = m;
-    o.did?.(s === SOLAR_SYSTEM ? "home" : "system", s.name);
+    if (s !== SOLAR_SYSTEM) o.did?.("systems10", s.name);
     for (const b of host.querySelectorAll<HTMLElement>("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
     host.classList.toggle("sizes", m === "sizes");
     card.hidden = true; host.classList.remove("has-card"); frameUp();
@@ -84,6 +84,7 @@ export function openWorlds(host: HTMLElement, o: WorldsOptions): WorldsHandle {
     q("[data-line]").textContent = s === SOLAR_SYSTEM ? "8 planets · home" : `${s.planets.length} known ${s.planets.length === 1 ? "planet" : "planets"} · ${lyText(s.ly)} away · ${starWord(s.teff)}`;
     q("[data-why]").textContent = NOTE[s.name] ?? "";
     q("[data-chips]").innerHTML = s.planets.map((p, i) => `<button data-planet="${i}" title="${esc(p.name)}" aria-pressed="false" class="${p.temperate ? "ok" : ""}"><i style="background:${ballCss(p)}"></i><b>${esc(planetTitle(p))}</b><span>${climate(p)}</span></button>`).join("");
+    q("[data-chips]").scrollLeft = 0;
     q("[data-sky]").hidden = s.ra === null || s.dec === null;
     q("[data-letters]").hidden = s === SOLAR_SYSTEM;
     const missing = s.planets.length - scene!.worlds.length;
@@ -104,7 +105,7 @@ export function openWorlds(host: HTMLElement, o: WorldsOptions): WorldsHandle {
     card.hidden = !p; host.classList.toggle("has-card", !!p); frameUp();
     if (!p) { scene.overview(1.2); return; }
     const k = planetKind(p.radius), t = warmth(p), c = t === null ? null : t - 273;
-    if (p.temperate && sys !== SOLAR_SYSTEM) o.did?.("temperate", p.name);
+    if (p.temperate && sys !== SOLAR_SYSTEM) o.did?.("goldilocks");
     scene.select(scene.worlds.findIndex((w) => w.planet === p));
     card.innerHTML = `<button class="pg-close" data-card-close aria-label="Close this card">✕</button>
 <p class="sat-kind"><i style="background:${p.temperate ? "#5fe08f" : "#3fd0e0"}"></i>${climate(p)}</p><h3>${esc(planetTitle(p) === `Planet ${p.letter}` ? p.name : planetTitle(p))}</h3>${/^[a-z]$/.test(p.letter) ? `<p class="wo-named">${planetTitle(p) === `Planet ${p.letter}` ? "" : `Official name of ${esc(p.name)}. `}${p.letter === "b" ? "The first planet found at this star" : `Planet number ${p.letter.charCodeAt(0) - 97} found at this star`}</p>` : ""}<p class="sat-fame">${k.about}</p>${sizes(p)}${feelsLike(p, sys) ? `<div class="wo-feel"><h4>${p.radius !== null && p.radius < 2 ? "If you could stand there" : "Seen from there"}</h4><p>${feelsLike(p, sys)}</p></div>` : ""}
@@ -130,7 +131,7 @@ ${sys === SOLAR_SYSTEM ? "" : `<p class="wo-small">Nobody has seen its surface: 
     if (hit("[data-more]")) { shown += 120; return renderList(); }
     if ((b = hit("[data-preset]"))) { preset = PRESETS.find((p) => p.id === b!.dataset.preset)!; shown = 60; search.value = ""; for (const x of host.querySelectorAll<HTMLElement>("[data-preset]")) x.setAttribute("aria-pressed", String(x === b)); renderList(); q("[data-list]").scrollTop = 0; return; }
     if (hit("[data-home]")) return showSystem(SOLAR_SYSTEM);
-    if ((b = hit("[data-mode]")) && sys) { if (b.dataset.mode === "sizes") o.did?.("sizes", sys.name); return showSystem(sys, b.dataset.mode as Mode); }
+    if ((b = hit("[data-mode]")) && sys) { if (b.dataset.mode === "sizes") o.did?.("sizes"); return showSystem(sys, b.dataset.mode as Mode); }
     if ((b = hit("[data-sys]"))) return showSystem(rows[Number(b.dataset.sys)]);
     if (hit("[data-card-close]")) return showPlanet(-1);
     if ((b = hit("[data-planet]"))) return showPlanet(b.getAttribute("aria-pressed") === "true" ? -1 : Number(b.dataset.planet));
@@ -179,5 +180,5 @@ ${sys === SOLAR_SYSTEM ? "" : `<p class="wo-small">Nobody has seen its surface: 
     setList(!phone);
     void load();
   } catch (e) { console.warn("planets", e); q("[data-sub]").textContent = "This device can't show 3D graphics right now."; }
-  return { close, openSystem, state: () => ({ missing: all ? Object.keys(NOTE).filter((n) => !all!.systems.some((s) => s.name === n)) : [], ready: host.classList.contains("ready"), system: sys?.name ?? null, mode, planets: scene?.worlds.length ?? 0, selected: scene && scene.selected >= 0 ? scene.worlds[scene.selected].planet.name : null, days: scene?.days ?? 0, squeezed: scene?.squeezed ?? false, listed: rows.length }) };
+  return { close, scene, openSystem, state: () => ({ missing: all ? Object.keys(NOTE).filter((n) => !all!.systems.some((s) => s.name === n)) : [], ready: host.classList.contains("ready"), system: sys?.name ?? null, mode, planets: scene?.worlds.length ?? 0, selected: scene && scene.selected >= 0 ? scene.worlds[scene.selected].planet.name : null, days: scene?.days ?? 0, squeezed: scene?.squeezed ?? false, listed: rows.length }) };
 }

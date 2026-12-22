@@ -2,7 +2,7 @@
 
 **Off by default.** Until you add settings, the site shows no sign-in and downloads no sign-in code.
 
-When on, people can sign in with Google to keep badges, home-made constellations and their best star-hunt score across devices. Nobody needs an account to use the site.
+When on, people can sign in with Google to create a profile, and to keep badges, home-made constellations and their best star-hunt score across devices. Nobody needs an account to use the site.
 
 ## Turning it on
 
@@ -14,14 +14,26 @@ When on, people can sign in with Google to keep badges, home-made constellations
 
 These four values are not secrets; every visitor's browser sees them. The rules in step 4 are what keep each person's data private, so don't skip them.
 
-Then test for real: sign in, earn a badge, sign in on a second device, and delete the account.
+Then test for real: sign in, create a profile, earn a badge, sign in on a second device, and delete the account.
+
+If you published the rules before profiles were added (December 2026), publish them again: the older ones refuse to save a profile.
+
+## Profiles
+
+After the first sign-in, people are asked to create a profile: a name (the first name from Google is suggested, and can be changed), one of 12 emblems, a colour and a favourite constellation. The profile page adds a rank, which rises with badges, and some numbers. They can skip it, edit it, or share a picture of it.
+
+Nobody else can see a profile. There is no list of people and no public page.
 
 ## What is stored
 
-Firebase keeps the person's Google name, email and picture link. Firestore keeps one document per person with badges, badge counts, constellations and the best score. The birthday, class name and place never leave the device.
+Firebase keeps the person's Google name, email and picture link. Firestore keeps one document per person with the profile, badges, badge counts, constellations and the best score. The birthday, class name and place never leave the device.
 
 "Delete my account" removes both. If you turn this on, you are responsible for that data: add a short privacy page, and be careful with school classes, since rules for children's accounts vary by country.
 
 ## How syncing works
 
-The two copies are joined, so nothing earned on either is lost. A constellation deleted while signed in stays deleted. The logic is in `src/account/progress.ts`.
+The two copies are joined, so nothing earned on either is lost. A constellation deleted while signed in stays deleted. If a profile was changed on two devices, the latest change wins. Signing out saves everything, then takes the profile off that device. The logic is in `src/account/progress.ts` and `sync.ts`.
+
+## Testing without Google
+
+`FAKE_ACCOUNT=1` builds the site with stand-ins for Google and the database (`web/tests/fixtures/account/`). `scripts/account-check.mjs` uses that build to try signing in and out, two people on one device, being offline, and deleting an account. CI runs it too. It cannot test Google's own window or the Firestore rules.

@@ -31,7 +31,7 @@ import { animate, describeStar, type Depiction } from "./ui/depict";
 import { fetchWiki, wikiCandidates } from "./data/wiki";
 import { spectralClass, starFacts } from "./data/query";
 import { temperatureFromBpRp } from "./ui/format";
-import { TimeTravel } from "./astro/timetravel";
+import { MAX_YEARS, TimeTravel } from "./astro/timetravel";
 import { parseDso, type DeepSky } from "./data/dso";
 import { bayerKey, bayerOf, constellationSpan, fold, gaiaIdFromQuery, gaiaIdPosition, parseDeepSky, searchConstellations, searchDeepSky, type Constellation } from "./data/find";
 import { Glide, Slew, prefersReducedMotion } from "./render/motion";
@@ -41,16 +41,15 @@ import { EQ_TO_GAL, lookAt, mat3MulVec } from "./astro/galactic";
 import { birthdayStars, decodeFigure, encodeFigure, spawnStreak, upcomingShowers, type MyFigure, type Shower, type Streak } from "./ui/fun";
 import { medalSvg } from "./ui/badges";
 import { LESSON_PLANS, worksheetHtml, type LessonPlan } from "./ui/teach";
-import { dateLocale, startI18n } from "./i18n/i18n";
-import { FIREBASE } from "./account/config";
-import type { AccountHandle, Who } from "./account/account";
+import { dateLocale, savedLang, startI18n } from "./i18n/i18n";
+import { setupAccount } from "./account/panel";
 import { Pages, pageFromHash, type PageName } from "./ui/pages";
 import { figureShape, shareCard, type ShareCard } from "./ui/sharecard";
 import { describeLength, drawScale, STOPS as SCALE_STOPS, tAt, viewAt } from "./ui/scale";
 import { icsFor, skyEvents, type SkyEvent } from "./astro/calendar";
 import { Ambience, Narrator, phrases, saveVoiceSettings, type Phrase } from "./ui/voice";
 import { drawCard, eyeLayout, HeadTracker, loadVrSettings, saveVrSettings, viewFromLook, LENS_NAMES, LensWarp } from "./ui/phonevr";
-import { BADGES, compareQuestion, constellationQuestion, dailyQuestions, daySeed, lightQuestion, Logbook, QuizRun, seeded, type CompareKind, type Fig, type Question, type StarFacts } from "./ui/games";
+import { BADGE_GROUPS, type Badge, badgeState, BADGES, bestStreak, COLLECTOR, compareQuestion, constellationQuestion, dailyQuestions, daySeed, lightQuestion, Logbook, nextBadge, QuizRun, seeded, type CompareKind, type Fig, type Question, type StarFacts } from "./ui/games";
 import { EVENTS } from "./ui/learn";
 import { StarHunt, quizPool } from "./ui/quiz";
 import { Gallery, sceneFor } from "./ui/gallery";
@@ -519,7 +518,7 @@ function depthTo(side: boolean): void {
   Object.assign(depth, { from, to, sideFrom: depth.side, sideTo: side ? 1 : 0, t0: performance.now(), ms: prefersReducedMotion() ? 1 : 3600, moving: true });
   glide.stop(); zoomPending = 0;
   $<HTMLElement>("#depth-text").textContent = side ? depthCaption(depth.d) + missingNote(depth.d) : "This is how it looks from Earth. Now step to the side.";
-  if (side) earn("depth");
+  if (side) { earn("depth"); count("depth5", depth.d.name); }
   syncDepth(side);
 }
 function closeDepth(): void {
@@ -1092,6 +1091,7 @@ function toggle(key: ToggleKey, value = !settings[key]): void {
     cam.lookAtRaDec(ra, dec);
   }
   document.body.classList.toggle("red", settings.red);
+  if (key === "red" && value) earn("night");
   syncToggles();
   saveSettings(settings);
   dirty = true;
@@ -1192,6 +1192,7 @@ const travelInput = $<HTMLInputElement>("#travel");
 function syncTravelUi(): void {
   const label = $<HTMLSpanElement>("#travel-label");
   const years = Math.round(tt.years);
+  if (Math.abs(years) >= MAX_YEARS) queueMicrotask(() => earn("deep-time")); // later: a link can start here, before the logbook is ready
   if (!years) label.textContent = "Today";
   else {
     const yr = Math.round(currentYear(cam.observer.date) + years);
@@ -1512,7 +1513,8 @@ const pages = new Pages({
     return { dir, mag, rgb };
   },
   goTo: (ra, dec, label) => { if (settings.view === "objects" || settings.view === "space") setView("planetarium"); goTo(ra, dec, 25); showToastText(label); },
-  opened: (p) => { if (p !== "news") earn(p); },
+  opened: (p) => earn(p === "news" ? "reader" : p),
+  did: (badge, item) => { if (item === undefined) earn(badge); else count(badge, item); },
   closed: () => { dirty = true; },
 });
 function openPage(p: PageName): void {
@@ -1676,7 +1678,7 @@ const tours = new TourPlayer(async (step, i, t) => {
       earn("student");
       if (LESSONS.every((l) => logbook.has(`lesson:${l.id}`))) earn("scholar");
       if (lesson.check) setTimeout(() => startQuiz("lesson", lesson.check, `${lesson.title} · quick check`), 400);
-    } else earn("first-tour");
+    } else { earn("first-tour"); count("grand-tour", t.id); }
   }
   tourTarget = null;
   document.body.classList.remove("touring");
@@ -2254,7 +2256,8 @@ function showHuntRound(msg: string): void {
   $<HTMLElement>("#hunt-score").textContent = `Score ${hunt.score}`;
   if (hunt.done) {
     const best = Math.max(huntBest(), hunt.score);
-    if (hunt.score >= 6) earn("hunter");
+    if (hunt.score > 0) earn("hunter");
+    if (hunt.score >= 600) earn("eagle");
     try { localStorage.setItem("starmap.huntBest", String(best)); } catch { /* private mode */ }
     huntCard.classList.add("over");
     $<HTMLElement>("#hunt-round").textContent = "Game over";
@@ -2300,41 +2303,79 @@ playBtn.addEventListener("click", () => { if (hunt) { endHunt(); return; } if (q
 const logbook = new Logbook();
 const toastEl = $<HTMLElement>("#toast");
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
+const medalQueue: string[] = [];
 function earn(id: string): void {
   if (!logbook.unlock(id)) return;
-  const b = BADGES.find((x) => x.id === id);
+  if (!BADGES.some((x) => x.id === id)) return;
+  medalQueue.push(id);
+  if (medalQueue.length === 1) showMedal();
+  renderLpMedals(); if (!playPanel.hidden) renderBadges();
+  account?.refresh();
+  if (id !== "collector" && badgeState(logbook, "collector").done >= COLLECTOR) earn("collector");
+}
+/** Shows new badges one after another, so that none is missed when two arrive together. */
+function showMedal(): void {
+  const b = BADGES.find((x) => x.id === medalQueue[0]);
   if (!b) return;
-  toastEl.innerHTML = `<span class="toast-medal">${medalSvg(b.id, true)}</span><span><b>Badge earned</b><span class="toast-name">${b.name}</span></span>`;
+  toastEl.innerHTML = `<span class="toast-medal">${medalSvg(b.id, true)}</span><span><b>${b.rare ? "Rare badge earned" : "Badge earned"}</b><span class="toast-name">${b.name}</span></span>`;
   toastEl.hidden = false;
   toastEl.classList.remove("in"); void toastEl.offsetWidth; toastEl.classList.add("in");
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toastEl.hidden = true; }, 3800);
+  toastTimer = setTimeout(() => { toastEl.hidden = true; medalQueue.shift(); showMedal(); }, 3800);
 }
-gallery.onOpen = (id) => { if (logbook.tally("objects", id) >= 10) earn("explorer"); };
-gallery.onSimEnd = (id) => { if (logbook.tally("sims", id) >= 2) earn("witness"); };
+/** Counts one more thing towards a badge that takes several. */
+function count(id: string, item: string): void { if (logbook.toward(id, item)) earn(id); }
+gallery.onOpen = (id) => count("explorer", id);
+gallery.onSimEnd = (id) => count("witness", id);
 
 function refreshPlayPanel(): void {
   $<HTMLElement>("#lesson-list").innerHTML = LESSONS.map((l, i) => `<button class="tour-item" data-lesson="${l.id}"><b>${i + 1}. ${l.title}${logbook.has(`lesson:${l.id}`) ? ' <i class="pp-done" aria-label="done">✓</i>' : ""}</b><span>${l.blurb}</span></button>`).join("");
   const today = dailyBest();
   $<HTMLElement>("#daily-status").textContent = today === null ? "Five questions, new every day" : `Today: ${today}/5 · new questions tomorrow`;
-  const got = BADGES.filter((b) => logbook.has(b.id)).length;
-  $<HTMLElement>("#badge-count").textContent = String(got);
-  $<HTMLElement>("#badge-total").textContent = String(BADGES.length);
-  $<HTMLElement>("#badge-bar").style.width = `${(100 * got) / BADGES.length}%`;
-  $<HTMLButtonElement>("#badge-share").hidden = got === 0;
-  $<HTMLElement>("#badge-list").innerHTML = BADGES.map((b) => `<li class="${logbook.has(b.id) ? "got" : ""}" title="${b.name}: ${b.how}">${medalSvg(b.id, logbook.has(b.id))}<b>${b.name}</b><span>${b.how}</span></li>`).join("");
+  renderBadges();
   const next = upcomingShowers(new Date())[0];
   $<HTMLElement>("#meteor-status").textContent = next.days === 0 ? `${next.shower.name} peak tonight!` : `Next: ${next.shower.name} in ${next.days} day${next.days === 1 ? "" : "s"}`;
   const mine = loadMine();
   $<HTMLElement>("#mine-list").innerHTML = mine.length ? `<p class="pp-label">My constellations</p>${mine.map((f, k) => `<span class="mine-item"><button data-mine="${k}">${esc(f.name)}</button><button data-mine-share="${k}" aria-label="Share a picture of ${esc(f.name)}">⤴</button><button data-mine-del="${k}" aria-label="Delete ${esc(f.name)}">✕</button></span>`).join("")}` : "";
 }
+const medalButton = (b: Badge): string => {
+  const st = badgeState(logbook, b.id);
+  return `<button data-badge="${b.id}" aria-label="${b.name}: ${b.how}${st.got ? ", earned" : ""}" title="${b.name}: ${b.how}">${medalSvg(b.id, st.got)}<b>${b.name}</b>${!st.got && st.done && st.goal > 1 ? `<span class="medal-bar"><i style="width:${(100 * st.done) / st.goal}%"></i></span>` : ""}</button>`;
+};
+/** One line about a badge: how to earn it and how far along you are. */
+function badgeLine(id: string): string {
+  const b = BADGES.find((x) => x.id === id)!, st = badgeState(logbook, id);
+  return `<b>${b.name}</b>${b.rare ? ' <em class="rare">Rare</em>' : ""} <span>${b.how}</span>${st.got ? " <em>Earned</em>" : st.goal > 1 ? ` <em>${st.done} of ${st.goal}</em>` : ""}`;
+}
+let badgeShown: string | null = null;
+function renderBadges(): void {
+  const got = BADGES.filter((b) => logbook.has(b.id)).length;
+  $<HTMLElement>("#badge-count").textContent = String(got);
+  $<HTMLElement>("#badge-total").textContent = String(BADGES.length);
+  $<HTMLElement>("#badge-bar").style.width = `${(100 * got) / BADGES.length}%`;
+  $<HTMLButtonElement>("#badge-share").hidden = got === 0;
+  const near = nextBadge(logbook);
+  $<HTMLElement>("#badge-say").innerHTML = badgeShown ? badgeLine(badgeShown) : near ? `<i>Closest:</i> ${badgeLine(near.id)}` : "Tap a badge to see how to earn it.";
+  $<HTMLElement>("#badge-list").innerHTML = BADGE_GROUPS.map((g) => `<li class="medal-group">${g.name}</li>${BADGES.filter((b) => b.group === g.id).map((b) => `<li class="${logbook.has(b.id) ? "got" : ""}${b.id === badgeShown ? " on" : ""}">${medalButton(b)}</li>`).join("")}`).join("");
+}
+$<HTMLElement>("#badge-list").addEventListener("click", (e) => {
+  const id = (e.target as HTMLElement).closest<HTMLElement>("[data-badge]")?.dataset.badge;
+  if (!id) return;
+  badgeShown = badgeShown === id ? null : id;
+  renderBadges();
+  $<HTMLElement>(`#badge-list [data-badge="${id}"]`).focus({ preventScroll: true });
+});
 /** The badge medals on the title page. */
 function renderLpMedals(): void {
   const got = BADGES.filter((b) => logbook.has(b.id)).length;
   $<HTMLElement>("#lp-badge-count").textContent = String(got);
   $<HTMLElement>("#lp-badge-total").textContent = String(BADGES.length);
-  $<HTMLElement>("#lp-medal-row").innerHTML = BADGES.map((b) => `<span class="lp-medal${logbook.has(b.id) ? " got" : ""}" title="${b.name}: ${b.how}">${medalSvg(b.id, logbook.has(b.id))}<i>${b.name}</i></span>`).join("");
+  $<HTMLElement>("#lp-medal-row").innerHTML = BADGES.map((b) => `<div class="lp-medal${logbook.has(b.id) ? " got" : ""}">${medalButton(b)}</div>`).join("");
 }
+$<HTMLElement>("#lp-medal-row").addEventListener("click", (e) => {
+  const id = (e.target as HTMLElement).closest<HTMLElement>("[data-badge]")?.dataset.badge;
+  if (id) $<HTMLElement>("#lp-badge-say").innerHTML = badgeLine(id);
+});
 renderLpMedals();
 const esc = (t: string) => t.replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[m]!);
 const todayKey = () => `starmap.daily.${daySeed(new Date())}`;
@@ -2421,48 +2462,18 @@ $<HTMLElement>("#birth-out").addEventListener("click", (e) => {
   }
 });
 
-// ---------------------------------------------------------------- account (Google sign-in; off until src/account/config.ts is filled in)
-{
-  const cfg = FIREBASE, box = $<HTMLElement>("#account"), SIGNED = "starmap.signedIn";
-  let acc: AccountHandle | null = null, who: Who | null = null, busy = false, asking = false, msg = "";
-  const render = () => {
-    box.innerHTML = who
-      ? `<p>Signed in as <b translate="no">${esc(who.name || who.email)}</b>. Your badges and constellations are saved to your account.</p>${asking
-        ? `<p>Delete your account and the saved copy? Badges on this device stay.</p><div class="card-actions"><button data-acc="erase">Yes, delete it</button><button data-acc="keep" class="primary">Keep it</button></div>`
-        : `<div class="card-actions"><button data-acc="out">Sign out</button><button data-acc="ask" class="ghost">Delete my account</button></div>`}`
-      : `<p>Sign in to keep your badges and constellations on all your devices. You don't need an account to use Starloom.</p><button class="pg-google" data-acc="in"${busy ? " disabled" : ""}>${busy ? "Opening Google…" : "Sign in with Google"}</button>`;
-    if (msg) box.insertAdjacentHTML("beforeend", `<p class="account-msg" role="status">${esc(msg)}</p>`);
-  };
-  const load = async (): Promise<AccountHandle> => (acc ??= (await import("./account/account")).connect(cfg!, (w) => {
-    who = w; asking = false; msg = "";
-    try { if (w) localStorage.setItem(SIGNED, "1"); else localStorage.removeItem(SIGNED); } catch { /* private mode */ }
-    render();
-  }, (p) => { logbook.adopt(p.badges, p.tallies); refreshPlayPanel(); renderLpMedals(); }));
-  if (cfg) {
-    box.hidden = false; render();
-    $<HTMLElement>("#lp-privacy").textContent = "No analytics and no ads. Signing in is optional; it saves your Google name, email and picture link, your badges and your constellations.";
-    box.addEventListener("click", async (e) => {
-      const a = (e.target as HTMLElement).closest<HTMLElement>("[data-acc]")?.dataset.acc;
-      if (!a || busy) return;
-      msg = "";
-      if (a === "ask" || a === "keep") { asking = a === "ask"; render(); return; }
-      busy = true; render();
-      try {
-        const h = await load();
-        if (a === "in") await h.signIn(); else if (a === "out") { await h.sync().catch(() => {}); await h.signOut(); } else await h.erase();
-      } catch (err) {
-        const { authMessage } = await import("./account/account");
-        msg = authMessage(String((err as { code?: string }).code ?? err)) ?? "";
-      }
-      busy = false; render();
-    });
-    try { if (localStorage.getItem(SIGNED)) void load().catch(() => { /* offline: progress stays here */ }); } catch { /* private mode */ }
-    // save when the page is put away, and now and then while it is open
-    const save = () => { void acc?.sync().catch(() => { /* tried again later */ }); };
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
-    setInterval(save, 60e3);
-  }
-}
+// ---------------------------------------------------------------- account and profile (off until src/account/config.ts is filled in)
+const profilePanel = $<HTMLElement>("#profilepanel");
+pops.push([playBtn, profilePanel]);
+const account = setupAccount({
+  logbook,
+  constellations: () => constellations.filter((c) => c.name).map((c) => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name)),
+  show: (id) => { if (intro.open) intro.hide(); const c = constellations.find((x) => x.id === id); if (c) chooseConstellation(c as Constellation); },
+  share: (c, text) => void sendCard(c, text),
+  merged: (p) => { logbook.adopt(p.badges, p.tallies); refreshPlayPanel(); renderLpMedals(); },
+  open: (on) => { if (on && intro.open) intro.hide(); togglePanel(playBtn, profilePanel, on); },
+  locale: dateLocale,
+});
 
 // ---------------------------------------------------------------- teacher mode
 const teachPanel = $<HTMLElement>("#teachpanel");
@@ -2601,6 +2612,7 @@ function downloadIcs(id: string): void {
   a.href = url; a.download = `${e.title.replace(/[^\w ]+/g, "").trim().replace(/ +/g, "-")}.ics`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+  earn("planner");
 }
 for (const list of ["#cal-list", "#lp-cal-list"]) $<HTMLElement>(list).addEventListener("click", (ev) => {
   const t = ev.target as HTMLElement;
@@ -2743,7 +2755,7 @@ function showToastText(text: string): void {
   toastEl.hidden = false;
   toastEl.classList.remove("in"); void toastEl.offsetWidth; toastEl.classList.add("in");
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toastEl.hidden = true; }, 4200);
+  toastTimer = setTimeout(() => { toastEl.hidden = true; showMedal(); }, 4200); // a badge that was waiting comes next
 }
 
 /** Home-made figures and meteor shower animation, drawn over the sky. */
@@ -2904,7 +2916,7 @@ $<HTMLElement>("#quiz-choices").addEventListener("click", (e) => {
   if (q.kind === "con" && settings.showLines) toggle("showLines", true); // keep the shape up while they read
   quiz.streak = right ? quiz.streak + 1 : 0;
   if (quiz.game === "con" && quiz.streak >= 5) earn("con-ace");
-  if (q.kind === "light" && right && logbook.tally("light", q.star.name) >= 3) earn("light");
+  if (q.kind === "light" && right) count("light", q.star.name);
   const nb = $<HTMLButtonElement>("#quiz-next");
   nb.hidden = false;
   nb.textContent = quiz.run.i >= quiz.run.questions.length - 1 ? "Finish" : "Next ▶";
@@ -2947,6 +2959,7 @@ async function sendCard(c: ShareCard, text: string): Promise<void> {
   showToastText("Making your picture…");
   try {
     const r = await shareCard(c, text);
+    if (r === "saved" || r === "shared") earn("sharer");
     if (r === "saved") showToastText("Picture saved to your downloads.");
     else if (r === "shared") showToastText("Shared.");
   } catch { showToastText("Couldn't make the picture on this device."); }
@@ -2966,6 +2979,11 @@ function finishQuiz(): void {
     try { localStorage.setItem(todayKey(), String(Math.max(run.score, dailyBest() ?? 0))); } catch { /* private mode */ }
     earn("daily");
     if (run.score === n) earn("perfect");
+    logbook.tally("days", String(daySeed(new Date())));
+    count("regular", String(daySeed(new Date())));
+    const days = bestStreak(logbook.items("days"));
+    if (days >= 3) earn("streak3");
+    if (days >= 7) earn("streak7");
     ex.textContent = `${run.marks.map((m) => (m ? "✓" : "✗")).join(" ")}  · Come back tomorrow for five new questions.`;
     const sh = $<HTMLButtonElement>("#quiz-share");
     sh.hidden = false; sh.textContent = "Copy score";
@@ -3253,6 +3271,7 @@ async function start(): Promise<void> {
   dirty = true;
 }
 if (hasGl) start();
+if (savedLang() !== "en") earn("polyglot");
 void startI18n().catch((e) => console.warn("language", e)); // stays in English if the dictionary can't be loaded
 
 // Install as an app: Chrome and Edge offer a prompt; on iPhone it's Share → Add to Home Screen.

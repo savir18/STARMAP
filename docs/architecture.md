@@ -22,7 +22,7 @@ web/ (TypeScript, Vite) ──────────────────�
 | `web/src/ui/` | Panels, tours, games, title page, phone VR, headset (`webxr.ts`), news, teacher mode |
 | `web/src/ui/pages.ts` | Opens the full-screen pages, one at a time, each with its own link |
 | `web/src/i18n/` | Languages |
-| `web/src/account/` | Optional Google sign-in |
+| `web/src/account/` | Optional Google sign-in: `panel.ts` (what people see), `profile.ts`, `sync.ts`, `progress.ts`, and `account.ts` (the only file that knows Firebase) |
 | `web/src/app.ts` | Wires it together: state, input, the frame loop |
 | `web/scripts/live/` | Fetching and shrinking the daily data |
 

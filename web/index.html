@@ -156,7 +156,7 @@
         <p class="lp-label rv">[ 05 / 07 ] · Play</p>
         <h2 class="lp-h2 rv">Learn the sky by playing.</h2>
         <div class="lp-tiles rv rv-kids"><button class="lp-tile" data-intro="game" data-arg="daily"><span class="lp-tile-n">01</span><b>Daily challenge</b><span>Five new questions every day. Share your score.</span></button><button class="lp-tile" data-intro="game" data-arg="con"><span class="lp-tile-n">02</span><b>Constellation quiz</b><span>The map flies to a shape. Name it.</span></button><button class="lp-tile" data-intro="game" data-arg="compare"><span class="lp-tile-n">03</span><b>Higher or lower</b><span>Which star is farther, bigger, hotter, brighter?</span></button><button class="lp-tile" data-intro="game" data-arg="light"><span class="lp-tile-n">04</span><b>Light time machine</b><span>When did a star's light set off on its trip to you?</span></button><button class="lp-tile" data-intro="game" data-arg="hunt"><span class="lp-tile-n">05</span><b>Star hunt</b><span>Find the named star on the map before the hints run out.</span></button><button class="lp-tile" data-intro="game" data-arg="lessons"><span class="lp-tile-n">06</span><b>Sky school</b><span>Four short lessons, each with a quick check.</span></button><button class="lp-tile" data-intro="game" data-arg="birthday"><span class="lp-tile-n">07</span><b>Your birthday star</b><span>The star whose light left it the year you were born.</span></button><button class="lp-tile" data-intro="game" data-arg="meteors"><span class="lp-tile-n">08</span><b>Meteor showers</b><span>When the next one peaks, and where to look.</span></button><button class="lp-tile" data-intro="game" data-arg="maker"><span class="lp-tile-n">09</span><b>Make a constellation</b><span>Join stars into your own figure and share it.</span></button><button class="lp-tile" data-intro="vr"><span class="lp-tile-n">10</span><b>Phone VR</b><span>Slide your phone into a VR box and stand inside the sky.</span></button><button class="lp-tile" data-intro="game" data-arg="scale"><span class="lp-tile-n">11</span><b>Scale of the universe</b><span>One zoom from Earth to the edge of everything we can see.</span></button><button class="lp-tile" data-intro="game" data-arg="teach"><span class="lp-tile-n">12</span><b>For teachers</b><span>Ready-made sky lessons, worksheets to print and a projector mode.</span></button></div>
-        <div class="lp-medals rv"><p><b id="lp-badge-count">0</b> of <span id="lp-badge-total">0</span> badges collected</p><div id="lp-medal-row"></div></div>
+        <div class="lp-medals rv"><p><b id="lp-badge-count">0</b> of <span id="lp-badge-total">0</span> badges collected</p><div id="lp-medal-row"></div><p id="lp-badge-say" class="badge-say" aria-live="polite">Tap a badge to see how to earn it.</p><div id="lp-account" class="account" hidden></div></div>
       </section>
 
       <section id="lp-cal" class="lp-sec">
@@ -308,6 +308,7 @@
     <div class="pp-log">
       <div class="pp-log-head"><span>Logbook</span><span><b id="badge-count">0</b> of <span id="badge-total">0</span> badges <button id="badge-share" class="link-btn" hidden>Share</button></span></div>
       <div class="pp-bar"><i id="badge-bar"></i></div>
+      <p id="badge-say" class="badge-say" aria-live="polite"></p>
       <ul id="badge-list" class="medals"></ul>
       <div id="account" class="account" hidden></div>
     </div>
@@ -320,6 +321,8 @@
     <button class="intro-launch" id="birth-go">Find my star <span aria-hidden="true">→</span></button>
     <div id="birth-out" class="birth-out" aria-live="polite"></div>
   </div>
+
+  <div class="pop" id="profilepanel" hidden role="dialog" aria-labelledby="profile-title"><div id="profile-body"></div></div>
 
   <div class="pop teachpanel" id="teachpanel" hidden role="dialog" aria-labelledby="teach-title">
     <h3 id="teach-title">For teachers</h3>
