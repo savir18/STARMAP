@@ -150,6 +150,7 @@ export const BADGES: Badge[] = [
   { id: "birthday", name: "Born under a star", how: "Find your birthday star" },
   { id: "meteor", name: "Shooting star", how: "Watch a meteor shower" },
   { id: "maker", name: "Star maker", how: "Make and save your own constellation" },
+  { id: "scale", name: "Cosmic zoom", how: "Zoom out to the edge of the universe" },
 ];
 
 type Store = Pick<Storage, "getItem" | "setItem">;

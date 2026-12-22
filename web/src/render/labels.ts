@@ -19,7 +19,7 @@ const H = 14;
 export class LabelPlacer {
   private reqs: LabelRequest[] = [];
   constructor(private width: number, private height: number, private measure: (text: string, font?: string) => number,
-              private avoid: Rect[] = [], private budget = Infinity) {}
+              private avoid: Rect[] = [], private budget = Infinity, private lineH = H) {}
 
   add(r: LabelRequest): void { this.reqs.push(r); }
 
@@ -34,6 +34,7 @@ export class LabelPlacer {
       // two objects almost on top of each other: label only the more important one
       if (placed.some((p) => Math.hypot(p.anchorX - r.x, p.anchorY - r.y) < 8)) continue;
       const w = this.measure(r.text, r.font) + 2, g = r.offset ?? 6;
+      const H = this.lineH;
       const tries: [number, number][] = [
         [r.x + g, r.y - H + 2], [r.x - g - w, r.y - H + 2], [r.x + g, r.y + 4], [r.x - w / 2, r.y + g + 2],
       ];
