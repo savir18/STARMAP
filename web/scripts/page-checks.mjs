@@ -80,7 +80,10 @@ export async function checkPages(page, { check, wait, out, prefix, url }) {
   check(`${prefix}: planets: the letters are explained`, /starting at b/.test(await text("[data-letters]")) && /Planet b/.test(await text("[data-chips]")));
   // side by side: every planet, and Earth, on screen and clear of the list
   await click('[data-mode="sizes"]'); await wait(1900);
-  const row = await page.evaluate(() => { const sc = window.starmap.pages.handle.scene, side = document.querySelector(".wo-side"), w = innerWidth, left = w < 700 ? 0 : side.getBoundingClientRect().right; return sc.worlds.map((x) => sc.stage.project(x.mesh.position)).map((p) => (p ? [Math.round(p.x), Math.round(p.y)] : null)).filter((p) => !p || p[0] < left || p[0] > w || p[1] < 60 || p[1] > innerHeight); });
+  const outside = () => page.evaluate(() => { const sc = window.starmap.pages.handle.scene, side = document.querySelector(".wo-side"), w = innerWidth, left = w < 700 ? 0 : side.getBoundingClientRect().right; return sc.worlds.map((x) => sc.stage.project(x.mesh.position)).map((p) => (p ? [Math.round(p.x), Math.round(p.y)] : null)).filter((p) => !p || p[0] < left || p[0] > w || p[1] < 60 || p[1] > innerHeight); });
+  let row = await outside();
+  for (let k = 0; k < 30 && row.length; k++) { await wait(500); row = await outside(); } // the camera may still be on its way on a slow machine
+
   check(`${prefix}: planets: side by side, all of them in view`, (await state()).mode === "sizes" && row.length === 0, JSON.stringify(row));
   await shot("25-side-by-side");
   if (await page.evaluate(() => getComputedStyle(document.querySelector("[data-toggle-list]")).display !== "none" && !document.querySelector(".wo-side").classList.contains("open"))) await click("[data-toggle-list]");
