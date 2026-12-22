@@ -9,7 +9,9 @@
     "prebuild": "node scripts/ensure-data.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sample-data": "node scripts/live/sample.mjs",
+    "live-data": "node scripts/live/fetch-live.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
@@ -26,7 +28,7 @@
     "@fontsource/dm-mono": "^5.3.1",
     "@fontsource/michroma": "^5.3.1",
     "astronomy-engine": "^2.1.19",
-    "satellite.js": "^7.2.0",
+    "satellite.js": "^6.0.2",
     "three": "^0.188.0"
   }
 }

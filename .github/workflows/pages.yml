@@ -2,6 +2,9 @@ name: Deploy website
 on:
   push:
     branches: [main]
+  # once a day, so satellites, news, launches and new planets stay fresh
+  schedule:
+    - cron: "17 1 * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,6 +44,10 @@ jobs:
           else
             echo "No Gaia data published yet: building with the preview data."
           fi
+      # Never fails the deploy: a source that is down keeps its copy from the live site.
+      - name: Fetch satellites, exoplanets, news and launches
+        run: node scripts/live/fetch-live.mjs
+        continue-on-error: true
       - run: npm run build
       - name: Check the site has its data files
         run: |
