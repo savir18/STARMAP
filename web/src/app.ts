@@ -2406,6 +2406,7 @@ function showMedal(): void {
 /** Counts one more thing towards a badge that takes several. */
 function count(id: string, item: string): void { if (logbook.toward(id, item)) earn(id); }
 gallery.onOpen = (id) => count("explorer", id);
+gallery.onHolo = (id) => void openHologramMode(id);
 gallery.onSimEnd = (id) => count("witness", id);
 
 const nums = (list: [number | string, string][]): string => list.map(([n, t]) => `<div><dd>${n}</dd><dt>${t}</dt></div>`).join("");
@@ -2537,7 +2538,7 @@ async function openHologramMode(first = "globe"): Promise<void> {
       first,
       subjects: [{ id: "globe", name: "The whole sky as a globe", group: "The sky", scene: async () => skyGlobe() }, { id: "nearby", name: "Stars near the Sun", group: "The sky", scene: nearbyModel },
         ...["galaxy", "nebula", "cluster", "star", "system", "simulation"].flatMap((k) => FAMOUS.filter((f) => f.kind === k).map((f) => ({ id: f.id, name: f.name, group: word[k], scene: () => sceneFor(f) })))],
-      closed: () => { holo = null; document.body.classList.remove("in-holo"); dirty = true; },
+      closed: () => { holo = null; if (settings.view === "objects") gallery.show(); document.body.classList.remove("in-holo"); dirty = true; },
       started: () => earn("hologram"),
       toast: (t) => showToastText(t),
     });

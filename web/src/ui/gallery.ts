@@ -107,6 +107,7 @@ export class Gallery {
       const t = e.target as HTMLElement;
       if (t.closest("[data-act=back]")) this.close();
       if (t.closest("[data-act=sky]") && this.current) this.onSky(this.current);
+      if (t.closest("[data-act=holo]") && this.current) { this.viewer?.stop(); this.onHolo?.(this.current.id); }
       if (t.closest("[data-act=play]")) this.setPlaying(!this.playing);
       if (t.closest("[data-act=speed]")) {
         this.speed = this.speed >= 4 ? 1 : this.speed * 2;
@@ -120,7 +121,7 @@ export class Gallery {
   private renderGrid(): void {
     this.grid.innerHTML = FAMOUS.filter((f) => this.filter === "all" || f.kind === this.filter).map((f) => `
 <button class="ov-card" data-id="${f.id}">
-  <span class="orb" style="background:${swatch(f)}"></span>
+  <span class="orb" style="background:${swatch(f)}"><img src="./thumbs/${f.id}.webp" alt="" width="320" height="200" loading="lazy" onerror="this.remove()"></span>
   <span class="kind">${KIND_WORD[f.kind]}</span>
   <b>${esc(f.name)}</b>
   <span class="tag">${esc(f.tagline)}</span>
@@ -133,6 +134,7 @@ export class Gallery {
   /** Told about each object opened and each simulation watched to the end (for the logbook). */
   onOpen: ((id: string) => void) | null = null;
   onSimEnd: ((id: string) => void) | null = null;
+  onHolo: ((id: string) => void) | null = null;
 
   // ---------------------------------------------------------------- simulation playback
   private sim: Scene["timeline"] | null = null;
@@ -211,7 +213,7 @@ export class Gallery {
 <dl>${f.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
 <p class="note"></p>
 <figure class="ov-photo" hidden><img alt="" /><figcaption>The real thing. <a target="_blank" rel="noopener">Photo and credit on Wikipedia ↗</a></figcaption></figure>
-${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}`;
+${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}<button class="ov-sky ov-holo" data-act="holo">See it as a hologram</button>`;
     if (f.kind !== "simulation") void this.showPhoto(f);
     if (!webgl2Available()) { this.viewerBox.querySelector(".ov-hint")!.textContent = "3D needs WebGL 2, which this browser lacks."; return; }
     if (this.viewer?.lost) { // the browser took its context away: start again on fresh canvases

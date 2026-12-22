@@ -19,11 +19,11 @@ const SPHERE_FS = `#version 300 es
 precision highp float;
 in vec3 vWorld;
 uniform vec3 uEye, uCentre, uColor;
-uniform float uR, uDrawR, uOblate, uSpin, uTime, uCell, uSpots, uFlare, uGlow, uHot, uContrast, uWarm, uKind;
+uniform float uR, uDrawR, uOblate, uSpin, uTime, uCell, uSpots, uFlare, uGlow, uHot, uContrast, uWarm, uKind, uDeep;
 uniform vec3 uLight;
 out vec4 frag;
 
-float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float noise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
@@ -37,13 +37,33 @@ void main() {
   float sy = 1.0 - uOblate;                    // poles shorter than the equator
   vec3 ros = vec3(ro.x, ro.y / sy, ro.z), rds = normalize(vec3(rd.x, rd.y / sy, rd.z));
   float b = dot(ros, rds), c = dot(ros, ros) - uDrawR * uDrawR, h = b * b - c;
-  vec3 glowCol = mix(uColor, vec3(1.0), 0.25);
-  if (uKind > 1.5) {                           // black hole: dark disc, thin photon ring, faint lensing glow
-    vec3 cp0 = cross(ros, rds);
-    float d0 = length(cp0) / uDrawR;
-    if (d0 < 1.0) { frag = vec4(0.0, 0.0, 0.0, 1.0); return; }
-    float ring = exp(-pow((d0 - 1.08) * 14.0, 2.0)) * 1.4 + exp(-(d0 - 1.0) * 2.2) * 0.25;
-    frag = vec4(vec3(1.0, 0.72, 0.4) * ring * uGlow, 0.0);
+  vec3 glowCol = mix(pow(uColor, vec3(1.0 + 0.9 * uDeep)), vec3(1.0), 0.25 * (1.0 - uDeep));
+  if (uKind > 1.5) {                           // black hole: light bends round it, so the far side of the disc shows above and below
+    float k = 2.6 / uDrawR;                    // work in Schwarzschild radii; the shadow is 2.6 of them across
+    vec3 p = (vWorld - uCentre) * k; p -= rd * (dot(p, rd) + 13.0); // start on this side of it
+    vec3 v = rd, cr = cross(p, v), col = vec3(0.0); float h2 = dot(cr, cr), T = 1.0, near = 99.0; bool fell = false;
+    for (int i = 0; i < 120; i++) {
+      float r2 = dot(p, p), r = sqrt(r2); near = min(near, r);
+      if (r < 1.0) { fell = true; break; }
+      if (r > 14.0 && dot(p, v) > 0.0) break;
+      float st = clamp(r * 0.12, 0.05, 0.6);
+      vec3 q = p; v += -1.5 * h2 * p / (r2 * r2 * r) * st; p += v * st;
+      if (uSpots > 0.0 && q.y * p.y < 0.0) {   // crossed the disc
+        vec3 x = mix(q, p, q.y / (q.y - p.y)); float R = length(x.xz);
+        if (R > 2.6 && R < 8.5) {
+          float a = atan(x.z, x.x), w = uTime * 2.2 / pow(R, 1.5);
+          float streaks = 0.35 + 1.1 * fbm(vec3(R * 2.4, cos(a - w) * 2.2, sin(a - w) * 2.2)) * fbm(vec3(R * 7.0, cos(a - w) * 1.3 + 9.0, sin(a - w) * 1.3));
+          float heat = pow(2.6 / R, 1.1), side = dot(normalize(vec3(-x.z, 0.0, x.x)), -normalize(v));
+          float beam = pow(1.0 / (1.0 - 0.42 * side * sqrt(2.6 / R)), 3.0); // the side turning towards you is brighter
+          vec3 hot = mix(vec3(1.0, 0.32, 0.08), vec3(1.0, 0.86, 0.62), clamp(heat * beam * 0.75, 0.0, 1.0));
+          float edge = smoothstep(2.6, 3.0, R) * smoothstep(8.5, 5.5, R), dens = edge * clamp(streaks * 1.5, 0.0, 1.0);
+          col += T * hot * heat * beam * dens * 2.1 * uSpots; T *= 1.0 - 0.75 * dens;
+        }
+      }
+    }
+    col += T * vec3(1.0, 0.78, 0.5) * exp(-pow((near - 1.5) * (uSpots > 0.0 ? 5.0 : 2.4), 2.0)) * (fell ? 0.0 : 0.9) * uGlow; // light that nearly orbited
+    col = 1.0 - exp(-col * 1.5);
+    frag = vec4(col, fell ? 1.0 : 1.0 - T);
     return;
   }
   if (h > 0.0 && -b - sqrt(h) > 0.0) {
@@ -59,12 +79,15 @@ void main() {
     float mu = clamp(dot(n, -rd), 0.0, 1.0);
     float a = uSpin * uTime * 6.2831853;
     vec3 q = vec3(cos(a) * n.x - sin(a) * n.z, n.y, sin(a) * n.x + cos(a) * n.z);
-    float g = fbm(q * uCell + vec3(0.0, uTime * 0.04, uTime * 0.03));
-    float cells = smoothstep(0.25, 0.75, g);
+    vec3 bend = vec3(noise(q * 2.3 + 1.7), noise(q * 2.3 + 8.3), noise(q * 2.3 + 14.9)) - 0.5;   // breaks up the regular grid of the noise
+    float g = fbm(q * uCell + bend * 2.6 + vec3(0.31, uTime * 0.04, uTime * 0.03));
+    vec3 wq = q * uCell; float fine = fbm(wq * 2.7 + 2.5 * g + vec3(uTime * 0.05));    // smaller cells drifting between the big ones
+    float cells = smoothstep(0.25, 0.75, g * 0.72 + fine * 0.28);
     float spot = uSpots * smoothstep(0.6, 0.74, fbm(q * 3.0 + 3.1)) * (1.0 - 0.6 * abs(q.y));
     float flare = uFlare * pow(max(0.0, fbm(q * 3.0 + vec3(uTime * 0.6)) - 0.55), 2.0) * 25.0 * (0.5 + 0.5 * sin(uTime * 1.7));
     float limb = 1.0 - 0.62 * (1.0 - mu) - 0.12 * (1.0 - mu * mu);
-    vec3 col = uColor * (1.0 - uContrast * 0.5 + uContrast * cells) * limb * (1.0 - 0.7 * spot) * 1.25;
+    vec3 deep = pow(uColor, vec3(1.0 + 1.5 * uDeep)), lite = pow(uColor, vec3(1.0 + 0.45 * uDeep));   // cool stars: dark red lanes, orange cells
+    vec3 col = mix(deep * 0.82, lite, cells) * (1.0 - uContrast * 0.5 + uContrast * cells) * limb * (1.0 - 0.7 * spot) * 1.3;
     col = mix(col, vec3(1.0), uHot * (0.35 + 0.45 * mu)) + vec3(1.0, 0.85, 0.7) * flare;
     col *= mix(vec3(1.0), vec3(1.08, 0.93, 0.72), uWarm);   // how a yellow star looks to the eye
     // a thin bright rim of glow over the limb
@@ -80,7 +103,13 @@ void main() {
   float ang = atan(dot(cp, vec3(0.0, 1.0, 0.0)), dot(cp, vec3(1.0, 0.0, 0.0)));
   float rays = 0.55 + 0.45 * noise(vec3(ang * 3.0, uTime * 0.15, 0.0));
   float glow = uGlow * (exp(-(d - 1.0) * 3.2) * 0.75 + exp(-(d - 1.0) * 0.9) * 0.18 * rays);
-  frag = vec4(glowCol * glow, 0.0);
+  vec3 loops = vec3(0.0);
+  if (uHot < 0.4 && d < 1.2) {                 // prominences: loops of gas standing off the edge
+    vec3 e = normalize(cp); vec3 at = vec3(dot(e, vec3(0.0, 1.0, 0.0)), dot(e, vec3(1.0, 0.0, 0.0)), 0.0);
+    float lift = smoothstep(0.62, 0.9, noise(at * 6.0 + vec3(3.7, 9.1, uTime * 0.05)));
+    loops = vec3(1.0, 0.42, 0.22) * uGlow * lift * smoothstep(1.0 + 0.13 * lift, 1.0, d) * pow(fbm(vec3(at.xy * 20.0, d * 34.0 - uTime * 0.25)) * 1.5, 2.0) * 0.8;
+  }
+  frag = vec4(glowCol * mix(vec3(1.0), vec3(1.05, 0.88, 0.62), uWarm) * glow + loops, 0.0);
 }`;
 
 const POINT_VS = `#version 300 es
@@ -723,7 +752,8 @@ export class ModelViewer {
       gl.uniform1f(U("uOblate"), sp.oblate ?? 0);
       gl.uniform1f(U("uSpin"), sp.spin ?? 0.02);
       gl.uniform1f(U("uCell"), sp.r > 100 ? 3.0 : sp.r > 8 ? 5.0 : 16.0);
-      gl.uniform1f(U("uSpots"), sp.spots ?? 0);
+      gl.uniform1f(U("uSpots"), sp.blackHole ? sp.disc ?? 0 : sp.spots ?? 0);
+      gl.uniform1f(U("uDeep"), Math.max(0, Math.min(1, (5600 - sp.teff) / 1900)));
       gl.uniform1f(U("uFlare"), sp.flare ?? 0);
       gl.uniform1f(U("uGlow"), sp.glow ?? 1);
       gl.uniform1f(U("uHot"), sp.teff > 9000 ? 1 : sp.teff > 6500 ? 0.5 : 0);
@@ -775,6 +805,8 @@ export class ModelViewer {
   private drawLabels(vp: Mat4, w: number, h: number, dpr: number, t: number): void {
     const cv = this.opts.labels;
     if (!cv || !this.scene) return;
+    // text is always drawn at the screen's full sharpness, even while the model itself is drawn softer to keep up
+    dpr = Math.min(2, globalThis.devicePixelRatio || 1); w = Math.max(1, Math.round(this.canvas.clientWidth * dpr)); h = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const ctx = cv.getContext("2d")!;
     ctx.clearRect(0, 0, w, h);

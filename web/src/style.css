@@ -383,8 +383,12 @@ body.mode-objects .sky-only, body.mode-objects .frame-only { display: none !impo
   background: var(--glass-strong); border: 1px solid var(--line); animation: rise .3s ease-out both;
 }
 .ov-card:hover { border-color: color-mix(in srgb, var(--accent) 60%, transparent); transform: translateY(-2px); box-shadow: 0 14px 30px -18px var(--accent); }
-.ov-card .orb { display: block; width: calc(100% + 28px); margin: 0 -14px 8px; height: 110px; background-color: #03050b !important; transition: transform .4s ease; }
-.ov-card:hover .orb { transform: scale(1.06); }
+.ov-card .orb { display: block; width: calc(100% + 28px); margin: 0 -14px 8px; height: 130px; background-color: #03050b !important; transition: transform .4s ease; }
+.ov-card .orb { overflow: hidden; }
+.ov-card .orb img { display: block; width: 100%; height: 100%; object-fit: cover; background: #03050b; }
+.ov-card:hover .orb img { transform: scale(1.06); }
+.ov-card .orb img { transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+body.red .ov-card .orb img { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6) brightness(.7); }
 .ov-card .kind, .ov-info .kind { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
 .ov-card b { font: 600 1.02rem var(--display); }
 .ov-card .tag { font-size: .8rem; color: var(--muted); line-height: 1.4; }
@@ -417,7 +421,7 @@ body.mode-objects .sky-only, body.mode-objects .frame-only { display: none !impo
 @media (max-width: 720px) {
   #objects-view { inset: var(--top) 0 calc(max(8px, env(safe-area-inset-bottom)) + 120px) 0; padding: 0 10px 8px; }
   .ov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .ov-card .orb { height: 80px; }
+  .ov-card .orb { height: 100px; }
   .ov-head h2 { font-size: 1.3rem; }
   .ov-viewer { grid-template-columns: 1fr; grid-template-rows: minmax(240px, 48%) minmax(0, 1fr); }
   .ov-info { padding: 12px 14px; }
@@ -1281,3 +1285,5 @@ body.touring .hub, body.intro-open .hub { display: none; }
   .hub .tour-item { min-height: 72px; padding: 14px; align-content: center; }
   .hub ul.medals { grid-template-columns: repeat(3, 1fr); }
 }
+
+.ov-info .ov-sky { display: flex; width: 100%; justify-content: center; margin: 8px 0 0; }
