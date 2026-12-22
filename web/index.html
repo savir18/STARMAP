@@ -75,6 +75,7 @@
         <div class="lp-brand"><svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><ellipse cx="32" cy="50" rx="21" ry="6" fill="none" class="lc" stroke-opacity=".55" stroke-width="2"/><path d="M11 50 32 16 53 50" fill="none" class="lc" stroke-width="2.4" stroke-linejoin="round"/><circle cx="11" cy="50" r="3.8" class="lf"/><circle cx="53" cy="50" r="3.8" class="lf"/><path d="M32 4 35.3 11.7 43 15 35.3 18.3 32 26 28.7 18.3 21 15 28.7 11.7Z" class="star"/></svg><span>Starloom</span></div>
         <nav aria-label="Sections"><a href="#lp-idea"><span>01</span> Idea</a><a href="#lp-data"><span>02</span> Data</a><a href="#lp-how"><span>03</span> Gaia</a><a href="#lp-do"><span>04</span> Explore</a><a href="#lp-play"><span>05</span> Play</a><a href="#lp-cal"><span>06</span> Calendar</a><a href="#lp-built"><span>07</span> Credits</a></nav>
         <span class="intro-status">LOADING STAR DATA…</span>
+        <select class="lang-pick" aria-label="Language" translate="no"></select>
       </header>
       <div class="lp-strip">
         <div><b>Starloom</b><span>Star map · ESA Gaia DR4</span></div>
@@ -92,7 +93,7 @@
           <p>A star map of every star the Gaia space telescope has pinned down, placed where it really is. Find tonight's sky over you, fly between the stars in 3D, and see what's out there.</p>
           <button class="intro-launch" data-intro="launch">Launch star map <span aria-hidden="true">→</span></button>
           <div class="intro-more" role="group" aria-label="Or start with">
-            <button data-intro="tonight">Tonight's sky</button><button data-intro="objects">Objects in 3D</button>
+            <button data-intro="tonight">Tonight's sky</button><button data-page="satellites">Satellites</button><button data-intro="objects">Objects in 3D</button>
             <button data-intro="tour">Guided tour</button><button data-intro="hunt">Play &amp; learn</button><button data-intro="vr">Phone VR</button>
           </div>
           <button class="lp-install" id="lp-install" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg> Install the app</button>
@@ -147,8 +148,8 @@
 
       <section id="lp-do" class="lp-sec">
         <p class="lp-label rv">[ 04 / 07 ] · Explore</p>
-        <h2 class="lp-h2 rv">Eight ways in.</h2>
-        <ol class="lp-feats rv rv-kids"><li><button data-intro="map"><span class="lp-n">01</span><b>Sky map</b><span class="lp-d">The whole sky on one page, with constellations, the Milky Way and every star Gaia measured down to magnitude 13.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tonight"><span class="lp-n">02</span><b>Tonight's sky</b><span class="lp-d">Your own horizon, for your place and time, with what's worth looking at after dark.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="space"><span class="lp-n">03</span><b>3D neighbourhood</b><span class="lp-d">Leave Earth and fly among the stars within 160 light-years, placed by their measured distances.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="objects"><span class="lp-n">04</span><b>Objects in 3D</b><span class="lp-d">Thirty-one famous stars, clusters, nebulae and galaxies as models you can turn, beside their real photographs, plus two simulations: Andromeda meeting the Milky Way, and Betelgeuse exploding.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="time"><span class="lp-n">05</span><b>Time travel</b><span class="lp-d">Run the sky 100,000 years forward or back and watch the constellations drift apart.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tour"><span class="lp-n">06</span><b>Guided tours</b><span class="lp-d">Short flights through the sky's highlights, our stellar neighbours and the life of a star.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="hunt"><span class="lp-n">07</span><b>Play &amp; learn</b><span class="lp-d">Short sky lessons, a constellation quiz, a daily challenge, the star hunt and badges to collect.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="find"><span class="lp-n">08</span><b>Find stars</b><span class="lp-d">Filter seven million stars by brightness, distance, colour and motion.</span><span class="lp-go" aria-hidden="true">→</span></button></li></ol>
+        <h2 class="lp-h2 rv">Eleven ways in.</h2>
+        <ol class="lp-feats rv rv-kids"><li><button data-intro="map"><span class="lp-n">01</span><b>Sky map</b><span class="lp-d">The whole sky on one page, with constellations, the Milky Way and every star Gaia measured down to magnitude 13.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tonight"><span class="lp-n">02</span><b>Tonight's sky</b><span class="lp-d">Your own horizon, for your place and time, with what's worth looking at after dark.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="space"><span class="lp-n">03</span><b>3D neighbourhood</b><span class="lp-d">Leave Earth and fly among the stars within 160 light-years, placed by their measured distances.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="objects"><span class="lp-n">04</span><b>Objects in 3D</b><span class="lp-d">Thirty-one famous stars, clusters, nebulae and galaxies as models you can turn, beside their real photographs, plus two simulations: Andromeda meeting the Milky Way, and Betelgeuse exploding.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-page="satellites"><span class="lp-n">05</span><b>Satellites</b><span class="lp-d">Every tracked satellite around a real Earth, live: low orbit, GPS and the geostationary belt, and when the space station next passes over you.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-page="planets"><span class="lp-n">06</span><b>Planetary systems</b><span class="lp-d">Thousands of planets of other stars from NASA's archive, each system in motion, with the zone where water could be liquid.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="time"><span class="lp-n">07</span><b>Time travel</b><span class="lp-d">Run the sky 100,000 years forward or back and watch the constellations drift apart.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tour"><span class="lp-n">08</span><b>Guided tours</b><span class="lp-d">Short flights through the sky's highlights, our stellar neighbours and the life of a star.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="hunt"><span class="lp-n">09</span><b>Play &amp; learn</b><span class="lp-d">Short sky lessons, a constellation quiz, a daily challenge, the star hunt and badges to collect.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="find"><span class="lp-n">10</span><b>Find stars</b><span class="lp-d">Filter seven million stars by brightness, distance, colour and motion.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-page="news"><span class="lp-n">11</span><b>Space news</b><span class="lp-d">Today's headlines and the next rocket launches, counting down.</span><span class="lp-go" aria-hidden="true">→</span></button></li></ol>
       </section>
 
       <section id="lp-play" class="lp-sec">
@@ -178,7 +179,9 @@
             <div><dt>Drawing</dt><dd>TypeScript and raw WebGL 2: the sky, the 3D space and the ray-marched nebulae.</dd></div>
             <div><dt>Sky maths</dt><dd>astronomy-engine for the Sun, Moon and planets; constellation lines from d3-celestial.</dd></div>
             <div><dt>Photos</dt><dd>Wikipedia and Wikimedia Commons, credited on each object.</dd></div>
-            <div><dt>Privacy</dt><dd>No accounts, no cookies, no analytics. It runs in your browser.<button class="lp-hidden" data-hidden="3" aria-label="Hidden star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 13.8 10.2 21 12 13.8 13.8 12 21 10.2 13.8 3 12 10.2 10.2Z"/></svg></button></dd></div>
+            <div><dt>Fresh every day</dt><dd>Satellite orbits from CelesTrak, planets from the NASA Exoplanet Archive, headlines from the Spaceflight News API and launches from Launch Library 2.</dd></div>
+            <div><dt>Earth</dt><dd>NASA Blue Marble and city-lights images; satellite positions with satellite.js; 3D pages with three.js.</dd></div>
+            <div><dt>Privacy</dt><dd><span id="lp-privacy">No accounts, no cookies, no analytics.</span> It runs in your browser.<button class="lp-hidden" data-hidden="3" aria-label="Hidden star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 13.8 10.2 21 12 13.8 13.8 12 21 10.2 13.8 3 12 10.2 10.2Z"/></svg></button></dd></div>
           </dl>
           <p>Star data: ESA/Gaia/DPAC. Starloom is open source: <a href="https://github.com/savir18/STARMAP" target="_blank" rel="noopener">github.com/savir18/STARMAP ↗</a></p>
         </div>
@@ -238,6 +241,7 @@
     <button data-toggle="galactic" class="frame-only">Galactic coordinates</button>
     <button data-toggle="red" class="phone-only">Red light (for observing)</button>
     <button id="help-2" class="phone-only plain">Help and shortcuts</button>
+    <label class="lang-row"><span>Language</span><select class="lang-pick" aria-label="Language" translate="no"></select></label>
   </div>
 
   <div class="pop wide" id="timepanel" hidden>
@@ -260,12 +264,12 @@
   <div class="pop" id="placepanel" hidden>
     <h3>Where and when</h3>
     <select id="city" aria-label="Place">
-      <option value="12.9165,79.1325">Vellore</option>
-      <option value="13.0827,80.2707">Chennai</option>
-      <option value="12.9716,77.5946">Bengaluru</option>
-      <option value="28.6139,77.2090">Delhi</option>
-      <option value="19.0760,72.8777">Mumbai</option>
       <option value="geo">Use my location</option>
+      <optgroup label="India"><option value="12.9165,79.1325">Vellore</option><option value="23.0225,72.5714">Ahmedabad</option><option value="12.9716,77.5946">Bengaluru</option><option value="23.2599,77.4126">Bhopal</option><option value="13.0827,80.2707">Chennai</option><option value="28.6139,77.2090">Delhi</option><option value="26.1445,91.7362">Guwahati</option><option value="17.3850,78.4867">Hyderabad</option><option value="26.9124,75.7873">Jaipur</option><option value="9.9312,76.2673">Kochi</option><option value="22.5726,88.3639">Kolkata</option><option value="34.1526,77.5771">Leh</option><option value="26.8467,80.9462">Lucknow</option><option value="19.0760,72.8777">Mumbai</option><option value="18.5204,73.8567">Pune</option></optgroup>
+      <optgroup label="Asia and the Pacific"><option value="-36.8509,174.7645">Auckland</option><option value="13.7563,100.5018">Bangkok</option><option value="39.9042,116.4074">Beijing</option><option value="6.9271,79.8612">Colombo</option><option value="23.8103,90.4125">Dhaka</option><option value="25.2048,55.2708">Dubai</option><option value="-6.2088,106.8456">Jakarta</option><option value="27.7172,85.3240">Kathmandu</option><option value="37.5665,126.9780">Seoul</option><option value="1.3521,103.8198">Singapore</option><option value="-33.8688,151.2093">Sydney</option><option value="35.6762,139.6503">Tokyo</option></optgroup>
+      <optgroup label="Europe"><option value="37.9838,23.7275">Athens</option><option value="52.5200,13.4050">Berlin</option><option value="41.0082,28.9784">Istanbul</option><option value="51.5074,-0.1278">London</option><option value="40.4168,-3.7038">Madrid</option><option value="48.8566,2.3522">Paris</option><option value="64.1466,-21.9426">Reykjavik</option><option value="41.9028,12.4964">Rome</option></optgroup>
+      <optgroup label="Africa"><option value="30.0444,31.2357">Cairo</option><option value="-33.9249,18.4241">Cape Town</option><option value="6.5244,3.3792">Lagos</option><option value="-1.2921,36.8219">Nairobi</option></optgroup>
+      <optgroup label="The Americas"><option value="4.7110,-74.0721">Bogotá</option><option value="-34.6037,-58.3816">Buenos Aires</option><option value="41.8781,-87.6298">Chicago</option><option value="34.0522,-118.2437">Los Angeles</option><option value="19.4326,-99.1332">Mexico City</option><option value="40.7128,-74.0060">New York</option><option value="37.7749,-122.4194">San Francisco</option><option value="-23.5505,-46.6333">São Paulo</option><option value="43.6532,-79.3832">Toronto</option></optgroup>
     </select>
     <input id="when" type="datetime-local" aria-label="Date and time" />
     <div class="row2"><button id="now">Now</button><button id="tonight" title="Tonight at 9 pm">Tonight 9 pm</button></div>
@@ -291,6 +295,10 @@
       <button class="tour-item" data-game="birthday"><b>Your birthday star</b><span>The star whose light left it the year you were born</span></button>
       <button class="tour-item" data-game="meteors"><b>Meteor showers</b><span id="meteor-status">When the next one peaks, and where to look</span></button>
       <button class="tour-item" data-game="scale"><b>Scale of the universe</b><span>Zoom from Earth to the edge of everything we can see</span></button>
+      <button class="tour-item" data-game="satellites"><b>Satellites around Earth</b><span>Where every satellite is right now, and when to see the ISS</span></button>
+      <button class="tour-item" data-game="depth"><b>Constellations in depth</b><span>See how far apart a constellation's stars really are</span></button>
+      <button class="tour-item" data-game="planets"><b>Planets of other stars</b><span>Visit thousands of real planetary systems</span></button>
+      <button class="tour-item" data-game="news"><b>Space news and launches</b><span>Today's headlines and the next rockets</span></button>
       <button class="tour-item" data-game="point"><b>Point your phone at the sky</b><span>Hold it up and see the stars behind it, named</span></button>
       <button class="tour-item" data-game="calendar"><b>Space calendar</b><span id="cal-status">Eclipses, planets and meteor showers ahead</span></button>
       <button class="tour-item" data-game="teach"><b>For teachers</b><span>Lesson plans, printable worksheets and projector mode</span></button>
@@ -301,6 +309,7 @@
       <div class="pp-log-head"><span>Logbook</span><span><b id="badge-count">0</b> of <span id="badge-total">0</span> badges <button id="badge-share" class="link-btn" hidden>Share</button></span></div>
       <div class="pp-bar"><i id="badge-bar"></i></div>
       <ul id="badge-list" class="medals"></ul>
+      <div id="account" class="account" hidden></div>
     </div>
   </div>
 
@@ -343,17 +352,19 @@
       <label class="narr-row narr-check"><input type="checkbox" id="narr-amb"> Space ambience and chimes</label>
       <button class="narr-test" id="narr-test">▶ Hear a sample</button>
     </details>
-    <button class="vr-open" id="vr-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h13A2.5 2.5 0 0 1 21 8.5v6a2.5 2.5 0 0 1-2.5 2.5h-3.2l-1.8-2.4a1.9 1.9 0 0 0-3 0L8.7 17H5.5A2.5 2.5 0 0 1 3 14.5z"/><circle cx="8" cy="11.5" r="1.6"/><circle cx="16" cy="11.5" r="1.6"/></svg><span><b>Phone VR</b><span>Slide your phone into a VR box and stand inside the sky</span></span></button>
+    <button class="vr-open" id="vr-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h13A2.5 2.5 0 0 1 21 8.5v6a2.5 2.5 0 0 1-2.5 2.5h-3.2l-1.8-2.4a1.9 1.9 0 0 0-3 0L8.7 17H5.5A2.5 2.5 0 0 1 3 14.5z"/><circle cx="8" cy="11.5" r="1.6"/><circle cx="16" cy="11.5" r="1.6"/></svg><span><b>Virtual reality</b><span>With a VR headset, or your phone in a VR box</span></span></button>
   </div>
 
   <div class="pop" id="vrsheet" hidden role="dialog" aria-labelledby="vr-title">
-    <h3 id="vr-title">Phone VR</h3>
+    <h3 id="vr-title">Virtual reality</h3>
+    <div class="vr-headset" id="vr-headset" hidden><p>A VR headset is ready. Stand under a full dome of stars, point at one to learn its name, and use the thumbstick to move through the night.</p><button class="intro-launch" id="vr-xr">Enter with the headset <span aria-hidden="true">→</span></button></div>
     <p class="vr-intro">For a phone in a VR box (the kind you slide your phone into). The sky turns as you move your head. Look at a star for a moment to learn about it.</p>
     <p class="pp-label">What to see</p>
     <div class="vr-modes" id="vr-modes"></div>
     <p class="pp-label">Fit your headset</p>
     <div class="vr-fit">
       <label>Eye distance <span><button data-vr="eye" data-d="-1" aria-label="Closer">−</button><output id="vr-eye">63 mm</output><button data-vr="eye" data-d="1" aria-label="Wider">+</button></span></label>
+      <label>Lens correction <span><button data-vr="lens" data-d="-1" aria-label="Less">−</button><output id="vr-lens">Medium</output><button data-vr="lens" data-d="1" aria-label="More">+</button></span></label>
       <label>Field of view <span><button data-vr="fov" data-d="-5" aria-label="Narrower">−</button><output id="vr-fov">85°</output><button data-vr="fov" data-d="5" aria-label="Wider">+</button></span></label>
     </div>
     <p class="vr-note" id="vr-note"></p>
@@ -378,6 +389,7 @@
 
   <div id="vr" hidden>
     <canvas id="vr-canvas"></canvas>
+    <canvas id="vr-lens-canvas" hidden></canvas>
     <div class="vr-rotate">Turn your phone sideways, then slide it into the headset</div>
     <button id="vr-exit">Exit VR</button>
   </div>
@@ -459,6 +471,15 @@
 
 
   <div class="space-hud" id="space-hud" hidden><span></span><button id="home">Back to the Sun</button></div>
+  <div class="deep" id="deep" role="group" aria-label="3D views">
+    <button aria-current="true" data-intro-space>Nearby stars</button><button data-depth>Constellations in depth</button><button data-page="satellites">Satellites</button><button data-page="planets">Planetary systems</button><button data-game-open="scale">Scale of the universe</button>
+  </div>
+  <section class="depthcard" id="depthcard" hidden aria-label="Constellations in depth">
+    <div class="card-top"><span>Constellations in depth</span></div>
+    <select id="depth-pick" aria-label="Constellation"></select>
+    <p id="depth-text" aria-live="polite"></p>
+    <div class="card-actions"><button id="depth-earth" class="primary" aria-pressed="true">From Earth</button><button id="depth-side" aria-pressed="false">From the side</button><button id="depth-exit" class="ghost" aria-label="Close constellations in depth">✕</button></div>
+  </section>
   <div class="hint" id="space-hint">Every star within 50 parsecs (163 light-years) of the Sun. Drag to turn, scroll or pinch to zoom.</div>
 
   <noscript><p class="fallback">Starloom needs JavaScript.</p></noscript>

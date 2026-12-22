@@ -1,0 +1,37 @@
+name: Live data check
+# Tries the live data sources (CelesTrak, NASA, news, launches) on every pull request that touches them and once
+# a week, so a changed format shows up here first. A failure does not block the site: the deploy keeps the last good copy.
+on:
+  pull_request:
+  schedule:
+    - cron: "40 3 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-data:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: node scripts/live/fetch-live.mjs --strict
+      - run: npm run build
+      - name: Open the satellites, planets and news pages with the real data
+        run: |
+          npx vite preview --port 4173 &
+          sleep 3
+          node scripts/live-check.mjs http://localhost:4173 shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-data-screenshots
+          path: web/shots
+          retention-days: 14

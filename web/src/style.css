@@ -864,7 +864,7 @@ body.touring .tourcard p { animation: fade .7s ease-out .15s both; }
 body.quizzing .details { display: none !important; }
 
 .toast {
-  position: fixed; top: 70px; left: 50%; translate: -50% 0; z-index: 40; padding: 10px 16px; background: rgba(5, 8, 12, .95);
+  position: fixed; top: 70px; left: 50%; translate: -50% 0; z-index: 60; padding: 10px 16px; background: rgba(5, 8, 12, .95);
   border: 1px solid var(--gold); border-radius: 3px; font-size: .9rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); pointer-events: none;
 }
 .toast[hidden] { display: none; }
@@ -1094,3 +1094,49 @@ body.presenter { font-size: 125%; }
 body.presenter .pop, body.presenter .card, body.presenter .tour-card, body.presenter .scale-card { font-size: 1.15rem; }
 body.presenter .scale-card { width: min(560px, calc(100vw - 44px)); }
 @media (max-width: 700px) { body.presenter { font-size: 100%; } .teach-steps li { padding-left: 54px; } }
+
+/* ---------------------------------------------------------------- full-screen pages, before their own styles arrive */
+.page { position: fixed; inset: 0; z-index: 56; background: #020409; }
+.page:focus { outline: none; }
+.page[hidden] { display: none; }
+body.in-page > :not(.page.open):not(#toast):not(#teachbar):not(script) { visibility: hidden; }
+.page-wait { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; margin: 0; padding: 24px; text-align: center; color: var(--muted); }
+.page-wait button { padding: 10px 16px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--glass); }
+/* the 3D views, side by side */
+.deep { position: fixed; z-index: 5; left: 50%; bottom: 48px; transform: translateX(-50%); display: none; max-width: calc(100vw - 24px); overflow-x: auto; scrollbar-width: none; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--glass); }
+body.mode-space .deep { display: flex; }
+.deep button { flex: none; min-height: 38px; padding: 0 14px; border: 0; background: none; color: var(--muted); font-size: .84rem; white-space: nowrap; }
+.deep button + button { border-left: 1px solid var(--line); }
+.deep button:hover { color: var(--text); }
+.deep button[aria-current="true"] { color: var(--accent); background: var(--accent-soft); }
+@media (min-width: 701px) { .deep { left: calc(var(--rail) + 278px); right: 16px; bottom: 16px; transform: none; width: fit-content; max-width: calc(100vw - var(--rail) - 294px); } body.in-depth .deep { left: calc(var(--rail) + 26px); max-width: calc(100vw - var(--rail) - 42px); } body.mode-space .hint { bottom: 66px; } }
+@media (max-width: 700px) { .deep { left: 10px; right: 10px; transform: none; bottom: auto; top: calc(var(--top) + 48px); } .deep button { padding: 0 11px; font-size: .78rem; } }
+.depthcard { position: fixed; z-index: 6; left: calc(var(--rail) + 26px); top: calc(var(--top) + 8px); width: 316px; padding: 14px; background: var(--glass-strong); border: 1px solid var(--line-strong); border-radius: 4px; }
+.depthcard[hidden] { display: none; }
+.depthcard select { width: 100%; height: 40px; margin: 8px 0; padding: 0 10px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line-strong); border-radius: 3px; }
+.depthcard select option, .depthcard select optgroup { background: #0a1219; }
+.depthcard p { margin: 0 0 12px; font-size: .88rem; line-height: 1.5; min-height: 3em; }
+body.in-depth .locator, body.in-depth .space-hud { display: none; }
+body.in-depth .deep [data-intro-space] { color: var(--muted); background: none; }
+body.in-depth .deep [data-depth] { color: var(--accent); background: var(--accent-soft); }
+.rail button { font-family: var(--font); font-size: .64rem; letter-spacing: 0; text-transform: none; }
+@media (max-width: 700px) { .rail button { font-size: .56rem; } body.mode-space .hint { bottom: 216px; width: 80%; } .depthcard { left: 10px; right: 10px; width: auto; top: auto; bottom: calc(84px + env(safe-area-inset-bottom)); } .depthcard p { min-height: 0; } body.in-depth .hint { display: none; } }
+#vr-lens-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#vr-lens-canvas[hidden] { display: none; }
+.vr-headset { margin: 6px 0 12px; padding: 12px; border: 1px solid var(--gold); border-radius: 3px; }
+.vr-headset[hidden] { display: none; }
+.vr-headset p { margin: 0 0 10px; font-size: .86rem; line-height: 1.5; }
+.account { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .84rem; line-height: 1.5; }
+.account[hidden] { display: none; }
+.account p { margin: 0 0 10px; color: var(--muted); }
+.account p b { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+.account .account-msg { color: var(--gold); margin: 10px 0 0; }
+.pg-google { width: 100%; min-height: 40px; border: 1px solid var(--line-strong); border-radius: 3px; background: #f4f7f9; color: #14202a; font-weight: 500; }
+/* language */
+.lang-pick { height: 34px; padding: 0 8px; background: var(--glass); border: 1px solid var(--line-strong); border-radius: 3px; font: 500 .84rem var(--font); }
+.lang-pick option { background: #0a1219; }
+.lang-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: .86rem; }
+/* Devanagari joins its letters along the top: spacing breaks the line, and tall marks need room */
+html[lang="hi"] * { letter-spacing: 0 !important; }
+html[lang="hi"] :is(.lp-h1, .lp-h2, .pg-head h2, .scale-card h2, .sat-card h3) { line-height: 1.32; font-weight: 400; }
+html[lang="hi"] .lp-h1 span { padding-top: .1em; padding-bottom: .22em; margin-bottom: -.1em; }

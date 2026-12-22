@@ -54,13 +54,15 @@ export function blend(a: Vec3, b: Vec3, k: number): Vec3 {
   return [v[0] / n, v[1] / n, v[2] / n];
 }
 
-export interface VrSettings { eyeMm: number; fov: number }
+/** `lens`: how strongly to pre-bend the picture against the lenses, 0 (off) to 3. */
+export interface VrSettings { eyeMm: number; fov: number; lens: number }
+export const LENS_NAMES = ["Off", "Light", "Medium", "Strong"];
 const KEY = "starmap.phonevr";
 export function loadVrSettings(): VrSettings {
   try {
     const j = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    return { eyeMm: clamp(Number(j.eyeMm) || 63, 54, 74), fov: clamp(Number(j.fov) || 85, 60, 110) };
-  } catch { return { eyeMm: 63, fov: 85 }; }
+    return { eyeMm: clamp(Number(j.eyeMm) || 63, 54, 74), fov: clamp(Number(j.fov) || 85, 60, 110), lens: clamp(Math.round(Number(j.lens ?? 2)) || 0, 0, 3) };
+  } catch { return { eyeMm: 63, fov: 85, lens: 2 }; }
 }
 export function saveVrSettings(s: VrSettings): void { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } }
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
@@ -168,4 +170,58 @@ export function drawCard(ctx: CanvasRenderingContext2D, x: number, y: number, ma
   ctx.font = "400 13px 'Inter', system-ui, sans-serif";
   shown.forEach((l, i) => ctx.fillText(l, x, y + 46 + i * 18));
   ctx.restore();
+}
+
+// ---------------------------------------------------------------- lens correction
+// The simple lenses in a VR box stretch the picture towards the edges (pincushion). Drawing it squeezed the
+// opposite way (barrel) cancels that, so straight lines look straight. The amounts follow Google Cardboard's viewers.
+const LENS_K: [number, number][] = [[0, 0], [0.16, 0.06], [0.34, 0.12], [0.44, 0.24]];
+/** Screen distance from the lens centre (in units of the lens-to-screen distance) -> where in the flat picture to read. */
+export function lensSource(r: number, lens: number): number {
+  const [k1, k2] = LENS_K[lens] ?? LENS_K[0];
+  return r * (1 + r * r * (k1 + r * r * k2));
+}
+const LENS_MM = 39; // typical distance from lens to screen
+
+/** Redraws the finished two-eye picture bent for the lenses, on its own WebGL canvas. */
+export class LensWarp {
+  private gl: WebGL2RenderingContext;
+  private u: Record<string, WebGLUniformLocation | null> = {};
+  constructor(readonly canvas: HTMLCanvasElement) {
+    const gl = canvas.getContext("webgl2", { alpha: false, antialias: false });
+    if (!gl) throw new Error("no WebGL2");
+    this.gl = gl;
+    const prog = gl.createProgram()!;
+    for (const [t, src] of [[gl.VERTEX_SHADER, "#version 300 es\nout vec2 p; void main(){ vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2); p=vec2(q.x,1.0-q.y); gl_Position=vec4(q*2.0-1.0,0.0,1.0); }"],
+      [gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; in vec2 p; uniform vec2 u_size, u_c; uniform float u_unit; uniform vec2 u_k; uniform sampler2D u_tex; out vec4 o;
+vec2 src(vec2 d, float s){ float r2=dot(d,d); return d*(1.0+s*r2*(u_k.x+r2*u_k.y)); }
+void main(){ vec2 px=p*u_size; float half_=u_size.x*0.5; bool left=px.x<half_; vec2 c=vec2(left?u_c.x:u_c.y,u_size.y*0.5);
+  vec2 d=(px-c)/u_unit; vec3 col=vec3(0.0);
+  for(int i=0;i<3;i++){ vec2 q=c+src(d,1.0+0.012*float(i-1))*u_unit; // red, green and blue bend by slightly different amounts
+    float in_=step(left?0.0:half_,q.x)*step(q.x,left?half_:u_size.x)*step(0.0,q.y)*step(q.y,u_size.y); vec3 t=texture(u_tex,q/u_size).rgb*in_;
+    if(i==0)col.r=t.r; else if(i==1)col.g=t.g; else col.b=t.b; }
+  o=vec4(col,1.0); }`]] as [number, string][]) {
+      const s = gl.createShader(t)!;
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? "shader");
+      gl.attachShader(prog, s);
+    }
+    gl.linkProgram(prog); gl.useProgram(prog);
+    for (const n of ["u_size", "u_c", "u_unit", "u_k", "u_tex"]) this.u[n] = gl.getUniformLocation(prog, n);
+    gl.bindVertexArray(gl.createVertexArray());
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+  }
+  draw(from: HTMLCanvasElement, cssW: number, cssH: number, eyes: { left: number; right: number }, lens: number): void {
+    const gl = this.gl, cv = this.canvas;
+    if (cv.width !== from.width || cv.height !== from.height) { cv.width = from.width; cv.height = from.height; }
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
+    gl.uniform2f(this.u.u_size, cssW, cssH); gl.uniform2f(this.u.u_c, eyes.left, eyes.right);
+    gl.uniform1f(this.u.u_unit, (Math.min(cssW, cssH) / 68) * LENS_MM); gl.uniform2f(this.u.u_k, ...LENS_K[lens]);
+    gl.uniform1i(this.u.u_tex, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
 }
