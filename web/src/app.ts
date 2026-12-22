@@ -13,7 +13,7 @@ import { SkyIndex } from "./data/index";
 import { TileSet, type TileEntry } from "./data/tiles";
 import { decodeBase64Band, parseBand } from "./data/catalog";
 import { parseNames, search, starLabel, type NameEntry } from "./data/search";
-import { altAz } from "./astro/time";
+import { altAz, skyToHorizonMatrix } from "./astro/time";
 import { solarSystem, type SolarBody } from "./astro/planets";
 import { propagate } from "./astro/motion";
 import { DEG, angSepDeg, radecToVec, vecToRadec, type Vec3 } from "./astro/vec";
@@ -46,7 +46,7 @@ import { figureShape, shareCard, type ShareCard } from "./ui/sharecard";
 import { describeLength, drawScale, STOPS as SCALE_STOPS, tAt, viewAt } from "./ui/scale";
 import { icsFor, skyEvents, type SkyEvent } from "./astro/calendar";
 import { Ambience, Narrator, phrases, saveVoiceSettings, type Phrase } from "./ui/voice";
-import { drawCard, eyeLayout, HeadTracker, loadVrSettings, saveVrSettings, viewFromLook } from "./ui/phonevr";
+import { drawCard, eyeLayout, HeadTracker, loadVrSettings, saveVrSettings, viewFromLook, LENS_NAMES, LensWarp } from "./ui/phonevr";
 import { BADGES, compareQuestion, constellationQuestion, dailyQuestions, daySeed, lightQuestion, Logbook, QuizRun, seeded, type CompareKind, type Fig, type Question, type StarFacts } from "./ui/games";
 import { EVENTS } from "./ui/learn";
 import { StarHunt, quizPool } from "./ui/quiz";
@@ -1702,6 +1702,8 @@ const vrLayer = $<HTMLElement>("#vr");
 const vrSheet = $<HTMLElement>("#vrsheet");
 const vrOpenBtn = $<HTMLButtonElement>("#vr-open");
 pops.push([vrOpenBtn, vrSheet]);
+const vrLensCanvas = $<HTMLCanvasElement>("#vr-lens-canvas");
+let lensWarp: LensWarp | null | undefined;
 const tracker = new HeadTracker();
 const vrSettings = loadVrSettings();
 let vrMode = "free";
@@ -1714,6 +1716,8 @@ function renderVrSheet(): void {
   ].join("");
   $<HTMLElement>("#vr-eye").textContent = `${vrSettings.eyeMm} mm`;
   $<HTMLElement>("#vr-fov").textContent = `${vrSettings.fov}°`;
+  $<HTMLElement>("#vr-lens").textContent = LENS_NAMES[vrSettings.lens];
+  void import("./ui/webxr").then((m) => m.headsetReady()).then((ok) => { $<HTMLElement>("#vr-headset").hidden = !ok; }).catch(() => { /* no headset */ });
   const touch = matchMedia("(pointer: coarse)").matches;
   const iphone = /iP(hone|ad|od)/.test(navigator.userAgent);
   $<HTMLElement>("#vr-note").textContent = !touch
@@ -1727,6 +1731,7 @@ vrSheet.addEventListener("click", (e) => {
   if (!b) return;
   const d = Number(b.dataset.d);
   if (b.dataset.vr === "eye") vrSettings.eyeMm = Math.max(54, Math.min(74, vrSettings.eyeMm + d));
+  else if (b.dataset.vr === "lens") vrSettings.lens = Math.max(0, Math.min(3, vrSettings.lens + d));
   else vrSettings.fov = Math.max(60, Math.min(110, vrSettings.fov + d));
   saveVrSettings(vrSettings);
   renderVrSheet();
@@ -2116,7 +2121,48 @@ function vrComposite(now: number): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = "#000";
   ctx.fillRect(innerWidth / 2 - 1, 0, 2, H);
+  // bend the finished picture for the lenses
+  if (vrSettings.lens && lensWarp !== null) {
+    try {
+      lensWarp ??= new LensWarp(vrLensCanvas);
+      lensWarp.draw(vrCanvas, innerWidth, H, eyes, vrSettings.lens);
+      vrLensCanvas.hidden = false;
+    } catch { lensWarp = null; vrLensCanvas.hidden = true; }
+  } else vrLensCanvas.hidden = true;
 }
+
+// ---------------------------------------------------------------- VR headsets (WebXR)
+let headset: { end: () => void; state: () => Record<string, unknown> } | null = null;
+$<HTMLButtonElement>("#vr-xr").addEventListener("click", async () => {
+  if (!cat || headset) return;
+  const note = $<HTMLElement>("#vr-note");
+  try {
+    const m = await import("./ui/webxr");
+    const c = cat, { latDeg: lat, lonDeg: lon } = cam.observer, at: number[] = [];
+    for (let i = 0; i < c.count; i++) if (c.g[i] < 6.6) at.push(i);
+    const dir = new Float32Array(3 * at.length);
+    at.forEach((i, k) => dir.set(radecToVec(c.ra[i], c.dec[i]), 3 * k));
+    const lines: number[] = [];
+    for (const f of constellations) for (const seg of f.lines) for (let k = 1; k < seg.length; k++) lines.push(...radecToVec(seg[k - 1][0], seg[k - 1][1]), ...radecToVec(seg[k][0], seg[k][1]));
+    const middle = (f: ConstellationFigure): [number, number, number] => { const v = f.lines.flat().reduce<Vec3>((a, [ra, dec]) => { const u = radecToVec(ra, dec); return [a[0] + u[0], a[1] + u[1], a[2] + u[2]]; }, [0, 0, 0]); const d = Math.hypot(...v) || 1; return [v[0] / d, v[1] / d, v[2] / d]; };
+    headset = await m.startHeadset({
+      stars: { dir, mag: Float32Array.from(at, (i) => c.g[i]), rgb: Uint32Array.from(at, (i) => c.rgb[i]) },
+      named: names.filter((n) => n.name && n.index < c.count && c.g[n.index] < 5).map((n) => {
+        const ly = c.plx[n.index] > 0 && !(c.plxOverErr[n.index] > 0 && c.plxOverErr[n.index] < 4) ? 3261.56 / c.plx[n.index] : NaN;
+        return { name: n.name!, dir: radecToVec(c.ra[n.index], c.dec[n.index]), mag: c.g[n.index], note: `${n.bayer ? `${n.bayer} · ` : ""}magnitude ${c.g[n.index].toFixed(1)}${Number.isFinite(ly) ? `\n${ly < 100 ? ly.toFixed(1) : Math.round(ly).toLocaleString("en-GB")} light-years away` : ""}` };
+      }),
+      lines: Float32Array.from(lines),
+      constellations: constellations.filter((f) => f.lines.length).map((f) => ({ name: f.name, dir: middle(f) })),
+      toHorizon: (d) => skyToHorizonMatrix(lat, lon, d),
+      bodies: (d) => solarSystem({ latDeg: lat, lonDeg: lon, date: d }).map((b) => ({ name: b.name, dir: radecToVec(b.ra, b.dec), mag: b.name === "Sun" ? -5 : b.name === "Moon" ? -4 : -1, note: b.name === "Sun" ? "Our star, 8 light-minutes away" : b.name === "Moon" ? "Our companion, 384,400 km away" : "A planet of our Solar System",
+        colour: b.name === "Sun" ? "#ffe9a8" : b.name === "Moon" ? "#e8edf2" : b.name === "Mars" ? "#ff9a6b" : "#ffe2b0", size: b.name === "Sun" || b.name === "Moon" ? 2.6 : 1.1 })),
+      start: cam.observer.date, place: placeName(),
+      onEnd: () => { headset = null; showToastText("Welcome back from the stars."); dirty = true; },
+    });
+    togglePanel(vrOpenBtn, vrSheet, false);
+    earn("vr");
+  } catch (e) { console.warn("headset", e); headset = null; note.textContent = "The headset didn't start. Put it on, wake it up, and try again."; }
+});
 
 $<HTMLButtonElement>("#tour-next").addEventListener("click", () => tours.next());
 $<HTMLButtonElement>("#tour-back").addEventListener("click", () => tours.back());
@@ -3114,6 +3160,7 @@ async function start(): Promise<void> {
       tracker.live = true;
     },
     get page() { return pages.current ? { name: pages.current, ...(pages.handle?.state() ?? {}) } : null; }, pages,
+    get headset() { return headset?.state() ?? null; }, endHeadset: () => headset?.end(),
     get depth() { return depth ? { name: depth.d.name, stars: depth.d.stars.length, side: depth.side } : null; }, openDepth,
     get scale() { return scale ? { stop: scale.stop, t: scale.t, title: $<HTMLElement>("#scale-title").textContent } : null; },
     get pointing() { return pointing ? { label: $<HTMLElement>("#pointbar-text").textContent, roll: cam.roll } : null; },

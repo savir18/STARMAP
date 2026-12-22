@@ -153,6 +153,7 @@ export const BADGES: Badge[] = [
   { id: "satellites", name: "Orbit watcher", how: "Open the satellites around Earth" },
   { id: "planets", name: "World hunter", how: "Visit another star's planets" },
   { id: "depth", name: "Depth finder", how: "See a constellation from the side" },
+  { id: "vr", name: "Stargazer in VR", how: "Stand under the stars with a VR headset" },
   { id: "scale", name: "Cosmic zoom", how: "Zoom out to the edge of the universe" },
 ];
 
