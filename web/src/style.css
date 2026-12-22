@@ -944,14 +944,26 @@ body.in-vr > :not(#vr):not(canvas):not(script) { visibility: hidden !important; 
 .pp-bar { height: 4px; background: rgba(255, 255, 255, .08); border-radius: 2px; margin: 8px 0 12px; overflow: hidden; }
 .pp-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #c4851e, #ffe9a8); transition: width .8s cubic-bezier(.2, .8, .2, 1); }
 ul.medals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 10px 6px; }
-ul.medals li { display: grid; justify-items: center; text-align: center; gap: 4px; padding: 6px 2px; border: 0; opacity: 1; }
-ul.medals li b { font-size: .74rem; line-height: 1.2; color: var(--muted); font-weight: 500; }
-ul.medals li span { display: none; }
-ul.medals li.got b { color: var(--text); }
-ul.medals li.got b::before { content: none; }
-ul.medals li .medal { width: 52px; height: 52px; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+ul.medals li { border: 0; opacity: 1; padding: 0; }
+ul.medals .medal-group { grid-column: 1 / -1; font: 400 .7rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+[data-badge] { display: grid; justify-items: center; align-content: start; gap: 5px; width: 100%; min-height: 0; padding: 6px 2px; text-align: center; background: none; border: 0; border-radius: 6px; color: var(--muted); font: inherit; cursor: pointer; }
+[data-badge]:hover, ul.medals li.on [data-badge] { background: rgba(255, 255, 255, .05); }
+[data-badge]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+[data-badge] b { font: 500 .74rem/1.2 inherit; font-size: .74rem; line-height: 1.2; font-weight: 500; color: inherit; }
+.got > [data-badge] { color: var(--text); }
+ul.medals li.got [data-badge] b::before { content: none; }
+.medal-bar { width: 40px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+.medal-bar i { display: block; height: 100%; background: var(--gold); }
+ul.medals .medal { width: 52px; height: 52px; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
 ul.medals li:hover .medal { transform: scale(1.08) rotate(-4deg); }
-ul.medals li:hover span, ul.medals li:focus-within span { display: block; font-size: .7rem; color: var(--muted); }
+/* stays in sight while the shelf scrolls, so a tap on any badge shows its line */
+.badge-say { position: sticky; top: -14px; z-index: 1; margin: 0 -14px 6px; padding: 10px 14px; background: #070e15; border-bottom: 1px solid var(--line); min-height: 4.1em; box-sizing: border-box; font-size: .84rem; line-height: 1.45; color: var(--muted); }
+.badge-say b { color: var(--text); font-weight: 500; }
+.badge-say i { font-style: normal; }
+.badge-say em { font-style: normal; color: var(--gold); white-space: nowrap; }
+.badge-say em.rare { color: #b9a0ff; }
+body.red .badge-say { background: #160000; }
+.medal.rare.earned { filter: drop-shadow(0 0 6px rgba(154, 123, 240, .55)); animation: none; }
 .medal.earned { animation: medal-shine 6s ease-in-out infinite; }
 @keyframes medal-shine { 0%, 82%, 100% { filter: drop-shadow(0 0 6px rgba(240, 190, 80, .45)); } 90% { filter: drop-shadow(0 0 14px rgba(255, 230, 150, .9)) brightness(1.15); } }
 
@@ -998,13 +1010,14 @@ body.making #gl, body.making #overlay { cursor: crosshair; }
 .lp-tile > span:last-child { color: var(--dim); line-height: 1.5; font-size: .92rem; padding-right: 18px; }
 .lp-medals { margin-top: 40px; }
 .lp-medals p { font: 400 .78rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
-.lp-medals b { color: #f0bd52; font-weight: 500; }
+.lp-medals > p b { color: #f0bd52; font-weight: 500; }
 #lp-medal-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
-.lp-medal { display: grid; justify-items: center; gap: 6px; width: 76px; text-align: center; }
+.lp-medal { width: 84px; }
+.lp-medal [data-badge] { color: var(--dim); }
+.lp-medal.got [data-badge] { color: var(--ink); }
+#lp-badge-say { top: auto; bottom: 0; margin: 12px 0 0; padding: 12px 0; background: linear-gradient(transparent, #04070b 30%); border: 0; min-height: 0; font: 400 .95rem/1.5 var(--font); letter-spacing: 0; text-transform: none; }
 .lp-medal .medal { width: 56px; height: 56px; transition: transform .35s cubic-bezier(.2, 1.4, .3, 1); }
 .lp-medal:hover .medal { transform: translateY(-4px) rotate(-6deg); }
-.lp-medal i { font-style: normal; font-size: .7rem; line-height: 1.2; color: var(--dim); }
-.lp-medal.got i { color: var(--ink); }
 @media (max-width: 700px) {
   .lp-tiles { grid-template-columns: 1fr 1fr; }
   .lp-tile { min-height: 128px; padding: 16px 14px 30px; }
@@ -1012,7 +1025,7 @@ body.making #gl, body.making #overlay { cursor: crosshair; }
   .lp-tile > span:last-child { font-size: .8rem; padding-right: 0; }
   .lp-tile::after { right: 12px; bottom: 10px; }
   #lp-medal-row { gap: 8px; }
-  .lp-medal { width: 64px; }
+  .lp-medal { width: 72px; }
   .lp-medal .medal { width: 46px; height: 46px; }
 }
 
@@ -1131,6 +1144,54 @@ body.in-depth .deep [data-depth] { color: var(--accent); background: var(--accen
 .account p { margin: 0 0 10px; color: var(--muted); }
 .account p b { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
 .account .account-msg { color: var(--gold); margin: 10px 0 0; }
+#profilepanel { width: 340px; max-height: min(84vh, 720px); overflow-y: auto; }
+#profile-body { display: grid; gap: 12px; }
+#profile-body p { margin: 0; font-size: .86rem; line-height: 1.5; color: var(--muted); }
+.emblem { width: 44px; height: 44px; display: block; flex: none; }
+.pf-chip { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 12px; text-align: left; background: rgba(255, 255, 255, .03); border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font: inherit; cursor: pointer; }
+.pf-chip:hover { border-color: var(--accent); }
+.pf-chip > span { display: grid; flex: 1; min-width: 0; font-size: .8rem; color: var(--muted); }
+.pf-chip b { color: var(--text); font-size: .95rem; font-weight: 500; overflow-wrap: anywhere; }
+.pf-chip > i { font-style: normal; color: var(--muted); }
+#lp-account { max-width: 420px; margin-top: 24px; border-top: 0; padding-top: 0; }
+#lp-account p { font: 400 .92rem/1.55 var(--font); letter-spacing: 0; text-transform: none; }
+.pf-head { display: flex; align-items: center; gap: 14px; }
+.pf-head .emblem { width: 76px; height: 76px; }
+.pf-head > div { min-width: 0; }
+#profile-body .pf-head h3 { margin: 0; font: 200 1.9rem/1.1 "Antonio", "Arial Narrow", sans-serif; color: var(--text); overflow-wrap: anywhere; }
+#profile-body .pf-rank { color: var(--gold); }
+#profile-body .pp-bar { margin: 0; }
+#profile-body .pf-next { margin-top: -6px; font-size: .78rem; }
+.pf-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 0; background: var(--line); border: 1px solid var(--line); }
+.pf-stats div { display: flex; flex-direction: column; padding: 10px 12px; background: #081019; }
+body.red .pf-stats div { background: #160000; }
+.pf-stats dd { margin: 0; font: 200 1.6rem/1.1 "Antonio", "Arial Narrow", sans-serif; color: var(--text); }
+.pf-stats dt { font-size: .76rem; color: var(--muted); }
+.pf-medals { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-account { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pf-account b { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+#profile-body form { display: grid; gap: 14px; }
+.pf-preview { display: flex; align-items: center; gap: 14px; }
+.pf-preview .emblem { width: 64px; height: 64px; }
+.pf-preview label { flex: 1; min-width: 0; }
+.pf-preview label, .pf-con { display: grid; gap: 5px; font-size: .8rem; color: var(--muted); }
+.pf-preview input, .pf-con select { width: 100%; min-height: 42px; padding: 0 10px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font: 400 16px var(--font); color-scheme: dark; }
+#profile-body fieldset { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+#profile-body legend { padding: 0 0 6px; font-size: .8rem; color: var(--muted); }
+.pf-emblems { grid-template-columns: repeat(6, 1fr); }
+#profile-body .pf-colours { display: flex; flex-wrap: wrap; }
+.pf-emblems legend { grid-column: 1 / -1; }
+#profile-body fieldset label { position: relative; display: grid; place-items: center; min-height: 48px; cursor: pointer; }
+.pf-colours label { width: 44px; }
+.pf-colours i { display: block; width: 28px; height: 28px; border-radius: 50%; }
+#profile-body fieldset input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+#profile-body fieldset label > span { display: block; padding: 3px; border-radius: 50%; border: 2px solid transparent; pointer-events: none; }
+#profile-body fieldset input:checked + span { border-color: var(--text); }
+#profile-body fieldset input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pf-emblems .emblem { width: 38px; height: 38px; }
+#profile-body .account-msg { margin: 0; color: var(--gold); }
+#profile-body .account-msg:empty { display: none; }
+@media (max-width: 700px) { #profilepanel { width: auto; } }
 .pg-google { width: 100%; min-height: 40px; border: 1px solid var(--line-strong); border-radius: 3px; background: #f4f7f9; color: #14202a; font-weight: 500; }
 /* language */
 .lang-pick { height: 34px; padding: 0 8px; background: var(--glass); border: 1px solid var(--line-strong); border-radius: 3px; font: 500 .84rem var(--font); }

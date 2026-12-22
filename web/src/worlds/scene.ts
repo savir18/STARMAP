@@ -189,7 +189,7 @@ export class WorldScene {
       const at0 = this.tags.length, made: THREE.Mesh[] = [];
       let x = 0;
       for (const p of row) {
-        const R = rad(p), W = Math.max(wide(p), 0.36), home = shown.includes(p);
+        const R = rad(p), W = Math.max(wide(p), rows.length === 2 ? 0.62 : 0.36), home = shown.includes(p);
         if (home) x += gap * 0.6;
         x += W;
         const mesh = this.planetMesh(p, R), at = new THREE.Vector3(x, offsets[ri] - R - 0.1, 0);

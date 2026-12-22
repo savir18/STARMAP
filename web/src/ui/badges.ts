@@ -1,6 +1,7 @@
-// Badge medals: a round medal with its own picture, gold when earned, a dim engraving when not.
+// Badge medals: a round medal with its own picture, gold when earned (violet for the rare ones), a dim engraving when not.
+import { BADGES } from "./games";
 
-const GLYPH: Record<string, string> = {
+export const GLYPHS: Record<string, string> = {
   "first-tour": '<path d="M12 4l3 8-3 8-3-8z"/><circle cx="12" cy="12" r="1.6"/>',
   scholar: '<path d="M3 10l9-4 9 4-9 4z"/><path d="M7 12v4c2.5 2 7.5 2 10 0v-4M21 10v5"/>',
   student: '<path d="M4 6c3-1 5.5-.5 8 1 2.5-1.5 5-2 8-1v12c-3-1-5.5-.5-8 1-2.5-1.5-5-2-8-1z"/><path d="M12 7v12"/>',
@@ -17,21 +18,43 @@ const GLYPH: Record<string, string> = {
   satellites: '<circle cx="12" cy="12" r="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-35 12 12)"/><circle cx="19.6" cy="6" r="1.4" fill="currentColor"/>',
   planets: '<circle cx="5" cy="12" r="2.6"/><path d="M10 5.5a10 10 0 0 1 0 13M15 3.5a14 14 0 0 1 0 17"/><circle cx="11.7" cy="9.5" r="1.3"/><circle cx="17" cy="15.5" r="1.7"/>',
   depth: '<circle cx="4" cy="12" r="1.8" fill="currentColor"/><path d="M5.5 11.4 11 6M5.6 12 20 9M5.5 12.8 15 18.5" stroke-dasharray="1.6 1.8"/><path d="M11.4 6 20 9l-5 9.5z"/>',
-  vr: '<path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-3.5l-1.8-2.4a2.1 2.1 0 0 0-3.4 0L8.500 17H5a2 2 0 0 1-2-2z"/><path d="M12 1.500v3M7 2.500l1 2.200M17 2.500l-1 2.200"/>',
+  vr: '<path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-3.5l-1.8-2.4a2.1 2.1 0 0 0-3.4 0L8.5 17H5a2 2 0 0 1-2-2z"/><path d="M12 1.500v3M7 2.500l1 2.200M17 2.500l-1 2.2"/>',
   scale: '<circle cx="12" cy="12" r="2"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9" stroke-dasharray="2 2"/>',
   meteor: '<circle cx="16.5" cy="7.5" r="2.5"/><path d="M14.7 9.3L4 20M12.5 7L6 13.5M17 12l-6.5 6.5"/>',
+  "grand-tour": '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13.3 13.3 8.5 15.5 10.7 10.700z"/><path d="M12 3v1.800M12 19.200V21M3 12h1.800M19.2 12H21"/>',
+  streak3: '<circle cx="5" cy="14" r="2.6"/><circle cx="12" cy="9" r="2.6"/><circle cx="19" cy="14" r="2.6"/><path d="M7 12.300l3-1.900M14 10.400l3 1.9"/>',
+  streak7: '<path d="M12 2.500c.5 3.5 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2.5 1.2-3.7 2.2-5 .5 1.5 1 2 1.8 2.5.2-3.5.2-6 1.5-8.500z"/><path d="M12 14.500c1.2 1 1.7 1.9 1.7 2.900a1.7 1.7 0 0 1-3.4 0c0-1 .5-1.9 1.7-2.900z"/>',
+  regular: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/><path d="M8.5 20.500l7 0"/>',
+  eagle: '<path d="M2 9c4-1 7 0 10 3 3-3 6-4 10-3-1 4-4 6-7 6.500L12 20l-3-4.500C6 15 3 13 2 9z"/>',
+  depth5: '<path d="M12 4l9 4.5-9 4.5-9-4.500z"/><path d="M3 12.5 12 17l9-4.500M3 16.5 12 21l9-4.5"/>',
+  "deep-time": '<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 3v4.500h-4.5"/><path d="M12 8v4.500l3 1.5"/>',
+  reader: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7 9h7M7 12.500h7M7 16h4"/>',
+  orbits: '<circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="6.8"/><circle cx="12" cy="12" r="9.5"/>',
+  station: '<path d="M2.5 7h5v10h-5zM16.5 7h5v10h-5zM7.5 12h9M10 9.500h4v5h-4zM12 9.500V6"/><path d="M2.5 12h5M16.5 12h5"/>',
+  ride: '<path d="M4 20c1-7 6-13 16-16-3 10-9 15-16 16z"/><path d="M4 20 14 10"/><path d="M3 13l2-2M11 21l2-2"/>',
+  systems10: '<circle cx="12" cy="12" r="2.2" fill="currentColor"/><ellipse cx="12" cy="12" rx="6" ry="3.2"/><ellipse cx="12" cy="12" rx="10" ry="6.5"/><circle cx="17.6" cy="11" r="1.3" fill="currentColor"/><circle cx="4.5" cy="16.3" r="1.5" fill="currentColor"/>',
+  goldilocks: '<path d="M12 3c4 5 6 7.8 6 11a6 6 0 0 1-12 0c0-3.2 2-6 6-11z"/><path d="M9 14.500a3 3 0 0 0 3 3"/>',
+  sizes: '<circle cx="3.8" cy="15.5" r="1.5"/><circle cx="9" cy="14.2" r="2.6"/><circle cx="17" cy="11.5" r="5"/><path d="M2 19.500h20"/>',
+  planner: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M9 15h6M12 12.200v5.6"/>',
+  night: '<path d="M19 14.500A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.500z"/><path d="M17 4v4M15 6h4"/>',
+  sharer: '<rect x="3" y="6" width="18" height="13" rx="1.5"/><path d="M14 9.500h4v3.500h-4zM6 10h5M6 13h5M6 16h8"/>',
+  polyglot: '<path d="M4 4h11v8H9l-3 3v-3H4z"/><path d="M17 9h3v8h-2v3l-3-3H10v-2.5"/>',
+  collector: '<path d="M4 11h16v8H4zM4 11c0-4 2-6 4-6h8c2 0 4 2 4 6"/><path d="M10.5 10h3v4h-3z"/>',
 };
+let drawn = 0;
+const RARE = new Set(BADGES.filter((b) => b.rare).map((b) => b.id));
 
 /** A medal as SVG: rim, face, the badge's picture. */
 export function medalSvg(id: string, earned: boolean): string {
-  const g = GLYPH[id] ?? GLYPH.perfect;
-  const uid = `m-${id}-${earned ? 1 : 0}`;
+  const g = GLYPHS[id] ?? GLYPHS.perfect;
+  const uid = `m${++drawn}`; // the same medal can be on the page twice; a gradient inside a hidden copy would not draw
+  const rare = RARE.has(id), [m1, m2, m3, f1, f2, f3] = rare ? ["#f4e9ff", "#9a7bf0", "#3d2a8a", "#e9deff", "#a98cf5", "#5a43b8"] : ["#fff1c2", "#e0a83a", "#8a5a12", "#ffe9a8", "#f0bd52", "#c4851e"];
   const rim = earned ? `url(#${uid}r)` : "rgba(160,175,190,.28)";
   const face = earned ? `url(#${uid}f)` : "rgba(20,26,34,.9)";
-  const ink = earned ? "#3a2604" : "rgba(170,185,200,.45)";
-  return `<svg class="medal${earned ? " earned" : ""}" viewBox="0 0 48 48" aria-hidden="true">
-<defs>${earned ? `<linearGradient id="${uid}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1c2"/><stop offset=".45" stop-color="#e0a83a"/><stop offset="1" stop-color="#8a5a12"/></linearGradient>
-<radialGradient id="${uid}f" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".6" stop-color="#f0bd52"/><stop offset="1" stop-color="#c4851e"/></radialGradient>` : ""}</defs>
+  const ink = earned ? (rare ? "#1c1150" : "#3a2604") : "rgba(170,185,200,.45)";
+  return `<svg class="medal${earned ? " earned" : ""}${rare ? " rare" : ""}" viewBox="0 0 48 48" aria-hidden="true">
+<defs>${earned ? `<linearGradient id="${uid}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${m1}"/><stop offset=".45" stop-color="${m2}"/><stop offset="1" stop-color="${m3}"/></linearGradient>
+<radialGradient id="${uid}f" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${f1}"/><stop offset=".6" stop-color="${f2}"/><stop offset="1" stop-color="${f3}"/></radialGradient>` : ""}</defs>
 <circle cx="24" cy="24" r="22" fill="${rim}"/>
 <circle cx="24" cy="24" r="18.5" fill="${face}" stroke="${earned ? "rgba(90,55,5,.35)" : "rgba(170,185,200,.18)"}" stroke-width="1"/>
 ${earned ? '<circle cx="24" cy="24" r="20.3" fill="none" stroke="rgba(255,250,230,.55)" stroke-width=".6" stroke-dasharray="1.2 2.2"/>' : ""}

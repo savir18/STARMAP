@@ -4,12 +4,20 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function mine(uid) { return request.auth != null && request.auth.uid == uid; }
     function tidy(d) {
-      return d.keys().hasOnly(['badges', 'tallies', 'mine', 'huntBest', 'updated'])
+      return d.keys().hasOnly(['badges', 'tallies', 'mine', 'huntBest', 'profile', 'updated'])
         && d.badges is list && d.badges.size() <= 300
         && d.tallies is map && d.tallies.size() <= 40
         && d.mine is list && d.mine.size() <= 20
         && d.huntBest is number && d.huntBest >= 0 && d.huntBest <= 1000000
+        && who(d.profile)
         && d.updated == request.time;
+    }
+    // the profile: a short name, an emblem, a colour and a favourite constellation
+    function who(p) {
+      return p == null || (p is map && p.keys().hasOnly(['name', 'emblem', 'colour', 'con', 'since', 'at'])
+        && p.name is string && p.name.size() > 0 && p.name.size() <= 60
+        && p.emblem is string && p.emblem.size() <= 20 && p.colour is string && p.colour.size() <= 20
+        && p.con is string && p.con.size() <= 6 && p.since is string && p.since.size() <= 10 && p.at is number);
     }
     match /progress/{uid} {
       allow read, delete: if mine(uid);

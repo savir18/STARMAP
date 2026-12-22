@@ -79,3 +79,12 @@
   .wo-tag.size { font-size: .7rem; }
   .wo-tag.scale { display: none; }
 }
+/* the edge of the star lies behind the list in the side-by-side view: keep the words readable */
+@media (min-width: 700px) {
+  .page-planets.sizes::before { content: ""; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 330px; pointer-events: none; background: linear-gradient(90deg, rgba(4, 7, 12, .8) 75%, transparent); }
+}
+/* on a tablet there is no room for the list, the planet and its card at once */
+@media (min-width: 700px) and (max-width: 1050px) {
+  .page-planets.has-card .wo-side { display: none; }
+  .page-planets.has-card .wo-title { left: 20px; }
+}
