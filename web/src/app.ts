@@ -39,6 +39,7 @@ import { LESSONS, TOURS, TourPlayer, type Check, type Tour, type TourStep } from
 import { lookAt } from "./astro/galactic";
 import { birthdayStars, decodeFigure, encodeFigure, spawnStreak, upcomingShowers, type MyFigure, type Shower, type Streak } from "./ui/fun";
 import { medalSvg } from "./ui/badges";
+import { icsFor, skyEvents, type SkyEvent } from "./astro/calendar";
 import { Ambience, Narrator, phrases, saveVoiceSettings, type Phrase } from "./ui/voice";
 import { drawCard, eyeLayout, HeadTracker, loadVrSettings, saveVrSettings, viewFromLook } from "./ui/phonevr";
 import { BADGES, compareQuestion, constellationQuestion, dailyQuestions, daySeed, lightQuestion, Logbook, QuizRun, type CompareKind, type Fig, type Question, type StarFacts } from "./ui/games";
@@ -114,6 +115,7 @@ let vr: { prev: { view: View; fov: number; names: boolean; lines: boolean }; tou
 let maker: { lines: [number, number][][]; lifted: boolean } | null = null;   // making your own constellation
 let shown: MyFigure | null = null;      // a home-made constellation on the map (yours or a shared link)
 let meteors: { shower: Shower; streaks: Streak[]; last: number } | null = null; // a meteor shower being watched
+let pointing: { prev: View; fov: number } | null = null; // "point your phone at the sky"
 let litConst: string | null = null;   // a constellation picked from search, drawn highlighted
 let litVia = "";                      // ...and the star pattern the search named, e.g. "Big Dipper"   // or a star from a sky tile
 interface LoadedTile { cat: Catalog; index: SkyIndex | null; entry: TileEntry }
@@ -229,7 +231,7 @@ function frame(): void {
   const dtMs = Math.min(64, now - lastFrame);
   if (tt.tick((now - lastFrame) / 1000)) { syncTravelUi(); dirty = true; }
   lastFrame = now;
-  if (vr) vrHead(); else stepMotion(now, dtMs);
+  if (vr || pointing) vrHead(); else stepMotion(now, dtMs);
   // on a tour: keep the spotlight on the stop, and push in very slowly while holding on it
   if (tours.tour) {
     if (tours.playing && !slew && !prefersReducedMotion() && (settings.view === "planetarium" || settings.view === "horizon") && cam.fovDeg > 6) {
@@ -279,6 +281,7 @@ function frame(): void {
       highlights: finder.matches, avoid: uiRects(), selectedLabel: selRef() ? starLabel(selRef()!.i, selRef()!.cat, selRef()!.cat === cat ? names : []) : "",
     });
     drawExtras(now);
+    if (pointing) updatePointLabel(now);
     updateLocator();
     dirty = false;
     if (meteors) dirty = true; // the shooting stars keep moving
@@ -823,6 +826,7 @@ glCanvas.addEventListener("pointermove", (e) => {
   const cur = { x: e.clientX, y: e.clientY };
   pointers.set(e.pointerId, cur);
   if (pointers.size === 1) {
+    if (pointing) return; // the phone's own movement steers the view
     glide.track(cur.x - prev.x, cur.y - prev.y, performance.now());
     if (settings.view === "space") spaceCam.orbit(cur.x - prev.x, cur.y - prev.y);
     else cam.pan(cur.x - prev.x, cur.y - prev.y);
@@ -1009,7 +1013,7 @@ city.value = settings.city;
 city.addEventListener("change", () => {
   if (city.value === "geo") {
     navigator.geolocation?.getCurrentPosition(
-      (pos) => { cam.observer.latDeg = pos.coords.latitude; cam.observer.lonDeg = pos.coords.longitude; syncPlaceChip(); dirty = true; },
+      (pos) => { cam.observer.latDeg = pos.coords.latitude; cam.observer.lonDeg = pos.coords.longitude; syncPlaceChip(); dirty = true; refreshCalendarSoon(); },
       () => { status.textContent = ""; city.value = settings.city; },
     );
     return;
@@ -1017,7 +1021,14 @@ city.addEventListener("change", () => {
   const [la, lo] = city.value.split(",").map(Number);
   cam.observer.latDeg = la; cam.observer.lonDeg = lo;
   settings.city = city.value; saveSettings(settings); syncPlaceChip(); dirty = true;
+  refreshCalendarSoon();
 });
+const placeName = () => (city.value === "geo" ? "your location" : city.options[city.selectedIndex]?.text ?? "your place");
+let calTimer: ReturnType<typeof setTimeout> | null = null;
+function refreshCalendarSoon(): void {
+  if (calTimer) clearTimeout(calTimer);
+  calTimer = setTimeout(() => { calCache = null; renderLpCalendar(); if (!calPanel.hidden) renderCalendar($<HTMLElement>("#cal-list"), "all", 40); }, 300);
+}
 
 // time travel
 const travelInput = $<HTMLInputElement>("#travel");
@@ -1633,6 +1644,52 @@ function vrHead(): void {
   }
   dirty = true; // the eye pictures are copied every frame, so the sky is redrawn every frame
 }
+// ---------------------------------------------------------------- point your phone at the sky
+// The same head tracking as phone VR, full screen: hold the phone up and the map shows what's behind it.
+async function startPointing(): Promise<void> {
+  if (pointing || vr || !cat) return;
+  const allowed = await HeadTracker.permission();
+  if (!allowed) { showToastText("This needs the phone's motion sensors. Allow them and try again."); return; }
+  tours.stop(); stopMaker(); stopMeteors();
+  if (hunt) endHunt();
+  endQuiz();
+  pointing = { prev: settings.view, fov: cam.fovDeg };
+  if (settings.view !== "horizon") setView("horizon");
+  cam.observer.date = new Date(); followNow = true; syncWhen();
+  cam.perspective = true;
+  cam.roll = 0;
+  cam.fovDeg = 70;
+  tracker.start(cam.centre.lon);
+  document.body.classList.add("pointing");
+  $<HTMLElement>("#pointbar").hidden = false;
+  setTimeout(() => { if (pointing && !tracker.live) { showToastText("No motion sensor found. This works on a phone or tablet."); stopPointing(); } }, 2500);
+  dirty = true;
+}
+function stopPointing(): void {
+  if (!pointing) return;
+  const prev = pointing;
+  pointing = null;
+  tracker.stop();
+  cam.perspective = false;
+  cam.roll = 0;
+  document.body.classList.remove("pointing");
+  $<HTMLElement>("#pointbar").hidden = true;
+  setView(prev.prev);
+  cam.fovDeg = prev.prev === "horizon" ? 120 : prev.fov;
+  dirty = true;
+}
+$<HTMLButtonElement>("#pointbar-stop").addEventListener("click", () => stopPointing());
+let pointLabelAt = 0;
+function updatePointLabel(now: number): void {
+  if (!pointing || now - pointLabelAt < 250) return;
+  pointLabelAt = now;
+  const g = vrGazeTarget();
+  const c = cam.unproject(cam.width / 2, cam.height / 2);
+  const dir = c ? altAz(c, cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
+  const compass = dir ? `${["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((dir.az % 360) + 360) % 360 / 45) % 8]} · ${Math.round(dir.alt)}° up` : "";
+  $<HTMLElement>("#pointbar-text").textContent = g ? `${g.title} · ${compass}` : compass || "Hold your phone up to the sky";
+}
+
 // no motion sensors (a computer): drag to look around
 vrLayer.addEventListener("pointermove", (e) => {
   if (!vr || tracker.live || !(e.buttons & 1)) return;
@@ -1965,6 +2022,8 @@ function startGame(game: string): void {
   if (game === "birthday") { togglePanel(playBtn, birthPanel, true); renderBirth(); return; }
   if (game === "meteors") { togglePanel(playBtn, meteorPanel, true); renderMeteors(); return; }
   if (game === "maker") { startMaker(); return; }
+  if (game === "point") { void startPointing(); return; }
+  if (game === "calendar") { togglePanel(playBtn, calPanel, true); renderCalendar($<HTMLElement>("#cal-list"), "all", 40); return; }
   if (game === "hunt") { endQuiz(); startHunt(); return; }
   startQuiz(game as QuizGame);
 }
@@ -2013,6 +2072,97 @@ $<HTMLElement>("#birth-out").addEventListener("click", (e) => {
     dirty = true;
   }
 });
+
+// ---------------------------------------------------------------- space calendar
+// Worked out once for the place (in the background), shown on the title page and in Play → Explore.
+const calPanel = $<HTMLElement>("#calpanel");
+pops.push([playBtn, calPanel]);
+let calCache: { key: string; events: SkyEvent[] } | null = null;
+function calEvents(): SkyEvent[] {
+  const o = cam.observer;
+  const key = `${o.latDeg.toFixed(1)},${o.lonDeg.toFixed(1)},${new Date().toDateString()}`;
+  if (calCache?.key !== key) {
+    const from = new Date(); from.setHours(0, 0, 0, 0);
+    calCache = { key, events: skyEvents(from, 366, o.latDeg, o.lonDeg) };
+  }
+  return calCache.events;
+}
+const CAL_ICON: Record<string, string> = { eclipse: "◐", moon: "○", planet: "♃", meeting: "☌", meteor: "☄", season: "☀" };
+const CAL_NAME: Record<string, string> = { eclipse: "Eclipse", moon: "Moon", planet: "Planet", meeting: "Close meeting", meteor: "Meteors", season: "Season" };
+function renderCalendar(list: HTMLElement, filter: string, limit: number): number {
+  const all = calEvents().filter((e) => filter === "all" ? e.kind !== "moon" || /Full|New/.test(e.title) : e.kind === filter);
+  const shown = all.slice(0, limit);
+  let month = "";
+  list.innerHTML = shown.map((e) => {
+    const m = e.date.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    const head = m !== month ? `<li class="cal-month">${m}</li>` : "";
+    month = m;
+    const days = Math.round((new Date(e.date).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400e3);
+    const soon = days === 0 ? "Today" : days === 1 ? "Tomorrow" : days < 8 ? `In ${days} days` : "";
+    return `${head}<li class="cal-item cal-${e.kind}${e.visible === false ? " cal-away" : ""}">
+<div class="cal-date"><b>${e.date.getDate()}</b><span>${e.date.toLocaleDateString("en-GB", { weekday: "short" })}</span></div>
+<div class="cal-body"><span class="cal-tag"><i aria-hidden="true">${CAL_ICON[e.kind]}</i>${CAL_NAME[e.kind]}${soon ? ` · <em>${soon}</em>` : ""}</span><b>${esc(e.title)}</b><span class="cal-detail">${esc(e.detail)}</span>
+<span class="cal-actions"><button data-cal-see="${e.id}">See it in the sky</button><button data-cal-ics="${e.id}">Add to calendar</button></span></div></li>`;
+  }).join("") || `<li class="cal-wait">Nothing of this kind in the next year.</li>`;
+  return all.length;
+}
+function seeEvent(id: string): void {
+  const e = calEvents().find((x) => x.id === id);
+  if (!e) return;
+  if (intro.open) intro.hide();
+  togglePanel(playBtn, calPanel, false);
+  tours.stop(); stopMeteors(); stopMaker();
+  // show it at a time it can be seen: meteors after midnight, Mercury and Venus in twilight, the rest at the moment itself
+  const d = new Date(e.date);
+  if (e.kind === "meteor") { d.setDate(d.getDate() + 1); d.setHours(2, 0, 0, 0); }
+  else if (/morning sky/.test(e.title)) d.setHours(5, 30, 0, 0);
+  else if (/evening sky/.test(e.title)) d.setHours(19, 0, 0, 0);
+  else if (e.kind === "planet" || (e.kind === "meeting" && d.getHours() > 6 && d.getHours() < 18)) d.setHours(21, 0, 0, 0);
+  cam.observer.date = d; followNow = false; syncWhen();
+  bodies = solarSystem(cam.observer);
+  select(-1);
+  let ra = e.look?.ra, dec = e.look?.dec;
+  const b = e.look?.body ? bodies.find((x) => x.name === e.look!.body) : undefined;
+  if (b) { ra = b.ra; dec = b.dec; }
+  const up = ra !== undefined && dec !== undefined && altAz(radecToVec(ra, dec), cam.observer.latDeg, cam.observer.lonDeg, d).alt > 0;
+  setView(up || ra === undefined ? "horizon" : "planetarium");
+  if (ra !== undefined && dec !== undefined) goTo(ra, dec, settings.view === "horizon" ? 90 : 60);
+  if (b) { selectedBody = b.name; renderDetails(); }
+  if (e.kind === "meteor") { const s = upcomingShowers(new Date(e.date.getTime() - 86400e3)).find((x) => e.id.startsWith(`meteor-${x.shower.id}`)); if (s) watchShower(s.shower, s.peak); }
+  showToastText(`${e.title} · ${d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}${up || ra === undefined ? "" : " · below your horizon then"}`);
+  dirty = true;
+}
+function downloadIcs(id: string): void {
+  const e = calEvents().find((x) => x.id === id);
+  if (!e) return;
+  const url = URL.createObjectURL(new Blob([icsFor(e)], { type: "text/calendar" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = `${e.title.replace(/[^\w ]+/g, "").trim().replace(/ +/g, "-")}.ics`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+for (const list of ["#cal-list", "#lp-cal-list"]) $<HTMLElement>(list).addEventListener("click", (ev) => {
+  const t = ev.target as HTMLElement;
+  const see = t.closest<HTMLElement>("[data-cal-see]"), ics = t.closest<HTMLElement>("[data-cal-ics]");
+  if (see) { ev.stopPropagation(); seeEvent(see.dataset.calSee!); }
+  else if (ics) { ev.stopPropagation(); downloadIcs(ics.dataset.calIcs!); }
+});
+let lpFilter = "all", lpLimit = 10;
+function renderLpCalendar(): void {
+  const total = renderCalendar($<HTMLElement>("#lp-cal-list"), lpFilter, lpLimit);
+  $<HTMLButtonElement>("#lp-cal-more").hidden = total <= lpLimit;
+  $<HTMLElement>("#lp-cal-where").textContent = `Eclipses, planets, meteor showers and the Moon for the next twelve months, worked out for ${placeName()}.`;
+  const next = calEvents().find((e) => e.kind !== "moon");
+  if (next) $<HTMLElement>("#cal-status").textContent = `Next: ${next.title}, ${next.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+}
+document.querySelector(".cal-filters")!.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-cal]");
+  if (!b) return;
+  lpFilter = b.dataset.cal!; lpLimit = 10;
+  document.querySelectorAll<HTMLButtonElement>(".cal-filters button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  renderLpCalendar();
+});
+$<HTMLButtonElement>("#lp-cal-more").addEventListener("click", () => { lpLimit = 400; renderLpCalendar(); });
 
 // ---------------------------------------------------------------- meteor showers
 const meteorPanel = $<HTMLElement>("#meteorpanel");
@@ -2574,6 +2724,7 @@ async function start(): Promise<void> {
   // get both 3D viewers compiling in the background, so the first star or object opens without a wait
   const idle = globalThis.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
   idle(() => { ensureDetailViewer(); idle(() => gallery.prewarm()); });
+  idle(() => renderLpCalendar());
   (window as unknown as { starmap: unknown }).starmap = {
     cam, select, search: (q: string) => search(q, cat!, names),
     get selected() { return selected; }, get gmax() { return Math.max(cat?.gmax ?? 0, ...[...loadedTiles.values()].map((t) => t.entry.gmax)); },
@@ -2595,11 +2746,32 @@ async function start(): Promise<void> {
       tracker.up = [0, 0, 1];
       tracker.live = true;
     },
+    get pointing() { return pointing ? { label: $<HTMLElement>("#pointbar-text").textContent, roll: cam.roll } : null; },
     get vr() { return vr ? { locked: vr.locked?.title ?? null, stop: vr.tour ? vr.tour.i : null, phase: vr.tour?.phase ?? null } : null; },
   };
   dirty = true;
 }
 if (hasGl) start();
+
+// Install as an app: Chrome and Edge offer a prompt; on iPhone it's Share → Add to Home Screen.
+{
+  const btn = $<HTMLButtonElement>("#lp-install");
+  const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !/CriOS|FxiOS/.test(navigator.userAgent);
+  let prompt: (Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }) | null = null;
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); prompt = e as typeof prompt; btn.hidden = standalone; });
+  addEventListener("appinstalled", () => { btn.hidden = true; prompt = null; showToastText("Starloom is installed: find it on your home screen."); });
+  if (ios && !standalone) btn.hidden = false;
+  btn.addEventListener("click", async () => {
+    if (prompt) { await prompt.prompt(); const r = await prompt.userChoice.catch(() => null); if (r?.outcome === "accepted") btn.hidden = true; prompt = null; return; }
+    if (ios) showToastText("Tap the Share button, then “Add to Home Screen”.");
+  });
+}
+// Shortcuts and links straight into a game or the calendar (?play=daily, ?play=calendar…)
+{
+  const play = new URLSearchParams(location.search).get("play");
+  if (play && /^[a-z]+$/.test(play)) void dataReady.then(() => { if (intro.open) intro.hide(); startGame(play); });
+}
 
 // Offline use at dark sites: cache the site and its data after the first visit.
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {

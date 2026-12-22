@@ -1,9 +1,13 @@
 // Starloom offline use: always try the network first (so new star data shows up),
 // keep a copy of everything, and fall back to that copy when there is no signal.
-const CACHE = "starmap-v1";
+const CACHE = "starloom-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+// drop caches from older versions of the site
+self.addEventListener("activate", (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
