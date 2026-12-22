@@ -214,6 +214,10 @@ export class Gallery {
 ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}`;
     if (f.kind !== "simulation") void this.showPhoto(f);
     if (!webgl2Available()) { this.viewerBox.querySelector(".ov-hint")!.textContent = "3D needs WebGL 2, which this browser lacks."; return; }
+    if (this.viewer?.lost) { // the browser took its context away: start again on fresh canvases
+      this.viewer.dispose(); this.viewer = null;
+      for (const c of this.el.querySelectorAll(".ov-gl, .ov-labels")) c.replaceWith(c.cloneNode());
+    }
     if (!this.viewer) {
       try {
         this.viewer = new ModelViewer(this.el.querySelector(".ov-gl")!, { interactive: true, labels: this.el.querySelector<HTMLCanvasElement>(".ov-labels"), red: this.isRed() });
