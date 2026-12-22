@@ -260,12 +260,12 @@
   <div class="pop" id="placepanel" hidden>
     <h3>Where and when</h3>
     <select id="city" aria-label="Place">
-      <option value="12.9165,79.1325">Vellore</option>
-      <option value="13.0827,80.2707">Chennai</option>
-      <option value="12.9716,77.5946">Bengaluru</option>
-      <option value="28.6139,77.2090">Delhi</option>
-      <option value="19.0760,72.8777">Mumbai</option>
       <option value="geo">Use my location</option>
+      <optgroup label="India"><option value="12.9165,79.1325">Vellore</option><option value="23.0225,72.5714">Ahmedabad</option><option value="12.9716,77.5946">Bengaluru</option><option value="23.2599,77.4126">Bhopal</option><option value="13.0827,80.2707">Chennai</option><option value="28.6139,77.2090">Delhi</option><option value="26.1445,91.7362">Guwahati</option><option value="17.3850,78.4867">Hyderabad</option><option value="26.9124,75.7873">Jaipur</option><option value="9.9312,76.2673">Kochi</option><option value="22.5726,88.3639">Kolkata</option><option value="34.1526,77.5771">Leh</option><option value="26.8467,80.9462">Lucknow</option><option value="19.0760,72.8777">Mumbai</option><option value="18.5204,73.8567">Pune</option></optgroup>
+      <optgroup label="Asia and the Pacific"><option value="-36.8509,174.7645">Auckland</option><option value="13.7563,100.5018">Bangkok</option><option value="39.9042,116.4074">Beijing</option><option value="6.9271,79.8612">Colombo</option><option value="23.8103,90.4125">Dhaka</option><option value="25.2048,55.2708">Dubai</option><option value="-6.2088,106.8456">Jakarta</option><option value="27.7172,85.3240">Kathmandu</option><option value="37.5665,126.9780">Seoul</option><option value="1.3521,103.8198">Singapore</option><option value="-33.8688,151.2093">Sydney</option><option value="35.6762,139.6503">Tokyo</option></optgroup>
+      <optgroup label="Europe"><option value="37.9838,23.7275">Athens</option><option value="52.5200,13.4050">Berlin</option><option value="41.0082,28.9784">Istanbul</option><option value="51.5074,-0.1278">London</option><option value="40.4168,-3.7038">Madrid</option><option value="48.8566,2.3522">Paris</option><option value="64.1466,-21.9426">Reykjavik</option><option value="41.9028,12.4964">Rome</option></optgroup>
+      <optgroup label="Africa"><option value="30.0444,31.2357">Cairo</option><option value="-33.9249,18.4241">Cape Town</option><option value="6.5244,3.3792">Lagos</option><option value="-1.2921,36.8219">Nairobi</option></optgroup>
+      <optgroup label="The Americas"><option value="4.7110,-74.0721">Bogotá</option><option value="-34.6037,-58.3816">Buenos Aires</option><option value="41.8781,-87.6298">Chicago</option><option value="34.0522,-118.2437">Los Angeles</option><option value="19.4326,-99.1332">Mexico City</option><option value="40.7128,-74.0060">New York</option><option value="37.7749,-122.4194">San Francisco</option><option value="-23.5505,-46.6333">São Paulo</option><option value="43.6532,-79.3832">Toronto</option></optgroup>
     </select>
     <input id="when" type="datetime-local" aria-label="Date and time" />
     <div class="row2"><button id="now">Now</button><button id="tonight" title="Tonight at 9 pm">Tonight 9 pm</button></div>
@@ -347,17 +347,19 @@
       <label class="narr-row narr-check"><input type="checkbox" id="narr-amb"> Space ambience and chimes</label>
       <button class="narr-test" id="narr-test">▶ Hear a sample</button>
     </details>
-    <button class="vr-open" id="vr-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h13A2.5 2.5 0 0 1 21 8.5v6a2.5 2.5 0 0 1-2.5 2.5h-3.2l-1.8-2.4a1.9 1.9 0 0 0-3 0L8.7 17H5.5A2.5 2.5 0 0 1 3 14.5z"/><circle cx="8" cy="11.5" r="1.6"/><circle cx="16" cy="11.5" r="1.6"/></svg><span><b>Phone VR</b><span>Slide your phone into a VR box and stand inside the sky</span></span></button>
+    <button class="vr-open" id="vr-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h13A2.5 2.5 0 0 1 21 8.5v6a2.5 2.5 0 0 1-2.5 2.5h-3.2l-1.8-2.4a1.9 1.9 0 0 0-3 0L8.7 17H5.5A2.5 2.5 0 0 1 3 14.5z"/><circle cx="8" cy="11.5" r="1.6"/><circle cx="16" cy="11.5" r="1.6"/></svg><span><b>Virtual reality</b><span>With a VR headset, or your phone in a VR box</span></span></button>
   </div>
 
   <div class="pop" id="vrsheet" hidden role="dialog" aria-labelledby="vr-title">
-    <h3 id="vr-title">Phone VR</h3>
+    <h3 id="vr-title">Virtual reality</h3>
+    <div class="vr-headset" id="vr-headset" hidden><p>A VR headset is ready. Stand under a full dome of stars, point at one to learn its name, and use the thumbstick to move through the night.</p><button class="intro-launch" id="vr-xr">Enter with the headset <span aria-hidden="true">→</span></button></div>
     <p class="vr-intro">For a phone in a VR box (the kind you slide your phone into). The sky turns as you move your head. Look at a star for a moment to learn about it.</p>
     <p class="pp-label">What to see</p>
     <div class="vr-modes" id="vr-modes"></div>
     <p class="pp-label">Fit your headset</p>
     <div class="vr-fit">
       <label>Eye distance <span><button data-vr="eye" data-d="-1" aria-label="Closer">−</button><output id="vr-eye">63 mm</output><button data-vr="eye" data-d="1" aria-label="Wider">+</button></span></label>
+      <label>Lens correction <span><button data-vr="lens" data-d="-1" aria-label="Less">−</button><output id="vr-lens">Medium</output><button data-vr="lens" data-d="1" aria-label="More">+</button></span></label>
       <label>Field of view <span><button data-vr="fov" data-d="-5" aria-label="Narrower">−</button><output id="vr-fov">85°</output><button data-vr="fov" data-d="5" aria-label="Wider">+</button></span></label>
     </div>
     <p class="vr-note" id="vr-note"></p>
@@ -382,6 +384,7 @@
 
   <div id="vr" hidden>
     <canvas id="vr-canvas"></canvas>
+    <canvas id="vr-lens-canvas" hidden></canvas>
     <div class="vr-rotate">Turn your phone sideways, then slide it into the headset</div>
     <button id="vr-exit">Exit VR</button>
   </div>

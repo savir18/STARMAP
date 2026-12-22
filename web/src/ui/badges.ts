@@ -17,6 +17,7 @@ const GLYPH: Record<string, string> = {
   satellites: '<circle cx="12" cy="12" r="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-35 12 12)"/><circle cx="19.6" cy="6" r="1.4" fill="currentColor"/>',
   planets: '<circle cx="5" cy="12" r="2.6"/><path d="M10 5.5a10 10 0 0 1 0 13M15 3.5a14 14 0 0 1 0 17"/><circle cx="11.7" cy="9.5" r="1.3"/><circle cx="17" cy="15.5" r="1.7"/>',
   depth: '<circle cx="4" cy="12" r="1.8" fill="currentColor"/><path d="M5.5 11.4 11 6M5.6 12 20 9M5.5 12.8 15 18.5" stroke-dasharray="1.6 1.8"/><path d="M11.4 6 20 9l-5 9.5z"/>',
+  vr: '<path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-3.5l-1.8-2.4a2.1 2.1 0 0 0-3.4 0L8.500 17H5a2 2 0 0 1-2-2z"/><path d="M12 1.500v3M7 2.500l1 2.200M17 2.500l-1 2.200"/>',
   scale: '<circle cx="12" cy="12" r="2"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9" stroke-dasharray="2 2"/>',
   meteor: '<circle cx="16.5" cy="7.5" r="2.5"/><path d="M14.7 9.3L4 20M12.5 7L6 13.5M17 12l-6.5 6.5"/>',
 };
