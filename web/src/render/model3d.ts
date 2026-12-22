@@ -556,6 +556,9 @@ export class ModelViewer {
     this.photo = null;
   }
 
+  /** The browser took this viewer's WebGL context away: it can't draw any more and must be made again. */
+  get lost(): boolean { return this.gl.isContextLost(); }
+
   start(): void {
     if (this.raf) return;
     const loop = () => { this.raf = requestAnimationFrame(loop); this.draw(); };
