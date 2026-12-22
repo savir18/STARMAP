@@ -10,7 +10,7 @@ export function drawSpaceOverlay(ctx: CanvasRenderingContext2D, cam: SpaceCamera
   const ink = (a: number) => (red ? `rgba(230,60,60,${a})` : `rgba(150,180,240,${a})`);
   ctx.font = "11px 'Inter', system-ui, sans-serif";
   for (let r = 10; r <= 50; r += 10) {
-    ctx.strokeStyle = ink(r === 50 ? 0.4 : 0.2);
+    ctx.strokeStyle = ink(r === 50 ? 0.42 : 0.17);
     ctx.lineWidth = 1;
     ctx.beginPath();
     let started = false;
@@ -24,6 +24,23 @@ export function drawSpaceOverlay(ctx: CanvasRenderingContext2D, cam: SpaceCamera
     const lp = cam.project([0, -r, 0]);
     if (lp) { ctx.fillStyle = ink(0.7); ctx.fillText(`${r} pc · ${Math.round(r * 3.26)} ly`, lp.x + 4, lp.y - 4); }
   }
+  // stems: a thin line from the best-known stars down (or up) to the plane, so the eye can read their height
+  if (near && warp < 0.03) {
+    ctx.lineWidth = 1;
+    const e = cam.eye();
+    for (let i = 0; i < near.count; i++) {
+      const x = near.xyz[3 * i], y = near.xyz[3 * i + 1], z = near.xyz[3 * i + 2];
+      if (i !== selected && (Math.abs(z) < 1 || !nameOf(i) || Math.hypot(x - cam.target[0], y - cam.target[1]) > 28 || Math.abs(z) > 26 || apparentMagFrom(near.absmag[i], Math.hypot(x - e[0], y - e[1], z - e[2])) > 3.4)) continue;
+      const p = cam.project([x, y, z]), q = cam.project([x, y, 0]);
+      if (!p || !q) continue;
+      const g = ctx.createLinearGradient(p.x, p.y, q.x, q.y);
+      g.addColorStop(0, ink(i === selected ? 0.9 : 0.42)); g.addColorStop(1, ink(i === selected ? 0.4 : 0.08));
+      ctx.strokeStyle = g;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+      ctx.fillStyle = ink(i === selected ? 0.8 : 0.3);
+      ctx.beginPath(); ctx.ellipse(q.x, q.y, 2.6, 1.3, 0, 0, 2 * Math.PI); ctx.fill();
+    }
+  }
   const a = cam.project([52, 0, 0]), b = cam.project([62, 0, 0]);
   if (a && b) {
     ctx.strokeStyle = ink(0.7);
@@ -34,7 +51,10 @@ export function drawSpaceOverlay(ctx: CanvasRenderingContext2D, cam: SpaceCamera
   const sun = cam.project([0, 0, 0]);
   if (sun) {
     ctx.fillStyle = red ? "rgba(255,80,80,1)" : "#ffd36a";
-    ctx.beginPath(); ctx.arc(sun.x, sun.y, 5, 0, 2 * Math.PI); ctx.fill();
+    const g = ctx.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, 22);
+    g.addColorStop(0, red ? "rgba(255,150,150,1)" : "rgba(255,250,225,1)"); g.addColorStop(0.2, red ? "rgba(255,80,80,.9)" : "rgba(255,211,106,.95)"); g.addColorStop(0.5, red ? "rgba(255,80,80,.2)" : "rgba(255,190,80,.22)"); g.addColorStop(1, "rgba(255,180,60,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sun.x, sun.y, 22, 0, 2 * Math.PI); ctx.fill();
+    ctx.fillStyle = red ? "rgba(255,80,80,1)" : "#ffd36a";
     ctx.font = "600 12px 'Inter', system-ui, sans-serif";
     ctx.fillText("Sun", sun.x + 8, sun.y - 6);
   }

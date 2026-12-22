@@ -1,10 +1,11 @@
 // The space calendar: what happens in the sky over the coming months, worked out with
 // astronomy-engine (MIT): eclipses, Moon phases, seasons, oppositions, the best evenings for
 // Mercury and Venus, close meetings of planets and the Moon, and meteor-shower peaks.
+import { dateLocale } from "../i18n/i18n";
 import {
   AngleFromSun, Body, Equator, Horizon, Illumination, NextGlobalSolarEclipse, NextLocalSolarEclipse, NextLunarEclipse,
   NextMoonQuarter, Observer as AeObserver, SearchGlobalSolarEclipse, SearchLocalSolarEclipse, SearchLunarEclipse,
-  SearchMaxElongation, SearchMoonQuarter, SearchRelativeLongitude, Seasons,
+  SearchAltitude, SearchMaxElongation, SearchMoonQuarter, SearchRelativeLongitude, Seasons,
 } from "astronomy-engine";
 import { SHOWERS } from "../ui/fun";
 
@@ -31,7 +32,38 @@ function sep(ra1: number, dec1: number, ra2: number, dec2: number): number {
   const c = Math.sin(dec1 * r) * Math.sin(dec2 * r) + Math.cos(dec1 * r) * Math.cos(dec2 * r) * Math.cos((ra1 - ra2) * r);
   return Math.acos(Math.min(1, Math.max(-1, c))) / r;
 }
-const fmtTime = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const fmtTime = (d: Date) => d.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * "Planet parades": stretches of days when four or five of the bright planets are up together in a dark sky.
+ * Checked at the end of evening twilight and before dawn (Sun 8 degrees down), every third day.
+ */
+export function lineUps(from: Date, days: number, latDeg: number, lonDeg: number): SkyEvent[] {
+  const obs = new AeObserver(latDeg, lonDeg, 0), out: SkyEvent[] = [];
+  for (const when of ["evening", "morning"] as const) {
+    let run: { d: Date; up: { name: string; az: number; alt: number }[] }[] = [];
+    const flush = () => {
+      if (run.length >= 2) {
+        const best = run.reduce((a, b) => (b.up.length > a.up.length || (b.up.length === a.up.length && Math.min(...b.up.map((p) => p.alt)) > Math.min(...a.up.map((p) => p.alt))) ? b : a));
+        const names = [...best.up].sort((a, b) => a.az - b.az).map((p) => p.name), lo = Math.min(...best.up.map((p) => p.az)), hi = Math.max(...best.up.map((p) => p.az));
+        const day = (d: Date) => d.toLocaleDateString(dateLocale(), { day: "numeric", month: "long" });
+        out.push({ id: `lineup-${when}-${best.d.toISOString().slice(0, 10)}`, date: best.d, kind: "meeting", title: `${names.length === 5 ? "Five" : "Four"} planets line up in the ${when} sky`,
+          detail: `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} are all up together, spread along a line across ${hi - lo > 100 ? "much of" : "part of"} the sky. Look about 40 minutes ${when === "evening" ? "after sunset" : "before sunrise"}, from about ${day(run[0].d)} to ${day(run[run.length - 1].d)}.`,
+          look: { body: best.up.reduce((a, b) => (b.alt > a.alt ? b : a)).name } });
+      }
+      run = [];
+    };
+    for (let k = 0; k < days; k += 3) {
+      const start = new Date(from.getTime() + k * DAY);
+      const t = SearchAltitude(Body.Sun, obs, when === "evening" ? -1 : 1, start, 1.2, -8);
+      if (!t) { flush(); continue; }
+      const up = PLANETS.map(([name, b]) => { const e = Equator(b, t, obs, true, true), h = Horizon(t, obs, e.ra, e.dec, "normal"); return { name, az: h.azimuth, alt: h.altitude }; }).filter((p) => p.alt > 5);
+      if (up.length >= 4) run.push({ d: t.date, up }); else flush();
+    }
+    flush();
+  }
+  return out;
+}
 
 /** Everything worth knowing about in the sky from `from` for `days` days, seen from lat/lon, in date order. */
 export function skyEvents(from: Date, days: number, latDeg: number, lonDeg: number): SkyEvent[] {
@@ -148,6 +180,8 @@ export function skyEvents(from: Date, days: number, latDeg: number, lonDeg: numb
       prev2 = prev; prev = s; prevT = d;
     }
   }
+
+  out.push(...lineUps(from, days, latDeg, lonDeg).filter((e) => inRange(e.date)));
 
   // Meteor shower peaks
   for (const s of SHOWERS) for (const y of [from.getFullYear(), from.getFullYear() + 1]) {

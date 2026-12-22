@@ -150,6 +150,10 @@ export const BADGES: Badge[] = [
   { id: "birthday", name: "Born under a star", how: "Find your birthday star" },
   { id: "meteor", name: "Shooting star", how: "Watch a meteor shower" },
   { id: "maker", name: "Star maker", how: "Make and save your own constellation" },
+  { id: "satellites", name: "Orbit watcher", how: "Open the satellites around Earth" },
+  { id: "planets", name: "World hunter", how: "Visit another star's planets" },
+  { id: "depth", name: "Depth finder", how: "See a constellation from the side" },
+  { id: "vr", name: "Stargazer in VR", how: "Stand under the stars with a VR headset" },
   { id: "scale", name: "Cosmic zoom", how: "Zoom out to the edge of the universe" },
 ];
 
@@ -162,6 +166,8 @@ export class Logbook {
     this.got = new Set(read("starmap.badges") ?? []);
     this.tallies = read("starmap.tallies") ?? {};
   }
+  /** Take on progress joined from another device. */
+  adopt(badges: string[], tallies: Record<string, string[]>): void { this.got = new Set(badges); this.tallies = { ...tallies }; }
   has(id: string): boolean { return this.got.has(id); }
   /** Earn a badge; true the first time. */
   unlock(id: string): boolean {

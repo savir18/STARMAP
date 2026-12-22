@@ -41,6 +41,8 @@ export class StarRenderer {
   private skyVao: WebGLVertexArrayObject;
   private su: Record<string, WebGLUniformLocation | null> = {};
   private tex: WebGLTexture | null = null;
+  /** The Milky Way glow, also used behind the 3D view. */
+  get glowTexture(): WebGLTexture | null { return this.tex; }
 
   /** Star-density glow (see pipeline/starmap_data/density.py). */
   setMilkyWay(d: DensityMap): void {

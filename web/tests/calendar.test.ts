@@ -54,3 +54,24 @@ describe("space calendar", () => {
     expect(ics).toMatch(/END:VEVENT\r\nEND:VCALENDAR$/);
   });
 });
+
+import { lineUps } from "../src/astro/calendar";
+describe("planet line-ups", () => {
+  it("finds the evening parade of early 2025 (Venus, Saturn, Jupiter and Mars)", () => {
+    const l = lineUps(new Date("2025-01-01T00:00:00Z"), 60, 28.6, 77.2);
+    const eve = l.find((e) => /evening/.test(e.title));
+    expect(eve).toBeTruthy();
+    for (const p of ["Venus", "Saturn", "Jupiter", "Mars"]) expect(eve!.detail).toContain(p);
+    expect(eve!.kind).toBe("meeting");
+  });
+  it("finds the morning line-up of August 2025 with Mercury", () => {
+    const l = lineUps(new Date("2025-08-05T00:00:00Z"), 30, 28.6, 77.2);
+    const m = l.find((e) => /morning/.test(e.title));
+    expect(m).toBeTruthy();
+    for (const p of ["Mercury", "Venus", "Jupiter", "Saturn"]) expect(m!.detail).toContain(p);
+  });
+  it("finds none when the planets are scattered, and copes near the poles", () => {
+    expect(lineUps(new Date("2025-05-10T00:00:00Z"), 20, 28.6, 77.2)).toEqual([]);
+    expect(() => lineUps(new Date("2025-06-10T00:00:00Z"), 30, 78, 15)).not.toThrow();
+  });
+});

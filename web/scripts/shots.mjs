@@ -1,7 +1,8 @@
 // Headless check: loads the built site, exercises the UI, saves screenshots, fails on console errors.
 // Usage: node scripts/shots.mjs http://localhost:4173 out-dir
 import puppeteer from "puppeteer-core";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { checkPages } from "./page-checks.mjs";
 
 const [url = "http://localhost:4173", out = "shots"] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
@@ -463,6 +464,21 @@ async function run(width, height, prefix) {
   await page.evaluate(() => document.querySelector("#now").click());
   await wait(300);
 
+  // constellations in depth: from Earth, then from the side
+  await page.evaluate(() => window.starmap.openDepth("Ori")); await wait(900);
+  const dp = await page.evaluate(() => { const d = window.starmap.depth, c = window.starmap.spaceCam; return { ...d, eye: Math.hypot(...c.eye()), space: document.body.classList.contains("mode-space") }; });
+  check(`${prefix}: Orion in depth starts at the Sun`, dp.name === "Orion" && dp.stars > 12 && dp.eye < 1 && dp.space, JSON.stringify(dp));
+  await page.screenshot({ path: `${out}/${prefix}-12l-depth-earth.png` });
+  await clickEl("#depth-side"); await page.waitForFunction(() => window.starmap.depth.side === 1, { timeout: 15000 }).catch(() => {});
+  const ds = await page.evaluate(() => ({ side: window.starmap.depth.side, eye: Math.hypot(...window.starmap.spaceCam.eye()), text: document.querySelector("#depth-text").textContent }));
+  check(`${prefix}: from the side, the stars spread out in distance`, ds.side === 1 && ds.eye > 100 && /light-years away/.test(ds.text), JSON.stringify(ds));
+  await page.screenshot({ path: `${out}/${prefix}-12m-depth-side.png` });
+  await clickEl("#depth-exit"); await wait(300);
+  check(`${prefix}: closing it brings the nearby stars back`, await page.evaluate(() => !window.starmap.depth && window.starmap.spaceCam.roll === 0 && window.starmap.spaceCam.dist === 70));
+  await page.evaluate(() => document.querySelector('[data-view="planetarium"]').click()); await wait(400);
+
+  await checkPages(page, { check, wait, out, prefix, url });
+
   // scale of the universe: guided zoom from Earth outwards
   await clickEl("#hunt-btn"); await wait(300);
   await clickEl('[data-game="scale"]');
@@ -602,6 +618,45 @@ check("link #3d opens the 3D view", await page.evaluate(() => document.body.clas
 await page.keyboard.press("?");
 await wait(200);
 check("? opens help", (await page.$eval("#details h2", (h) => h.textContent).catch(() => null)) === "Using Starloom");
+// other languages: the interface changes, dates too, and English comes back
+await page.evaluate(() => localStorage.setItem("starmap.lang", "hi"));
+await page.goto(url, { waitUntil: "load" });
+await page.reload({ waitUntil: "load" });
+await page.waitForFunction(() => document.querySelector('[data-view="map"] span')?.textContent === "आकाश नक्शा", { timeout: 15000 }).catch(() => {});
+check("Hindi: the interface is translated", await page.evaluate(() => document.documentElement.lang === "hi" && document.querySelector('[data-view="map"] span').textContent === "आकाश नक्शा" && document.querySelector("#search").placeholder.includes("तारे")));
+await page.waitForFunction(() => document.querySelectorAll("#lp-cal-list .cal-item").length > 0, { timeout: 15000 }).catch(() => {});
+check("Hindi: text that appears later is translated too", await page.evaluate(() => /[\u0900-\u097f]/.test(document.querySelector("#lp-cal-list .cal-body > b")?.textContent ?? "")));
+await page.screenshot({ path: `${out}/hindi.png` });
+await page.evaluate(() => { const s = document.querySelector("select.lang-pick"); s.value = "en"; s.dispatchEvent(new Event("change")); });
+await page.waitForFunction(() => document.documentElement.lang === "en" && document.querySelector('[data-view="map"] span')?.textContent === "Sky map", { timeout: 15000 }).catch(() => {});
+check("the language picker brings English back", await page.evaluate(() => document.querySelector('[data-view="map"] span').textContent === "Sky map"));
+check("sign-in stays hidden until it is set up", await page.evaluate(() => document.querySelector("#account").hidden));
+
+// a VR headset, played by Meta's emulator (iwer)
+await page.goto(`${url}#planetarium`, { waitUntil: "load" });
+await page.waitForFunction(() => window.starmap?.gmax > 0, { timeout: 20000 });
+check("no headset, no headset button", await page.evaluate(async () => { document.querySelector("#vr-open").click(); await new Promise((r) => setTimeout(r, 600)); return document.querySelector("#vr-headset").hidden; }));
+await page.evaluate(readFileSync(new URL("../node_modules/iwer/build/iwer.min.js", import.meta.url), "utf8"));
+await page.evaluate(() => { const d = new window.IWER.XRDevice(window.IWER.metaQuest3); d.installRuntime({ forceInstall: true }); window.__xr = d; document.querySelector("#vr-open").click(); });
+await page.waitForFunction(() => !document.querySelector("#vr-headset").hidden, { timeout: 5000 }).catch(() => {});
+await page.evaluate(() => document.querySelector("#vr-xr").click());
+await page.waitForFunction(() => window.starmap.headset?.frames > 5, { timeout: 15000 }).catch(() => {});
+check("the headset view draws the stars", await page.evaluate(() => (window.starmap.headset?.stars ?? 0) > 3000 && window.starmap.headset.frames > 5));
+const seen = await page.evaluate(async () => {
+  const names = new Set();
+  for (let y = 0; y < 6.28 && names.size < 3; y += 0.25) for (const p of [0.5, 0.9]) {
+    const [cy, sy, cp, sp] = [Math.cos(y / 2), Math.sin(y / 2), Math.cos(p / 2), Math.sin(p / 2)];
+    for (const h of ["left", "right"]) window.__xr.controllers[h].quaternion.set(cy * sp, sy * cp, -sy * sp, cy * cp);
+    await new Promise((r) => setTimeout(r, 150));
+    if (window.starmap.headset?.shown) names.add(window.starmap.headset.shown);
+  }
+  return [...names];
+});
+check("pointing in the headset names stars", seen.length >= 3, seen.join(", "));
+await page.evaluate(() => window.starmap.endHeadset());
+await page.waitForFunction(() => window.starmap.headset === null, { timeout: 5000 }).catch(() => {});
+check("leaving the headset returns to the map", await page.evaluate(() => window.starmap.headset === null));
+
 await page.goto(`${url}#tonight`, { waitUntil: "networkidle0" });
 await page.waitForFunction(() => navigator.serviceWorker?.controller, { timeout: 10000 }).catch(() => {});
 await page.reload({ waitUntil: "networkidle0" });       // fills the cache through the worker

@@ -7,3 +7,9 @@ node_modules/
 /web/dist/
 /.superpowers/
 /pipeline/data/*.tar.gz
+
+# made at deploy time by scripts/live/fetch-live.mjs
+/web/public/data/satellites.json
+/web/public/data/exoplanets.json
+/web/public/data/news.json
+/web/public/data/launches.json
