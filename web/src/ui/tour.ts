@@ -131,6 +131,8 @@ export class TourPlayer {
   tour: Tour | null = null;
   step = 0;
   playing = false;
+  /** When narration sets the pace, the app moves on when the voice finishes instead of on a timer. */
+  manual = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private onStep: (s: TourStep, i: number, t: Tour) => void, private onEnd: (finished: boolean, t: Tour) => void,
@@ -147,6 +149,8 @@ export class TourPlayer {
   next(): void { if (!this.tour) return; if (this.step >= this.tour.steps.length - 1) { this.stop(true); return; } this.step++; this.show(); }
   back(): void { if (!this.tour || this.step === 0) return; this.step--; this.show(); }
   toggle(): void { this.playing = !this.playing; this.schedule(); }
+  /** Re-arm (or drop) the timer, e.g. after narration is switched on or off. */
+  reschedule(): void { this.schedule(); }
 
   /** End the tour; `finished` when it ran to the last stop rather than being left early. */
   stop(finished = false): void {
@@ -162,7 +166,7 @@ export class TourPlayer {
   }
   private schedule(): void {
     this.clear();
-    if (this.playing && this.tour) this.timer = setTimeout(() => this.next(), this.secondsPerStep * 1000);
+    if (this.playing && this.tour && !this.manual) this.timer = setTimeout(() => this.next(), this.secondsPerStep * 1000);
   }
   private clear(): void { if (this.timer) clearTimeout(this.timer); this.timer = null; }
 }

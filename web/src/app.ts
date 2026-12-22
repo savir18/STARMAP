@@ -37,6 +37,7 @@ import { Glide, Slew, prefersReducedMotion } from "./render/motion";
 import { drawHR } from "./ui/learn";
 import { LESSONS, TOURS, TourPlayer, type Check, type Tour, type TourStep } from "./ui/tour";
 import { lookAt } from "./astro/galactic";
+import { Ambience, Narrator, phrases, saveVoiceSettings, type Phrase } from "./ui/voice";
 import { drawCard, eyeLayout, HeadTracker, loadVrSettings, saveVrSettings, viewFromLook } from "./ui/phonevr";
 import { BADGES, compareQuestion, constellationQuestion, dailyQuestions, daySeed, lightQuestion, Logbook, QuizRun, type CompareKind, type Fig, type Question, type StarFacts } from "./ui/games";
 import { EVENTS } from "./ui/learn";
@@ -1324,23 +1325,58 @@ let tourStep = 0; // bumps on every step, so a slow step that finishes late does
 const cine = $<HTMLElement>("#cine");
 let tourTarget: { ra: number; dec: number } | null = null;
 let lastSpot = "";
-let narrate = false;
-const canSpeak = typeof speechSynthesis !== "undefined";
+// Narration: phrase by phrase with pauses, the caption following along, the tour moving on when the voice finishes.
+const narrator = new Narrator();
+const ambience = new Ambience();
+const canSpeak = narrator.can;
+let narrate = canSpeak && narrator.settings.on;
 const voiceBtn = $<HTMLButtonElement>("#tour-voice");
 voiceBtn.hidden = !canSpeak;
+voiceBtn.setAttribute("aria-pressed", String(narrate));
+let stepPhrases: Phrase[] = [];
+let afterVoice: ReturnType<typeof setTimeout> | null = null;
 voiceBtn.addEventListener("click", () => {
   narrate = !narrate;
+  narrator.settings.on = narrate;
+  saveVoiceSettings(narrator.settings);
   voiceBtn.setAttribute("aria-pressed", String(narrate));
-  if (!narrate) speechSynthesis.cancel();
+  tours.manual = narrate;
+  if (!narrate) { narrator.stop(); markPhrase(-1); tours.reschedule(); }
   else if (tours.tour) speakStep();
 });
+/** Estimated reading time of the stop at the chosen speed, for the progress bar. */
+const phraseSeconds = (ps: Phrase[]) => ps.reduce((t, p) => t + p.text.length / (14.5 * p.rate * narrator.settings.speed) + p.pause / 1000, 0) + 1.3;
+function markPhrase(i: number): void {
+  document.querySelectorAll<HTMLElement>("#tour-text [data-p]").forEach((el) => el.classList.toggle("now", Number(el.dataset.p) === i));
+}
 function speakStep(): void {
+  if (afterVoice) { clearTimeout(afterVoice); afterVoice = null; }
   if (!narrate || !canSpeak || !tours.tour) return;
-  const st = tours.tour.steps[tours.step];
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(`${st.title}. ${st.text}`);
-  u.rate = 0.98;
-  speechSynthesis.speak(u);
+  const mine = tourStep, st = tours.tour.steps[tours.step];
+  stepPhrases = phrases(st.title, st.text);
+  // the first stop opens with the tour's name, as a presenter would
+  const lead = tours.step === 0 ? phrases(tours.tour.title, "").map((p) => ({ ...p, pause: 900, rate: 0.92 })) : [];
+  restartProgress(phraseSeconds([...lead, ...stepPhrases]));
+  ambience.duck(true);
+  narrator.say([...lead, ...stepPhrases], (i) => markPhrase(i - lead.length), () => {
+    ambience.duck(false);
+    markPhrase(-1);
+    // a breath after the last word, then on to the next stop
+    afterVoice = setTimeout(() => { if (mine === tourStep && tours.playing && tours.tour) tours.next(); }, 1300);
+  });
+}
+function renderTourText(text: string): void {
+  // one span per spoken phrase (after the title), so the caption can follow the voice
+  const el = $<HTMLElement>("#tour-text");
+  const ps = phrases("", text);
+  if (!narrate || ps.length < 2) { el.textContent = text; return; }
+  el.textContent = "";
+  ps.forEach((p, k) => {
+    const s = document.createElement("span");
+    s.dataset.p = String(k + 1); // phrase 0 is the title
+    s.textContent = p.shown + (k < ps.length - 1 ? " " : "");
+    el.appendChild(s);
+  });
 }
 function restartProgress(seconds: number): void {
   const bar = $<HTMLElement>(".tour-progress i");
@@ -1373,16 +1409,19 @@ const tours = new TourPlayer(async (step, i, t) => {
   const mine = ++tourStep;
   if (!document.body.classList.contains("touring")) showTitleCard(t.title, t.blurb);
   document.body.classList.add("touring");
-  // narration reads at about 2.6 words a second: give each stop time to finish
-  tours.secondsPerStep = narrate ? Math.max(9, (step.title + " " + step.text).split(/\s+/).length / 2.6 + 2.5) : 9;
-  restartProgress(tours.secondsPerStep);
-  speakStep();
+  tours.manual = narrate;
+  tours.secondsPerStep = 9;
+  if (narrate) {
+    if (i > 0) ambience.chime();
+    if (narrator.settings.ambience) ambience.start();
+    speakStep();
+  } else restartProgress(tours.secondsPerStep);
   tourTarget = null;
   tourCard.hidden = false;
   $<HTMLElement>("#tour-name").textContent = t.title;
   $<HTMLElement>("#tour-count").textContent = `${i + 1} of ${t.steps.length}`;
   $<HTMLElement>("#tour-title").textContent = step.title;
-  $<HTMLElement>("#tour-text").textContent = step.text;
+  renderTourText(step.text);
   $<HTMLElement>("#tour-dots").innerHTML = t.steps.map((_, k) => `<i class="${k === i ? "on" : k < i ? "past" : ""}"></i>`).join("");
   $<HTMLButtonElement>("#tour-next").textContent = i === t.steps.length - 1 ? "Finish" : "Next ▶";
   $<HTMLButtonElement>("#tour-back").disabled = i === 0;
@@ -1434,13 +1473,43 @@ const tours = new TourPlayer(async (step, i, t) => {
   document.body.classList.remove("touring");
   cine.classList.remove("titled", "spot");
   lastSpot = "";
-  if (canSpeak) speechSynthesis.cancel();
+  narrator.stop();
+  ambience.stop();
+  if (afterVoice) { clearTimeout(afterVoice); afterVoice = null; }
 });
 function syncTourPlay(): void {
   const b = $<HTMLButtonElement>("#tour-play");
   b.textContent = tours.playing ? "❚❚" : "▶";
   b.setAttribute("aria-label", tours.playing ? "Pause" : "Play");
 }
+// narration settings: voice, speed, ambience, and a sample
+function renderNarration(): void {
+  const sel = $<HTMLSelectElement>("#narr-voice");
+  const list = narrator.list();
+  const cur = narrator.voice();
+  sel.innerHTML = list.slice(0, 40).map((v, k) => `<option value="${v.voiceURI.replace(/"/g, "&quot;")}"${v === cur ? " selected" : ""}>${v.name.replace(/[<>&]/g, "")} · ${v.lang}${k === 0 ? " (best here)" : ""}</option>`).join("");
+  $<HTMLElement>("#narr").hidden = !canSpeak || !list.length;
+  $<HTMLInputElement>("#narr-speed").value = String(narrator.settings.speed);
+  $<HTMLElement>("#narr-speed-out").textContent = `${narrator.settings.speed.toFixed(2)}×`;
+  $<HTMLInputElement>("#narr-amb").checked = narrator.settings.ambience;
+}
+$<HTMLSelectElement>("#narr-voice").addEventListener("change", (e) => { narrator.settings.voice = (e.target as HTMLSelectElement).value; saveVoiceSettings(narrator.settings); });
+$<HTMLInputElement>("#narr-speed").addEventListener("input", (e) => {
+  narrator.settings.speed = Number((e.target as HTMLInputElement).value);
+  $<HTMLElement>("#narr-speed-out").textContent = `${narrator.settings.speed.toFixed(2)}×`;
+  saveVoiceSettings(narrator.settings);
+});
+$<HTMLInputElement>("#narr-amb").addEventListener("change", (e) => {
+  narrator.settings.ambience = (e.target as HTMLInputElement).checked;
+  saveVoiceSettings(narrator.settings);
+  if (!narrator.settings.ambience) ambience.stop(); else if (tours.tour && narrate) ambience.start();
+});
+$<HTMLButtonElement>("#narr-test").addEventListener("click", () => {
+  if (narrator.settings.ambience) ambience.chime();
+  narrator.say(phrases("Betelgeuse", "A red supergiant in Orion, about 550 light-years away. If it sat where the Sun is, it would swallow Mars!"));
+});
+toursBtn.addEventListener("click", () => renderNarration());
+if (canSpeak) speechSynthesis.addEventListener?.("voiceschanged", () => { if (!toursPanel.hidden) renderNarration(); });
 $<HTMLElement>("#tour-list").innerHTML = TOURS.map((t) =>
   `<button class="tour-item" data-tour="${t.id}"><b>${t.title}</b><span>${t.blurb} · ${t.steps.length} stops</span></button>`).join("");
 $<HTMLElement>("#tour-list").addEventListener("click", (e) => {
@@ -1494,20 +1563,13 @@ document.addEventListener("fullscreenchange", () => { if (vr && !document.fullsc
 
 function vrSay(text: string, onEnd?: () => void): void {
   if (!canSpeak) { if (onEnd) setTimeout(onEnd, Math.max(4000, text.length * 65)); return; }
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.rate = 0.97;
-  let done = false;
-  const end = () => { if (!done) { done = true; onEnd?.(); } };
-  u.onend = end; u.onerror = end;
-  speechSynthesis.speak(u);
-  if (onEnd) setTimeout(end, Math.max(6000, text.length * 90)); // some phones never report the end
+  narrator.say(phrases("", text), undefined, onEnd);
 }
 
 async function enterVr(mode: string): Promise<void> {
   if (!cat || vr) return;
   // started straight from the tap: speech, full screen and the sensor question all need one
-  if (canSpeak) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); }
+  narrator.unlock();
   const fs = document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
   const allowed = await HeadTracker.permission();
   await fs;
@@ -1538,7 +1600,7 @@ function exitVr(): void {
   if (!vr) return;
   const prev = vr.prev;
   tracker.stop();
-  if (canSpeak) speechSynthesis.cancel();
+  narrator.stop();
   vr = null;
   cam.perspective = false;
   cam.roll = 0;
@@ -1740,6 +1802,12 @@ $<HTMLButtonElement>("#tour-next").addEventListener("click", () => tours.next())
 $<HTMLButtonElement>("#tour-back").addEventListener("click", () => tours.back());
 $<HTMLButtonElement>("#tour-play").addEventListener("click", () => {
   tours.toggle(); syncTourPlay();
+  if (narrate) {
+    if (afterVoice) { clearTimeout(afterVoice); afterVoice = null; }
+    if (!tours.playing) narrator.pause();
+    else if (narrator.speaking) narrator.resume();
+    else tours.next(); // the stop had already been read out: carry on
+  }
   $<HTMLElement>(".tour-progress i").style.animationPlayState = tours.playing ? "running" : "paused";
 });
 $<HTMLButtonElement>("#tour-exit").addEventListener("click", () => tours.stop());
