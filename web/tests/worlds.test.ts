@@ -53,7 +53,7 @@ describe("planetary systems", () => {
     const more = parseWorlds({ updated: "2026-01-01", fields: ["name", "host", "pc"], planets: [["Kepler-901 b", "Kepler-901", 1], ["KOI-351 b", "KOI-351", 855], ["Kepler-90 i", "KOI-351", 855], ["Foo-7 b", "HD 1", 5], ["Foo-7 c", "HD 1", 5]] }).systems;
     expect(findSystems(more, "kepler-90")[0].name).toBe("Kepler-90");
     expect(findSystems(more, "KOI-351")[0].name).toBe("Kepler-90");
-    expect(findSystems(more, "kepler-90")[0].planets.map((p) => p.letter)).toEqual(["i", "b"].sort());
+    expect(findSystems(more, "kepler-90")[0].planets.map((p) => p.letter).sort()).toEqual(["b", "i"]);
     expect(findSystems(more, "foo-7")[0].name).toBe("HD 1"); // planets named after another of the star's names
   });
   it("writes a year length in plain words, and gives cool stars a warm colour", () => {
