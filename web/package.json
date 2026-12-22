@@ -7,7 +7,7 @@
     "predev": "node scripts/ensure-data.mjs",
     "dev": "vite",
     "prebuild": "node scripts/ensure-data.mjs",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/offline-list.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "sample-data": "node scripts/live/sample.mjs",

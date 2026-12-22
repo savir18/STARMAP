@@ -176,6 +176,7 @@ export const BADGES: Badge[] = [
   { id: "night", name: "Dark adapted", how: "Switch on the red night light", group: "sky" },
   { id: "sharer", name: "Postcard from space", how: "Share a picture card", group: "sky" },
   { id: "polyglot", name: "Many tongues", how: "Use Starloom in another language", group: "sky" },
+  { id: "offline", name: "Off the grid", how: "Download Starloom for offline use", group: "sky" },
   { id: "vr", name: "Stargazer in VR", how: "Stand under the stars with a VR headset", group: "sky" },
   { id: "hidden", name: "Sharp eyes", how: "Find all three hidden stars on the entry page", group: "sky" },
   { id: "collector", name: "Treasure chest", how: "Earn 25 other badges", group: "sky", rare: true },

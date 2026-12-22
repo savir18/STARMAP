@@ -43,7 +43,9 @@ import { medalSvg } from "./ui/badges";
 import { LESSON_PLANS, worksheetHtml, type LessonPlan } from "./ui/teach";
 import { dateLocale, savedLang, startI18n } from "./i18n/i18n";
 import { setupAccount } from "./account/panel";
+import { setupOffline } from "./ui/offline-panel";
 import { Pages, pageFromHash, type PageName } from "./ui/pages";
+import { CARD_ICONS, HUB_TABS, hubFromHash, type HubTab } from "./ui/hub";
 import { figureShape, shareCard, type ShareCard } from "./ui/sharecard";
 import { describeLength, drawScale, STOPS as SCALE_STOPS, tAt, viewAt } from "./ui/scale";
 import { icsFor, skyEvents, type SkyEvent } from "./astro/calendar";
@@ -1048,6 +1050,7 @@ function setView(v: View): void {
   }
   slew = null; glide.stop(); zoomPending = 0;
   settings.view = v;
+  if (!playPanel.hidden) togglePanel(playBtn, playPanel, false);
   if (location.hash !== hashForView(v)) {
     try { history.replaceState(null, "", hashForView(v)); } catch { /* some hosts do not allow it */ }
   }
@@ -1115,13 +1118,13 @@ function togglePanel(btn: HTMLButtonElement, panel: HTMLElement, open = panel.hi
   for (const [b, p] of pops) if (p !== panel && !p.hidden) { p.hidden = true; b.setAttribute("aria-expanded", "false"); }
   panel.hidden = !open;
   btn.setAttribute("aria-expanded", String(open));
+  syncHub();
   dirty = true;
 }
 const layersBtn = $<HTMLButtonElement>("#layers-btn"), layersPanel = $<HTMLElement>("#layers");
 const timeBtn = $<HTMLButtonElement>("#time-btn"), timePanel = $<HTMLElement>("#timepanel");
 const placeBtn = $<HTMLButtonElement>("#place-btn"), placePanel = $<HTMLElement>("#placepanel");
-const toursBtn = $<HTMLButtonElement>("#tours-btn"), toursPanel = $<HTMLElement>("#tourpanel");
-pops.push([layersBtn, layersPanel], [timeBtn, timePanel], [placeBtn, placePanel], [toursBtn, toursPanel]);
+pops.push([layersBtn, layersPanel], [timeBtn, timePanel], [placeBtn, placePanel]);
 for (const [b, p] of pops) b.addEventListener("click", () => togglePanel(b, p));
 document.addEventListener("pointerdown", (e) => {
   const t = e.target as Node;
@@ -1496,11 +1499,15 @@ addEventListener("resize", resize);
 addEventListener("hashchange", () => {
   const p = pageFromHash(location.hash);
   if (p) { if (intro.open) intro.hide(); void pages.open(p); return; }
-  if (pages.current) pages.close();
+  const tab = hubFromHash(location.hash);
+  if (pages.current) { hubBack = null; pages.close(); }
+  if (tab) { openHub(tab); return; }
+  if (!playPanel.hidden) togglePanel(playBtn, playPanel, false);
   const v = viewFromHash(location.hash); if (v && v !== settings.view) setView(v);
 });
 
 // ---------------------------------------------------------------- full-screen pages: satellites, planetary systems, news
+let hubBack: HubTab | null = null;
 const pages = new Pages({
   data: DATA,
   place: () => ({ lat: cam.observer.latDeg, lon: cam.observer.lonDeg, name: placeName() }),
@@ -1512,10 +1519,10 @@ const pages = new Pages({
     pick.forEach((i, k) => { dir.set(radecToVec(cat!.ra[i], cat!.dec[i]), 3 * k); mag[k] = cat!.g[i]; rgb[k] = cat!.rgb[i]; });
     return { dir, mag, rgb };
   },
-  goTo: (ra, dec, label) => { if (settings.view === "objects" || settings.view === "space") setView("planetarium"); goTo(ra, dec, 25); showToastText(label); },
+  goTo: (ra, dec, label) => { togglePanel(playBtn, playPanel, false); if (settings.view === "objects" || settings.view === "space") setView("planetarium"); goTo(ra, dec, 25); showToastText(label); },
   opened: (p) => earn(p === "news" ? "reader" : p),
   did: (badge, item) => { if (item === undefined) earn(badge); else count(badge, item); },
-  closed: () => { dirty = true; },
+  closed: () => { dirty = true; if (hubBack) { const t = hubBack; hubBack = null; openHub(t); } },
 });
 function openPage(p: PageName): void {
   if (intro.open) intro.hide();
@@ -1719,14 +1726,11 @@ $<HTMLButtonElement>("#narr-test").addEventListener("click", () => {
   if (narrator.settings.ambience) ambience.chime();
   narrator.say(phrases("Betelgeuse", "A red supergiant in Orion, about 550 light-years away. If it sat where the Sun is, it would swallow Mars!"));
 });
-toursBtn.addEventListener("click", () => renderNarration());
-if (canSpeak) speechSynthesis.addEventListener?.("voiceschanged", () => { if (!toursPanel.hidden) renderNarration(); });
-$<HTMLElement>("#tour-list").innerHTML = TOURS.map((t) =>
-  `<button class="tour-item" data-tour="${t.id}"><b>${t.title}</b><span>${t.blurb} · ${t.steps.length} stops</span></button>`).join("");
+if (canSpeak) speechSynthesis.addEventListener?.("voiceschanged", () => { if (!playPanel.hidden) renderNarration(); });
 $<HTMLElement>("#tour-list").addEventListener("click", (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>("[data-tour]");
   if (!b) return;
-  togglePanel(toursBtn, toursPanel, false);
+  togglePanel(playBtn, playPanel, false);
   if (hunt) endHunt();
   tours.start(b.dataset.tour!);
 });
@@ -2299,7 +2303,39 @@ function huntGuess(i: number): void {
 // ---------------------------------------------------------------- play & learn: lessons, quizzes, daily challenge, logbook
 const playBtn = $<HTMLButtonElement>("#hunt-btn"), playPanel = $<HTMLElement>("#playpanel");
 pops.push([playBtn, playPanel]);
-playBtn.addEventListener("click", () => { if (hunt) { endHunt(); return; } if (quiz) endQuiz(); refreshPlayPanel(); togglePanel(playBtn, playPanel); });
+// The tabs beside the sky. A second tap on the open one, the Sky tab or Escape goes back to the map.
+let hubTab: HubTab = "games";
+const HUB_TITLES: Record<HubTab, string> = { discover: "Discover", learn: "Learn", games: "Games", badges: "Badges" };
+function openHub(tab: HubTab): void {
+  if (quiz) endQuiz();
+  if (intro.open) intro.hide();
+  hubTab = tab;
+  refreshPlayPanel();
+  if (tab === "learn") renderNarration();
+  document.querySelectorAll<HTMLElement>("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== tab; });
+  $<HTMLElement>("#hub-title").textContent = HUB_TITLES[tab];
+  togglePanel(playBtn, playPanel, true);
+  playPanel.scrollTop = 0;
+  try { history.replaceState(null, "", `#${tab}`); } catch { /* some hosts do not allow it */ }
+}
+/** Keeps the tab buttons, the page's class and the address in step with whether the page is open. */
+function syncHub(): void {
+  const open = !playPanel.hidden;
+  document.body.classList.toggle("in-hub", open);
+  document.querySelectorAll<HTMLElement>(".rail [data-hub]").forEach((b) => { const on = open && b.dataset.hub === hubTab; b.setAttribute("aria-expanded", String(on)); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  $<HTMLElement>("#sky-btn").toggleAttribute("aria-current", !open);
+  if (!open && hubFromHash(location.hash)) { try { history.replaceState(null, "", hashForView(settings.view)); } catch { /* ignore */ } }
+}
+document.querySelectorAll<HTMLElement>(".rail [data-hub]").forEach((b) => b.addEventListener("click", () => {
+  const tab = b.dataset.hub as HubTab;
+  if (hunt) { endHunt(); if (tab === "games") return; }
+  if (!playPanel.hidden && hubTab === tab) togglePanel(playBtn, playPanel, false); else openHub(tab);
+}));
+for (const id of ["#sky-btn", "#hub-close"]) $<HTMLButtonElement>(id).addEventListener("click", () => togglePanel(playBtn, playPanel, false));
+syncHub();
+playPanel.querySelectorAll<HTMLElement>("[data-game], [data-icon], [data-goview]").forEach((b) => {
+  b.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 24 24" aria-hidden="true">${CARD_ICONS[b.dataset.game ?? b.dataset.icon ?? b.dataset.goview!] ?? ""}</svg>`);
+});
 const logbook = new Logbook();
 const toastEl = $<HTMLElement>("#toast");
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -2328,7 +2364,12 @@ function count(id: string, item: string): void { if (logbook.toward(id, item)) e
 gallery.onOpen = (id) => count("explorer", id);
 gallery.onSimEnd = (id) => count("witness", id);
 
+const nums = (list: [number | string, string][]): string => list.map(([n, t]) => `<div><dd>${n}</dd><dt>${t}</dt></div>`).join("");
 function refreshPlayPanel(): void {
+  const toured = new Set(logbook.items("tours"));
+  $<HTMLElement>("#tour-list").innerHTML = TOURS.map((t) => `<button class="tour-item" data-tour="${t.id}"><b>${t.title}${toured.has(t.id) ? ' <i class="pp-done" aria-label="done">✓</i>' : ""}</b><span>${t.blurb} · ${t.steps.length} stops</span></button>`).join("");
+  $<HTMLElement>("#learn-nums").innerHTML = nums([[`${toured.size}/${TOURS.length}`, "tours finished"], [`${LESSONS.filter((l) => logbook.has(`lesson:${l.id}`)).length}/${LESSONS.length}`, "lessons finished"]]);
+  $<HTMLElement>("#game-nums").innerHTML = nums([[logbook.counted("days"), "daily challenges"], [bestStreak(logbook.items("days")), "days in a row"], [huntBest(), "best star hunt"]]);
   $<HTMLElement>("#lesson-list").innerHTML = LESSONS.map((l, i) => `<button class="tour-item" data-lesson="${l.id}"><b>${i + 1}. ${l.title}${logbook.has(`lesson:${l.id}`) ? ' <i class="pp-done" aria-label="done">✓</i>' : ""}</b><span>${l.blurb}</span></button>`).join("");
   const today = dailyBest();
   $<HTMLElement>("#daily-status").textContent = today === null ? "Five questions, new every day" : `Today: ${today}/5 · new questions tomorrow`;
@@ -2383,6 +2424,8 @@ function dailyBest(): number | null { try { const v = localStorage.getItem(today
 
 playPanel.addEventListener("click", (e) => {
   const t = e.target as HTMLElement;
+  const v = t.closest<HTMLElement>("[data-goview]");
+  if (v) { togglePanel(playBtn, playPanel, false); setView(v.dataset.goview as View); return; }
   const l = t.closest<HTMLElement>("[data-lesson]");
   const g = t.closest<HTMLElement>("[data-game]");
   const m = t.closest<HTMLElement>("[data-mine]"), md = t.closest<HTMLElement>("[data-mine-del]"), ms = t.closest<HTMLElement>("[data-mine-share]");
@@ -2390,16 +2433,19 @@ playPanel.addEventListener("click", (e) => {
   if (md) { const all = loadMine(); all.splice(Number(md.dataset.mineDel), 1); saveMine(all); refreshPlayPanel(); return; }
   if (m) { togglePanel(playBtn, playPanel, false); showFigure(loadMine()[Number(m.dataset.mine)]); return; }
   if (!l && !g) return;
+  const from = hubTab;
   togglePanel(playBtn, playPanel, false);
+  if (g && pageFromHash(`#${g.dataset.game}`)) hubBack = from; // closing Satellites, Planets or News comes back here
   if (l) { if (hunt) endHunt(); endQuiz(); tours.start(l.dataset.lesson!); return; }
   startGame(g!.dataset.game!);
 });
 /** Open any game, lesson list or explore feature by name (from the Play menu or the title page). */
 function startGame(game: string): void {
-  if (game === "lessons") { refreshPlayPanel(); togglePanel(playBtn, playPanel, true); return; }
+  if (game === "lessons" || HUB_TABS.includes(game as HubTab)) { openHub(game === "lessons" ? "learn" : game as HubTab); return; }
   if (game === "birthday") { togglePanel(playBtn, birthPanel, true); renderBirth(); return; }
   if (game === "meteors") { togglePanel(playBtn, meteorPanel, true); renderMeteors(); return; }
   if (game === "maker") { startMaker(); return; }
+  if (game === "offline") { openOffline(); return; }
   if (game === "point") { void startPointing(); return; }
   if (game === "scale") { openScale(); return; }
   if (game === "depth") { openDepth(); return; }
@@ -2409,6 +2455,13 @@ function startGame(game: string): void {
   if (game === "hunt") { endQuiz(); startHunt(); return; }
   startQuiz(game as QuizGame);
 }
+
+// ---------------------------------------------------------------- take it offline
+const offPanel = $<HTMLElement>("#offlinepanel");
+pops.push([playBtn, offPanel]);
+const offline = setupOffline($<HTMLElement>("#offline-body"), { toast: (t) => showToastText(t), done: () => earn("offline"), status: (t) => { $<HTMLElement>("#offline-status").textContent = t; } });
+const openOffline = () => { togglePanel(playBtn, offPanel, true); offline.open(); };
+$<HTMLButtonElement>("#offline-open").addEventListener("click", openOffline);
 
 // ---------------------------------------------------------------- your birthday star
 const birthPanel = $<HTMLElement>("#birthpanel");
@@ -3086,7 +3139,7 @@ const intro = new Intro($<HTMLElement>("#intro"), (a: IntroAction, arg?: string)
   if (a === "launch") { if (settings.view === "objects") sky("map"); }
   else if (a === "tonight") sky("horizon");
   else if (a === "objects") sky("objects");
-  else if (a === "tour") { if (settings.view === "objects") sky("map"); toursBtn.click(); }
+  else if (a === "tour") { if (settings.view === "objects") sky("map"); openHub("learn"); }
   else if (a === "vr") { if (settings.view === "objects") sky("map"); void dataReady.then(() => { renderVrSheet(); togglePanel(vrOpenBtn, vrSheet, true); }); }
   else if (a === "game") { if (settings.view === "objects" || settings.view === "space") sky("planetarium"); void dataReady.then(() => startGame(arg ?? "daily")); }
   else if (a === "map") sky("map");
@@ -3095,7 +3148,7 @@ const intro = new Intro($<HTMLElement>("#intro"), (a: IntroAction, arg?: string)
   else if (a === "find") { if (settings.view === "objects") sky("map"); $<HTMLButtonElement>("#find").click(); }
   else if (a === "hunt") { // "Play & learn": open the menu of lessons and games
     if (settings.view === "objects" || settings.view === "space") sky("map");
-    void dataReady.then(() => { if (!hunt && !quiz) { refreshPlayPanel(); togglePanel(playBtn, playPanel, true); } });
+    void dataReady.then(() => { if (!hunt && !quiz) openHub("games"); });
   }
   if (location.hash === "" || location.hash === "#intro") { try { history.replaceState(null, "", hashForView(settings.view)); } catch { /* ignore */ } }
   dirty = true;
@@ -3147,7 +3200,9 @@ async function start(): Promise<void> {
   const arrivedWith = location.hash; // setView rewrites the hash, so decide about the title screen first
   setView(viewFromHash(arrivedWith) ?? settings.view);
   const page = pageFromHash(arrivedWith);
+  const tab = hubFromHash(arrivedWith);
   if (page) void dataReady.then(() => openPage(page));
+  else if (tab) void dataReady.then(() => openHub(tab));
   else if (shouldShowIntro(arrivedWith, introSkipped())) intro.show();
   syncToggles();
   document.body.classList.toggle("red", settings.red);
@@ -3266,6 +3321,7 @@ async function start(): Promise<void> {
     get depth() { return depth ? { name: depth.d.name, stars: depth.d.stars.length, side: depth.side } : null; }, openDepth,
     get scale() { return scale ? { stop: scale.stop, t: scale.t, title: $<HTMLElement>("#scale-title").textContent } : null; },
     get pointing() { return pointing ? { label: $<HTMLElement>("#pointbar-text").textContent, roll: cam.roll } : null; },
+    get offline() { return offline.state(); },
     get vr() { return vr ? { locked: vr.locked?.title ?? null, stop: vr.tour ? vr.tour.i : null, phase: vr.tour?.phase ?? null } : null; },
   };
   dirty = true;
@@ -3276,15 +3332,16 @@ void startI18n().catch((e) => console.warn("language", e)); // stays in English 
 
 // Install as an app: Chrome and Edge offer a prompt; on iPhone it's Share → Add to Home Screen.
 {
-  const btn = $<HTMLButtonElement>("#lp-install");
+  const btns = [$<HTMLButtonElement>("#lp-install"), $<HTMLButtonElement>("#off-install")];
+  const show = (on: boolean) => { for (const b of btns) b.hidden = !on; };
   const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !/CriOS|FxiOS/.test(navigator.userAgent);
   let prompt: (Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }) | null = null;
-  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); prompt = e as typeof prompt; btn.hidden = standalone; });
-  addEventListener("appinstalled", () => { btn.hidden = true; prompt = null; showToastText("Starloom is installed: find it on your home screen."); });
-  if (ios && !standalone) btn.hidden = false;
-  btn.addEventListener("click", async () => {
-    if (prompt) { await prompt.prompt(); const r = await prompt.userChoice.catch(() => null); if (r?.outcome === "accepted") btn.hidden = true; prompt = null; return; }
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); prompt = e as typeof prompt; show(!standalone); });
+  addEventListener("appinstalled", () => { show(false); prompt = null; showToastText("Starloom is installed: find it on your home screen."); });
+  if (ios && !standalone) show(true);
+  for (const b of btns) b.addEventListener("click", async () => {
+    if (prompt) { await prompt.prompt(); const r = await prompt.userChoice.catch(() => null); if (r?.outcome === "accepted") show(false); prompt = null; return; }
     if (ios) showToastText("Tap the Share button, then “Add to Home Screen”.");
   });
 }
@@ -3294,7 +3351,7 @@ void startI18n().catch((e) => console.warn("language", e)); // stays in English 
   if (play && /^[a-z]+$/.test(play)) void dataReady.then(() => { if (intro.open) intro.hide(); startGame(play); });
 }
 
-// Offline use at dark sites: cache the site and its data after the first visit.
+// Offline use at dark sites: what was opened is kept (sw.js); "Take it offline" downloads the rest.
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   navigator.serviceWorker?.register("./sw.js").catch(() => { /* not allowed here, e.g. inside a sandboxed preview */ });
 }
