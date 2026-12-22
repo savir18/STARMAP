@@ -158,6 +158,7 @@ export const BADGES: Badge[] = [
   { id: "witness", name: "Cosmic witness", how: "Watch both simulations to the end", group: "explore", goal: ["sims", 2] },
   { id: "depth", name: "Depth finder", how: "See a constellation from the side", group: "explore" },
   { id: "depth5", name: "Deep thinker", how: "See 5 constellations from the side", group: "explore", goal: ["depths", 5] },
+  { id: "hologram", name: "Ghost in the glass", how: "Start hologram mode", group: "explore" },
   { id: "scale", name: "Cosmic zoom", how: "Zoom out to the edge of the universe", group: "explore" },
   { id: "deep-time", name: "Deep time", how: "Travel 100,000 years into the past or future", group: "explore" },
   { id: "reader", name: "Up to date", how: "Open the space news", group: "explore" },

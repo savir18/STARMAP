@@ -22,6 +22,7 @@ export const CARD_ICONS: Record<string, string> = {
   teach: '<path d="M3 5h18v11H3zM12 16v3M8 21l4-2 4 2M7 12l3-3 2.5 2L17 8"/>',
   maker: '<path d="m14 5 5 5L8 21H3v-5z"/><path d="m12 7 5 5M5 3v4M3 5h4"/>',
   vr: '<path d="M3 8.500A2.5 2.5 0 0 1 5.5 6h13A2.5 2.5 0 0 1 21 8.500v6a2.5 2.5 0 0 1-2.5 2.500h-3.200l-1.8-2.400a1.9 1.9 0 0 0-3 0L8.7 17H5.500A2.5 2.5 0 0 1 3 14.500z"/><circle cx="8" cy="11.5" r="1.6"/><circle cx="16" cy="11.5" r="1.6"/>',
+  hologram: '<path d="M4 20h16l-5-6H9zM9 14 5.5 4h13L15 14"/><path d="m12 5 .8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
   offline: '<path d="M12 3v11M7.5 10 12 14.5 16.5 10M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
   objects: '<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.500v10"/>',
 };

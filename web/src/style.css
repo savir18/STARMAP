@@ -415,7 +415,7 @@ body.mode-objects .sky-only, body.mode-objects .frame-only { display: none !impo
 .open3d { margin-left: auto; height: 26px; padding: 0 10px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); font-size: .74rem; }
 
 @media (max-width: 720px) {
-  #objects-view { inset: var(--top) 0 calc(max(8px, env(safe-area-inset-bottom)) + 70px) 0; padding: 0 10px 8px; }
+  #objects-view { inset: var(--top) 0 calc(max(8px, env(safe-area-inset-bottom)) + 120px) 0; padding: 0 10px 8px; }
   .ov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .ov-card .orb { height: 80px; }
   .ov-head h2 { font-size: 1.3rem; }
