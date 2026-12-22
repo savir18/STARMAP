@@ -1126,3 +1126,17 @@ body.in-depth .deep [data-depth] { color: var(--accent); background: var(--accen
 .vr-headset { margin: 6px 0 12px; padding: 12px; border: 1px solid var(--gold); border-radius: 3px; }
 .vr-headset[hidden] { display: none; }
 .vr-headset p { margin: 0 0 10px; font-size: .86rem; line-height: 1.5; }
+.account { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .84rem; line-height: 1.5; }
+.account[hidden] { display: none; }
+.account p { margin: 0 0 10px; color: var(--muted); }
+.account p b { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+.account .account-msg { color: var(--gold); margin: 10px 0 0; }
+.pg-google { width: 100%; min-height: 40px; border: 1px solid var(--line-strong); border-radius: 3px; background: #f4f7f9; color: #14202a; font-weight: 500; }
+/* language */
+.lang-pick { height: 34px; padding: 0 8px; background: var(--glass); border: 1px solid var(--line-strong); border-radius: 3px; font: 500 .84rem var(--font); }
+.lang-pick option { background: #0a1219; }
+.lang-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: .86rem; }
+/* Devanagari joins its letters along the top: spacing breaks the line, and tall marks need room */
+html[lang="hi"] * { letter-spacing: 0 !important; }
+html[lang="hi"] :is(.lp-h1, .lp-h2, .pg-head h2, .scale-card h2, .sat-card h3) { line-height: 1.32; font-weight: 400; }
+html[lang="hi"] .lp-h1 span { padding-top: .1em; padding-bottom: .22em; margin-bottom: -.1em; }
