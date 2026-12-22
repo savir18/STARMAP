@@ -918,3 +918,19 @@ body.quizzing .details { display: none !important; }
 .vr-rotate { display: none; position: absolute; inset: 0; z-index: 1; place-content: center; padding: 30px; text-align: center; color: #dfe8f0; background: #000; font-size: 1.1rem; line-height: 1.5; }
 @media (orientation: portrait) { .vr-rotate { display: grid; } }
 body.in-vr > :not(#vr):not(canvas):not(script) { visibility: hidden !important; }
+
+/* ---------------------------------------------------------------- narration */
+#tour-text [data-p] { transition: color .35s ease, background-color .35s ease; border-radius: 2px; }
+#tour-text [data-p].now { color: var(--text); background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, transparent); }
+#tour-text:has(.now) [data-p]:not(.now) { color: var(--muted); }
+.narr { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.narr[hidden] { display: none; }
+.narr summary { cursor: pointer; font: 400 .74rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text); padding: 4px 0; }
+.narr-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: .86rem; }
+.narr-row select { flex: 1; min-width: 0; min-height: 34px; background: rgba(255, 255, 255, .04); color: var(--text); border: 1px solid var(--line-strong); border-radius: 3px; font: inherit; font-size: .82rem; }
+.narr-row input[type=range] { flex: 1; accent-color: var(--accent); }
+.narr-row output { font: 400 .8rem var(--mono); min-width: 44px; text-align: right; }
+.narr-check { gap: 8px; }
+.narr-check input { accent-color: var(--accent); }
+.narr-test { min-height: 36px; padding: 6px 12px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); border-radius: 3px; font: inherit; font-size: .84rem; cursor: pointer; }
+.narr-test:hover { border-color: var(--accent); }
