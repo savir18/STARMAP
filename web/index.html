@@ -73,7 +73,7 @@
     <div class="lp">
       <header class="lp-nav">
         <div class="lp-brand"><svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><ellipse cx="32" cy="50" rx="21" ry="6" fill="none" class="lc" stroke-opacity=".55" stroke-width="2"/><path d="M11 50 32 16 53 50" fill="none" class="lc" stroke-width="2.4" stroke-linejoin="round"/><circle cx="11" cy="50" r="3.8" class="lf"/><circle cx="53" cy="50" r="3.8" class="lf"/><path d="M32 4 35.3 11.7 43 15 35.3 18.3 32 26 28.7 18.3 21 15 28.7 11.7Z" class="star"/></svg><span>Starloom</span></div>
-        <nav aria-label="Sections"><a href="#lp-idea"><span>01</span> Idea</a><a href="#lp-data"><span>02</span> Data</a><a href="#lp-how"><span>03</span> Gaia</a><a href="#lp-do"><span>04</span> Explore</a><a href="#lp-play"><span>05</span> Play</a><a href="#lp-cal"><span>06</span> Calendar</a><a href="#lp-built"><span>07</span> Credits</a></nav>
+        <nav aria-label="Sections"><a href="#lp-idea"><span>01</span> Idea</a><a href="#lp-data"><span>02</span> Data</a><a href="#lp-how"><span>03</span> Gaia</a><a href="#lp-do"><span>04</span> Explore</a><a href="#lp-play"><span>05</span> More</a><a href="#lp-cal"><span>06</span> Calendar</a><a href="#lp-built"><span>07</span> Credits</a></nav>
         <span class="intro-status">LOADING STAR DATA…</span>
         <select class="lang-pick" aria-label="Language" translate="no"></select>
       </header>
@@ -93,8 +93,8 @@
           <p>A star map of every star the Gaia space telescope has pinned down, placed where it really is. Find tonight's sky over you, fly between the stars in 3D, and see what's out there.</p>
           <button class="intro-launch" data-intro="launch">Launch star map <span aria-hidden="true">→</span></button>
           <div class="intro-more" role="group" aria-label="Or start with">
-            <button data-intro="tonight">Tonight's sky</button><button data-page="satellites">Satellites</button><button data-intro="objects">Objects in 3D</button>
-            <button data-intro="tour">Guided tour</button><button data-intro="hunt">Play &amp; learn</button><button data-intro="vr">Phone VR</button>
+            <button data-intro="tonight">Tonight's sky</button><button data-intro="objects">Objects in 3D</button><button data-page="satellites">Satellites</button>
+            <button data-intro="game" data-arg="discover">Discover</button><button data-intro="game" data-arg="learn">Learn</button><button data-intro="game" data-arg="games">Games</button>
           </div>
           <button class="lp-install" id="lp-install" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg> Install the app</button>
           <a class="lp-scroll" href="#lp-idea">Read the idea <span aria-hidden="true">↓</span></a>
@@ -148,15 +148,26 @@
 
       <section id="lp-do" class="lp-sec">
         <p class="lp-label rv">[ 04 / 07 ] · Explore</p>
-        <h2 class="lp-h2 rv">Eleven ways in.</h2>
-        <ol class="lp-feats rv rv-kids"><li><button data-intro="map"><span class="lp-n">01</span><b>Sky map</b><span class="lp-d">The whole sky on one page, with constellations, the Milky Way and every star Gaia measured down to magnitude 13.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tonight"><span class="lp-n">02</span><b>Tonight's sky</b><span class="lp-d">Your own horizon, for your place and time, with what's worth looking at after dark.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="space"><span class="lp-n">03</span><b>3D neighbourhood</b><span class="lp-d">Leave Earth and fly among the stars within 160 light-years, placed by their measured distances.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="objects"><span class="lp-n">04</span><b>Objects in 3D</b><span class="lp-d">Thirty-one famous stars, clusters, nebulae and galaxies as models you can turn, beside their real photographs, plus two simulations: Andromeda meeting the Milky Way, and Betelgeuse exploding.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-page="satellites"><span class="lp-n">05</span><b>Satellites</b><span class="lp-d">Every tracked satellite around a real Earth, live: low orbit, GPS and the geostationary belt, and when the space station next passes over you.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-page="planets"><span class="lp-n">06</span><b>Planetary systems</b><span class="lp-d">Thousands of planets of other stars from NASA's archive, each system in motion, with the zone where water could be liquid.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="time"><span class="lp-n">07</span><b>Time travel</b><span class="lp-d">Run the sky 100,000 years forward or back and watch the constellations drift apart.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tour"><span class="lp-n">08</span><b>Guided tours</b><span class="lp-d">Short flights through the sky's highlights, our stellar neighbours and the life of a star.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="hunt"><span class="lp-n">09</span><b>Play &amp; learn</b><span class="lp-d">Short sky lessons, a constellation quiz, a daily challenge, the star hunt and badges to collect.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="find"><span class="lp-n">10</span><b>Find stars</b><span class="lp-d">Filter seven million stars by brightness, distance, colour and motion.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-page="news"><span class="lp-n">11</span><b>Space news</b><span class="lp-d">Today's headlines and the next rocket launches, counting down.</span><span class="lp-go" aria-hidden="true">→</span></button></li></ol>
+        <h2 class="lp-h2 rv">Six ways to see the sky.</h2>
+        <ol class="lp-feats rv rv-kids">
+          <li><button data-intro="map"><span class="lp-n">01</span><b>Sky map</b><span class="lp-d">The whole sky on one page, with constellations, the Milky Way and every star Gaia measured down to magnitude 13.</span><span class="lp-go" aria-hidden="true">→</span></button></li>
+          <li><button data-intro="tonight"><span class="lp-n">02</span><b>Tonight's sky</b><span class="lp-d">Your own horizon, for your place and time, with what's worth looking at after dark.</span><span class="lp-go" aria-hidden="true">→</span></button></li>
+          <li><button data-intro="space"><span class="lp-n">03</span><b>3D neighbourhood</b><span class="lp-d">Leave Earth and fly among the stars within 160 light-years, placed by their measured distances.</span><span class="lp-go" aria-hidden="true">→</span></button></li>
+          <li><button data-intro="objects"><span class="lp-n">04</span><b>Objects in 3D</b><span class="lp-d">Famous stars, black holes, nebulae and galaxies as models you can turn, beside their real photographs.</span><span class="lp-go" aria-hidden="true">→</span></button></li>
+          <li><button data-intro="time"><span class="lp-n">05</span><b>Time travel</b><span class="lp-d">Run the sky 100,000 years forward or back and watch the constellations drift apart.</span><span class="lp-go" aria-hidden="true">→</span></button></li>
+          <li><button data-intro="find"><span class="lp-n">06</span><b>Find stars</b><span class="lp-d">Filter seven million stars by brightness, distance, colour and motion.</span><span class="lp-go" aria-hidden="true">→</span></button></li>
+        </ol>
       </section>
 
       <section id="lp-play" class="lp-sec">
-        <p class="lp-label rv">[ 05 / 07 ] · Play</p>
-        <h2 class="lp-h2 rv">Learn the sky by playing.</h2>
-        <div class="lp-tiles rv rv-kids"><button class="lp-tile" data-intro="game" data-arg="daily"><span class="lp-tile-n">01</span><b>Daily challenge</b><span>Five new questions every day. Share your score.</span></button><button class="lp-tile" data-intro="game" data-arg="con"><span class="lp-tile-n">02</span><b>Constellation quiz</b><span>The map flies to a shape. Name it.</span></button><button class="lp-tile" data-intro="game" data-arg="compare"><span class="lp-tile-n">03</span><b>Higher or lower</b><span>Which star is farther, bigger, hotter, brighter?</span></button><button class="lp-tile" data-intro="game" data-arg="light"><span class="lp-tile-n">04</span><b>Light time machine</b><span>When did a star's light set off on its trip to you?</span></button><button class="lp-tile" data-intro="game" data-arg="hunt"><span class="lp-tile-n">05</span><b>Star hunt</b><span>Find the named star on the map before the hints run out.</span></button><button class="lp-tile" data-intro="game" data-arg="lessons"><span class="lp-tile-n">06</span><b>Sky school</b><span>Four short lessons, each with a quick check.</span></button><button class="lp-tile" data-intro="game" data-arg="birthday"><span class="lp-tile-n">07</span><b>Your birthday star</b><span>The star whose light left it the year you were born.</span></button><button class="lp-tile" data-intro="game" data-arg="meteors"><span class="lp-tile-n">08</span><b>Meteor showers</b><span>When the next one peaks, and where to look.</span></button><button class="lp-tile" data-intro="game" data-arg="maker"><span class="lp-tile-n">09</span><b>Make a constellation</b><span>Join stars into your own figure and share it.</span></button><button class="lp-tile" data-intro="vr"><span class="lp-tile-n">10</span><b>Phone VR</b><span>Slide your phone into a VR box and stand inside the sky.</span></button><button class="lp-tile" data-intro="game" data-arg="scale"><span class="lp-tile-n">11</span><b>Scale of the universe</b><span>One zoom from Earth to the edge of everything we can see.</span></button><button class="lp-tile" data-intro="game" data-arg="teach"><span class="lp-tile-n">12</span><b>For teachers</b><span>Ready-made sky lessons, worksheets to print and a projector mode.</span></button></div>
-        <div class="lp-medals rv"><p><b id="lp-badge-count">0</b> of <span id="lp-badge-total">0</span> badges collected</p><div id="lp-medal-row"></div><p id="lp-badge-say" class="badge-say" aria-live="polite">Tap a badge to see how to earn it.</p><div id="lp-account" class="account" hidden></div></div>
+        <p class="lp-label rv">[ 05 / 07 ] · More to do</p>
+        <h2 class="lp-h2 rv">Discover, learn and play.</h2>
+        <div class="lp-colsx rv rv-kids">
+          <div class="lp-col"><h3>Discover</h3><p>Real things in space, right now and always.</p><ul><li><button data-intro="game" data-arg="satellites">Satellites around Earth</button></li><li><button data-intro="game" data-arg="planets">Planets of other stars</button></li><li><button data-intro="game" data-arg="moon">The Moon tonight</button></li><li><button data-intro="game" data-arg="scale">Scale of the universe</button></li><li><button data-intro="game" data-arg="hologram">Hologram</button></li><li><button data-intro="game" data-arg="news">Space news and launches</button></li></ul><button class="lp-all" data-intro="game" data-arg="discover">See everything</button></div>
+          <div class="lp-col"><h3>Learn</h3><p>Short tours and lessons, read aloud if you like.</p><ul><li><button data-intro="game" data-arg="learn">Guided tours</button></li><li><button data-intro="game" data-arg="learn">Sky school</button></li><li><button data-intro="game" data-arg="depth">Constellations in depth</button></li><li><button data-intro="game" data-arg="worlds">You on other worlds</button></li><li><button data-intro="game" data-arg="listen">Listen to the sky</button></li><li><button data-intro="game" data-arg="teach">For teachers</button></li></ul><button class="lp-all" data-intro="game" data-arg="learn">See everything</button></div>
+          <div class="lp-col"><h3>Games</h3><p>Quick games made from real star data.</p><ul><li><button data-intro="game" data-arg="daily">Daily challenge</button></li><li><button data-intro="game" data-arg="hunt">Star hunt</button></li><li><button data-intro="game" data-arg="con">Constellation quiz</button></li><li><button data-intro="game" data-arg="compare">Higher or lower</button></li><li><button data-intro="game" data-arg="light">Light time machine</button></li></ul><button class="lp-all" data-intro="game" data-arg="games">See everything</button></div>
+        </div>
+        <div class="lp-medals rv"><p><b id="lp-badge-count">0</b> of <span id="lp-badge-total">0</span> badges collected</p><div id="lp-medal-row"></div><p id="lp-badge-say" class="badge-say" aria-live="polite">Tap a badge to see how to earn it.</p><button class="lp-all" data-intro="game" data-arg="badges">All badges</button><div id="lp-account" class="account" hidden></div></div>
       </section>
 
       <section id="lp-cal" class="lp-sec">
@@ -296,8 +307,6 @@
         <button class="tour-item" data-game="satellites"><b>Satellites around Earth</b><span>Where every satellite is right now, and when to see the ISS</span></button>
         <button class="tour-item" data-game="planets"><b>Planets of other stars</b><span>Visit thousands of real planetary systems</span></button>
         <button class="tour-item" data-game="scale"><b>Scale of the universe</b><span>Zoom from Earth to the edge of everything we can see</span></button>
-        <button class="tour-item" data-game="worlds"><b>You on other worlds</b><span>Your age, weight and next birthday on every planet</span></button>
-        <button class="tour-item" data-game="depth"><b>Constellations in depth</b><span>See how far apart a constellation's stars really are</span></button>
         <button class="tour-item" data-goview="objects"><b>Famous objects</b><span>Stars, nebulae and galaxies as 3D models</span></button>
         <button class="tour-item" data-game="hologram"><b>Hologram</b><span>Make stars and galaxies float in the air with a phone and clear plastic</span></button>
         <button class="tour-item" id="vr-open" data-icon="vr"><b>Virtual reality</b><span>With a VR headset, or your phone in a VR box</span></button>
@@ -313,7 +322,6 @@
         <button class="tour-item" data-game="point"><b>Point your phone at the sky</b><span>Hold it up and see the stars behind it, named</span></button>
         <button class="tour-item" data-game="birthday"><b>Your birthday star</b><span>The star whose light left it the year you were born</span></button>
         <button class="tour-item" data-game="moon"><b>The Moon tonight</b><span id="moon-status">Its phase today and all month, and when it rises</span></button>
-        <button class="tour-item" data-game="listen"><b>Listen to the sky</b><span>Every star in view plays a note: blue high, red low</span></button>
         <button class="tour-item" data-game="maker"><b>Make a constellation</b><span>Join stars into your own figure, then share it</span></button>
         <button class="tour-item" id="offline-open" data-icon="offline"><b>Take it offline</b><span id="offline-status">Download the sky and use it without internet</span></button>
       </div>
@@ -327,6 +335,12 @@
       <div class="pp-list" id="tour-list"></div>
       <h3 class="pp-label">Sky school</h3>
       <div class="pp-list" id="lesson-list"></div>
+      <h3 class="pp-label">Try it yourself</h3>
+      <div class="pp-list">
+        <button class="tour-item" data-game="depth"><b>Constellations in depth</b><span>See how far apart a constellation's stars really are</span></button>
+        <button class="tour-item" data-game="worlds"><b>You on other worlds</b><span>Your age, weight and next birthday on every planet</span></button>
+        <button class="tour-item" data-game="listen"><b>Listen to the sky</b><span>Every star in view plays a note: blue high, red low</span></button>
+      </div>
       <h3 class="pp-label">In class</h3>
       <div class="pp-list">
         <button class="tour-item" data-game="teach"><b>For teachers</b><span>Lesson plans, printable worksheets and projector mode</span></button>

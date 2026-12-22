@@ -1,9 +1,10 @@
-// Interface languages. The site is written in English; for another language a dictionary (hi.json, es.json) is loaded
+// Interface languages. The site is written in English; for another language a dictionary (hi.json, es.json…) is loaded
 // and swapped into the page as text appears. Anything missing from the dictionary simply stays in English.
 // Keys may hold changing parts: {#} is a number ("{#} days ago"), {} is any text, which is looked up in turn.
 // The parts keep their order in the translation.
-export type Lang = "en" | "hi" | "es";
-export const LANGS: { id: Lang; name: string }[] = [{ id: "en", name: "English" }, { id: "hi", name: "हिन्दी" }, { id: "es", name: "Español" }];
+export type Lang = "en" | "hi" | "bn" | "ta" | "te" | "es" | "fr" | "de" | "pt";
+export const LANGS: { id: Lang; name: string }[] = [{ id: "en", name: "English" }, { id: "hi", name: "हिन्दी" }, { id: "bn", name: "বাংলা" }, { id: "ta", name: "தமிழ்" }, { id: "te", name: "తెలుగు" },
+  { id: "es", name: "Español" }, { id: "fr", name: "Français" }, { id: "de", name: "Deutsch" }, { id: "pt", name: "Português" }];
 const KEY = "starmap.lang";
 const ATTRS = ["aria-label", "placeholder", "title"];
 const SKIP = "script, style, noscript, textarea, [translate=no]";
@@ -14,7 +15,12 @@ export function savedLang(): Lang {
 export function saveLang(l: Lang): void { try { localStorage.setItem(KEY, l); } catch { /* private mode */ } }
 
 /** For dates: month and day names in the chosen language, with ordinary digits. */
-export const dateLocale = (): string => ({ en: "en-GB", hi: "hi-IN-u-nu-latn", es: "es-ES" })[savedLang()];
+export const dateLocale = (): string => ({ en: "en-GB", hi: "hi-IN-u-nu-latn", bn: "bn-IN-u-nu-latn", ta: "ta-IN-u-nu-latn", te: "te-IN-u-nu-latn", es: "es-ES", fr: "fr-FR", de: "de-DE", pt: "pt-BR" })[savedLang()];
+/** One file a language, fetched only when it is chosen. */
+const DICTS: Record<Exclude<Lang, "en">, () => Promise<{ default: Record<string, string> }>> = {
+  hi: () => import("./hi.json"), bn: () => import("./bn.json"), ta: () => import("./ta.json"), te: () => import("./te.json"),
+  es: () => import("./es.json"), fr: () => import("./fr.json"), de: () => import("./de.json"), pt: () => import("./pt.json"),
+};
 
 export type Translate = (s: string) => string;
 export function translator(dict: Record<string, string>): Translate {
@@ -29,10 +35,12 @@ export function translator(dict: Record<string, string>): Translate {
     if (depth > 2 || s.length > 300) return s;
     for (const { re, v } of patterns) {
       const m = re.exec(s);
-      if (m) { let i = 1; return v.replace(/\{#?\}/g, () => one(m[i++], depth + 1)); }
+      if (m) { let i = 1; return v.replace(/\{#?\}/g, () => part(m[i++], depth + 1)); }
     }
     return s;
   };
+  /** A changing part may be a list of names ("Venus, Mars"): each is looked up. */
+  const part = (s: string, depth: number): string => { const t = one(s, depth); return t === s && s.includes(", ") ? s.split(", ").map((x) => one(x, depth)).join(", ") : t; };
   return (raw) => {
     const s = raw.replace(/\s+/g, " ").trim();
     if (!s) return raw;
@@ -59,8 +67,8 @@ export async function startI18n(): Promise<void> {
     s.addEventListener("change", () => { saveLang(s.value as Lang); location.reload(); });
   }
   if (lang === "en") return;
-  const t = translator((lang === "hi" ? await import("./hi.json") : await import("./es.json")).default);
-  document.documentElement.lang = lang;
+  const t = translator((await DICTS[lang]()).default);
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
   translateTree(document.body, t);
   new MutationObserver((list) => {
     for (const m of list) {

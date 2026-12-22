@@ -2456,12 +2456,12 @@ $<HTMLElement>("#badge-list").addEventListener("click", (e) => {
   renderBadges();
   $<HTMLElement>(`#badge-list [data-badge="${id}"]`).focus({ preventScroll: true });
 });
-/** The badge medals on the title page. */
+/** A short row on the title page: the last few badges earned, then the next ones to go for. */
 function renderLpMedals(): void {
   const got = BADGES.filter((b) => logbook.has(b.id)).length;
   $<HTMLElement>("#lp-badge-count").textContent = String(got);
   $<HTMLElement>("#lp-badge-total").textContent = String(BADGES.length);
-  $<HTMLElement>("#lp-medal-row").innerHTML = BADGES.map((b) => `<div class="lp-medal${logbook.has(b.id) ? " got" : ""}">${medalButton(b)}</div>`).join("");
+  $<HTMLElement>("#lp-medal-row").innerHTML = [...BADGES.filter((b) => logbook.has(b.id)).slice(-5), ...BADGES.filter((b) => !logbook.has(b.id) && !b.rare)].slice(0, 8).map((b) => `<div class="lp-medal${logbook.has(b.id) ? " got" : ""}">${medalButton(b)}</div>`).join("");
 }
 $<HTMLElement>("#lp-medal-row").addEventListener("click", (e) => {
   const id = (e.target as HTMLElement).closest<HTMLElement>("[data-badge]")?.dataset.badge;
@@ -2699,7 +2699,7 @@ function calEvents(): SkyEvent[] {
   const key = `${o.latDeg.toFixed(1)},${o.lonDeg.toFixed(1)},${new Date().toDateString()}`;
   if (calCache?.key !== key) {
     const from = new Date(); from.setHours(0, 0, 0, 0);
-    calCache = { key, events: skyEvents(from, 366, o.latDeg, o.lonDeg) };
+    calCache = { key, events: skyEvents(from, 366, o.latDeg, o.lonDeg).filter((e) => e.date >= from) };
   }
   return calCache.events;
 }
@@ -2764,7 +2764,8 @@ for (const list of ["#cal-list", "#lp-cal-list"]) $<HTMLElement>(list).addEventL
   if (see) { ev.stopPropagation(); seeEvent(see.dataset.calSee!); }
   else if (ics) { ev.stopPropagation(); downloadIcs(ics.dataset.calIcs!); }
 });
-let lpFilter = "all", lpLimit = 10;
+const LP_EVENTS = 4;
+let lpFilter = "all", lpLimit = LP_EVENTS;
 function renderLpCalendar(): void {
   const total = renderCalendar($<HTMLElement>("#lp-cal-list"), lpFilter, lpLimit);
   $<HTMLButtonElement>("#lp-cal-more").hidden = total <= lpLimit;
@@ -2775,7 +2776,7 @@ function renderLpCalendar(): void {
 document.querySelector(".cal-filters")!.addEventListener("click", (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-cal]");
   if (!b) return;
-  lpFilter = b.dataset.cal!; lpLimit = 10;
+  lpFilter = b.dataset.cal!; lpLimit = LP_EVENTS;
   document.querySelectorAll<HTMLButtonElement>(".cal-filters button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   renderLpCalendar();
 });
