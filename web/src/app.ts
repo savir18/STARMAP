@@ -1045,6 +1045,7 @@ function openObject(id: string): void {
 }
 
 function setView(v: View): void {
+  if (!listenBar.hidden) stopListening();
   if (v === "objects" || settings.view === "objects") {
     gallery[v === "objects" ? "show" : "hide"]();
     document.body.classList.toggle("mode-objects", v === "objects");
@@ -2491,6 +2492,7 @@ playPanel.addEventListener("click", (e) => {
 });
 /** Open any game, lesson list or explore feature by name (from the Play menu or the title page). */
 function startGame(game: string): void {
+  if (game !== "listen" && !listenBar.hidden) stopListening();
   if (game === "lessons" || HUB_TABS.includes(game as HubTab)) { openHub(game === "lessons" ? "learn" : game as HubTab); return; }
   if (game === "birthday") { togglePanel(playBtn, birthPanel, true); renderBirth(); return; }
   if (game === "meteors") { togglePanel(playBtn, meteorPanel, true); renderMeteors(); return; }
@@ -3281,7 +3283,7 @@ function updateLocator(): void {
   }
   const con = whole ? null : nearestConstellation(c.ra, c.dec, constellations);
   // during the constellation quiz the locator must not give the answer away
-  let title = focusConst ? "Mystery constellation" : whole ? "The whole sky" : con ? `Looking at ${con}` : "Looking at open sky";
+  let title = focusConst ? "Mystery constellation" : whole ? "The whole sky" : con ? (innerWidth < 701 ? con : `Looking at ${con}`) : "Looking at open sky";
   let sub = `RA ${raText(c.ra)} · Dec ${decText(c.dec)} · ${Math.round(cam.fieldDeg())}° across`;
   if (cam.mode === "horizon") {
     const aa = altAz(cam.centreVec(), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date);

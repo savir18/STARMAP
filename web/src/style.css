@@ -227,9 +227,9 @@ body.mode-space .sky-only, body.mode-space .frame-only { display: none !importan
   .brand { width: auto; }
   .place-chips { margin-left: auto; }
   .place-chips .chip { height: 34px; padding: 0 11px; font-size: .8rem; }
-  .search { order: 3; flex: 1 1 100%; max-width: none; margin: 0 54px 0 0; display: flex; gap: 8px; }
+  .search { order: 3; flex: 1 1 calc(100% - 60px); max-width: none; margin: 0; display: flex; gap: 8px; }
   .search .slash { display: none; }
-  .find-btn { order: 4; z-index: 2; height: 40px; padding: 0 12px; position: absolute; right: 10px; top: calc(max(8px, env(safe-area-inset-top)) + 52px); }
+  .find-btn { order: 4; z-index: 2; height: 40px; padding: 0 12px; flex: none; }
   .find-btn span { display: none; }
   .search input { padding-right: 16px; }
   .rail {
@@ -355,7 +355,7 @@ body.hunting .space-hud { display: none; }
   .phone-only { display: flex !important; }
   .rail .desk-only { display: none; }
   .rail .views { flex: 5 1 0; } .rail .tools { flex: 2.6 1 0; }
-  .rail .views button { font-size: .58rem; overflow: hidden; text-overflow: ellipsis; }
+  .rail .views button { font-size: .54rem; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* ---------------------------------------------------------------- objects in 3D */
@@ -448,7 +448,7 @@ body.mode-objects .locator, body.touring .locator, body.hunting .locator, body.f
   .locator { left: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 124px); width: 150px; padding: 6px 6px 7px; border-radius: 3px; }
   .locator canvas { height: 70px; }
   .locator.space canvas { height: 86px; }
-  .locator .loc-text b { font-size: .74rem; padding-right: 22px; }
+  .locator .loc-text b { font-size: .68rem; letter-spacing: 0; padding-right: 22px; }
   .locator .loc-text span { display: none; }
   .locator .loc-reset { width: 24px; height: 24px; right: 6px; bottom: 6px; }
   body.has-details .locator { display: none; }
@@ -496,6 +496,7 @@ body.red .details .fly { color: var(--accent); }
 .ov-card b { font: 400 .8rem/1.35 var(--display); letter-spacing: .02em; }
 .tour-item b { font: 400 .78rem var(--display); letter-spacing: .02em; }
 .locator .loc-text b { font: 500 .78rem var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+@media (max-width: 700px) { .locator .loc-text b { font-size: .68rem; letter-spacing: 0; } }
 .details .sub, .ov-card .kind, .ov-info .kind { font-family: var(--mono); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; }
 .details dt { font-family: var(--mono); font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; align-self: center; }
 .details dd { font-family: var(--mono); font-size: .86rem; color: var(--text); }
@@ -986,7 +987,7 @@ body.red .badge-say { background: #160000; }
 .birth-hero span { font-size: .84rem; color: var(--muted); line-height: 1.45; }
 .meteor-item .meteor-note { display: block; margin-top: 4px; font-size: .76rem; opacity: .8; }
 .meteor-item .hot { font-style: normal; font: 500 .6rem var(--mono); letter-spacing: .1em; color: #0a0f14; background: var(--gold); padding: 1px 5px; border-radius: 2px; margin-left: 6px; vertical-align: middle; }
-.meteorbar { position: fixed; left: 50%; top: 74px; translate: -50% 0; z-index: 30; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px);
+.meteorbar { position: fixed; left: 50%; top: 74px; translate: -50% 0; z-index: 30; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px);
   padding: 8px 8px 8px 14px; background: rgba(5, 8, 12, .9); border: 1px solid color-mix(in srgb, var(--gold) 60%, transparent); border-radius: 3px; font-size: .84rem; }
 .meteorbar[hidden] { display: none; }
 .meteorbar button { min-height: 34px; padding: 0 12px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); border-radius: 3px; font: inherit; }
@@ -1000,7 +1001,7 @@ body.making #gl, body.making #overlay { cursor: crosshair; }
 .mine-item button { min-height: 32px; padding: 0 10px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: .82rem; cursor: pointer; }
 .mine-item button + button { border-left: 1px solid var(--line); color: var(--muted); }
 @media (min-width: 701px) { .makercard { left: auto; right: 22px; translate: none; width: min(380px, calc(100vw - 140px)); } }
-@media (max-width: 700px) { .makercard { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 126px); } .meteorbar { top: 64px; font-size: .78rem; } #birthpanel, #meteorpanel { width: auto; } }
+@media (max-width: 700px) { .makercard { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 126px); } .meteorbar { top: 112px; font-size: .78rem; } .meteorbar button { white-space: nowrap; } body:has(.meteorbar:not([hidden])) .toast { top: 176px; } #birthpanel, #meteorpanel { width: auto; } }
 
 /* ---------------------------------------------------------------- title page: play */
 .lp-colsx { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 64px); }

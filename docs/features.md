@@ -101,9 +101,9 @@ In the **Learn**, **Games** and **Badges** tabs, and on the title page.
 
 | Size | Stars | About |
 |---|---|---|
-| Light | brightest 62,000 | 12 MB |
-| Standard | 475,000 | 37 MB |
-| Everything | 3.1 million | 195 MB |
+| Light | brightest 62,000 | 14 MB |
+| Standard | 475,000 | 40 MB |
+| Everything | 3.1 million | 197 MB |
 
 A download can be stopped and goes on where it left off. It is checked file by file, and small updates are fetched by themselves. Satellites, news and launches stay as they were at the last connection, and Wikipedia's text and photos need the internet. **Install the app** (in the same place, and on the title page) gives it an icon of its own. Without the download, pages you have already opened still work offline.
 
