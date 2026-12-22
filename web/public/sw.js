@@ -1,31 +1,38 @@
-// Starloom offline use: always try the network first (so new star data shows up),
-// keep a copy of everything, and fall back to that copy when there is no signal.
-const CACHE = "starloom-v2";
+// Starloom offline use.
+// - Files whose content never changes under the same name (built code, star tiles) come from this device when they are here.
+// - Everything else is asked for online first, so new data shows up; without a signal (or a very slow one) the copy is used.
+// - "starloom-pack" holds what someone chose to download (src/ui/offline.ts); this file only reads it.
+const CACHE = "starloom-v3", PACK = "starloom-pack", SLOW = 5000;
 
 self.addEventListener("install", () => self.skipWaiting());
 // drop caches from older versions of the site
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+  for (const k of await caches.keys()) if (k !== CACHE && k !== PACK) await caches.delete(k);
   await self.clients.claim();
 })()));
 
+const packed = async (path) => (await caches.has(PACK)) ? (await caches.open(PACK)).match(path, { ignoreSearch: true }) : undefined;
+/** The copy on this device: what the page kept lately, else the download. */
+async function copy(req, url) {
+  const seen = await caches.open(CACHE), path = url.origin + url.pathname, page = req.mode === "navigate";
+  return (await seen.match(req, { ignoreSearch: true })) || (await packed(page && path.endsWith("/") ? `${path}index.html` : path))
+    || (page ? (await seen.match("./")) || (await packed(new URL("./index.html", self.registration.scope).href)) : undefined);
+}
+
 self.addEventListener("fetch", (e) => {
-  const req = e.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== location.origin || url.pathname.endsWith("/offline.json")) return;
+  if (req.headers.get("x-pack")) return; // the download itself stores what it fetches
+  const tile = /\/data\/tiles\//.test(url.pathname), built = /\/assets\//.test(url.pathname);
   e.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    try {
-      const res = await fetch(req);
-      if (res.ok) cache.put(req, res.clone());
+    if (tile) { const t = await packed(url.origin + url.pathname); if (t) return t; }
+    const here = await copy(req, url);
+    if (built && here) return here;
+    const net = fetch(req).then((res) => {
+      if (res.status === 200) { const c = res.clone(); void caches.open(CACHE).then((k) => k.put(req, c)).catch(() => {}); }
       return res;
-    } catch (err) {
-      const hit = await cache.match(req, { ignoreSearch: true });
-      if (hit) return hit;
-      if (req.mode === "navigate") {
-        const page = (await cache.match("./")) || (await cache.match("./index.html"));
-        if (page) return page;
-      }
-      throw err;
-    }
+    });
+    if (!here) return net;
+    return Promise.race([net.catch(() => here), new Promise((r) => setTimeout(() => r(here), SLOW))]);
   })());
 });

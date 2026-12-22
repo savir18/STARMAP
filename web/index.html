@@ -221,9 +221,14 @@
       <button data-view="space" role="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-25 12 12)"/><circle cx="19" cy="7.5" r="1"/></svg><span>3D</span></button>
       <button data-view="objects" role="tab"><svg viewBox="0 0 24 24"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/></svg><span>Objects</span></button>
     </div>
+    <div class="sections">
+      <button id="sky-btn" class="phone-only" title="The sky"><svg viewBox="0 0 24 24"><path d="M12 2.5c.8 5.6 3.9 8.7 9.5 9.5-5.6.8-8.7 3.9-9.5 9.5-.8-5.6-3.9-8.7-9.5-9.5 5.6-.8 8.7-3.9 9.5-9.5z"/></svg><span>Sky</span></button>
+      <button id="discover-btn" data-hub="discover" aria-expanded="false" aria-controls="playpanel" title="Discover: satellites, planets, events and more"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span>Discover</span></button>
+      <button id="tours-btn" data-hub="learn" aria-expanded="false" aria-controls="playpanel" title="Learn: guided tours and lessons"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3 4.5v13c4 0 7 .5 9 2 2-1.5 5-2 9-2v-13c-4 0-7 .5-9 2zM12 6.5v13"/></svg><span>Learn</span></button>
+      <button id="hunt-btn" data-hub="games" aria-expanded="false" aria-controls="playpanel" title="Games"><svg viewBox="0 0 24 24"><path d="M7.5 7h9a5 5 0 0 1 4.9 6l-.7 3.300a2.300 2.300 0 0 1-4 1L14.5 15h-5l-2.200 2.300a2.300 2.300 0 0 1-4-1L2.6 13a5 5 0 0 1 4.9-6z"/><path d="M8 9.5v3M6.5 11h3M15.5 10h.01M17.5 12h.01"/></svg><span>Games</span></button>
+      <button id="badges-btn" data-hub="badges" aria-expanded="false" aria-controls="playpanel" title="Badges and profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 7.5 5-2.800 5 2.800-1.5-7.5"/></svg><span>Badges</span></button>
+    </div>
     <div class="tools">
-      <button id="tours-btn" aria-expanded="false" aria-controls="tourpanel" title="Guided tours"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span>Tours</span></button>
-      <button id="hunt-btn" aria-expanded="false" aria-controls="playpanel" title="Play and learn: games, lessons and badges"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg><span>Play</span></button>
       <button id="layers-btn" aria-expanded="false" aria-controls="layers" title="Layers (l)"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5z"/><path d="m2.5 12.5 9.5 5 9.5-5M2.5 16.5l9.5 5 9.5-5"/></svg><span>Layers</span></button>
       <button id="time-btn" class="sky-only" aria-expanded="false" aria-controls="timepanel" title="Time travel (t)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Time</span></button>
       <button data-toggle="red" class="desk-only" title="Red light for observing (r)"><svg viewBox="0 0 24 24"><path d="M9 2h6v4l-1.5 3v11a1.5 1.5 0 0 1-3 0V9L9 6z"/><path d="M12 12v3"/></svg><span>Red light</span></button>
@@ -278,41 +283,79 @@
   <div id="banner" class="banner" hidden><span id="banner-text"></span><button id="banner-close" aria-label="Hide this notice">×</button></div>
   <div id="status" class="status" role="status">Loading stars…</div>
 
-  <div class="pop" id="playpanel" hidden>
-    <h3>Play &amp; learn</h3>
-    <p class="pp-label">Sky school</p>
-    <div class="pp-list" id="lesson-list"></div>
-    <p class="pp-label">Games</p>
-    <div class="pp-list">
-      <button class="tour-item" data-game="daily"><b>Daily challenge</b><span id="daily-status">Five questions, new every day</span></button>
-      <button class="tour-item" data-game="hunt"><b>Star hunt</b><span>Find the named star on the map</span></button>
-      <button class="tour-item" data-game="con"><b>Constellation quiz</b><span>Name the shape the map flies to</span></button>
-      <button class="tour-item" data-game="compare"><b>Higher or lower</b><span>Which star is farther, bigger, hotter?</span></button>
-      <button class="tour-item" data-game="light"><b>Light time machine</b><span>When did a star's light set off?</span></button>
-    </div>
-    <p class="pp-label">Explore</p>
-    <div class="pp-list">
-      <button class="tour-item" data-game="birthday"><b>Your birthday star</b><span>The star whose light left it the year you were born</span></button>
-      <button class="tour-item" data-game="meteors"><b>Meteor showers</b><span id="meteor-status">When the next one peaks, and where to look</span></button>
-      <button class="tour-item" data-game="scale"><b>Scale of the universe</b><span>Zoom from Earth to the edge of everything we can see</span></button>
-      <button class="tour-item" data-game="satellites"><b>Satellites around Earth</b><span>Where every satellite is right now, and when to see the ISS</span></button>
-      <button class="tour-item" data-game="depth"><b>Constellations in depth</b><span>See how far apart a constellation's stars really are</span></button>
-      <button class="tour-item" data-game="planets"><b>Planets of other stars</b><span>Visit thousands of real planetary systems</span></button>
-      <button class="tour-item" data-game="news"><b>Space news and launches</b><span>Today's headlines and the next rockets</span></button>
-      <button class="tour-item" data-game="point"><b>Point your phone at the sky</b><span>Hold it up and see the stars behind it, named</span></button>
-      <button class="tour-item" data-game="calendar"><b>Space calendar</b><span id="cal-status">Eclipses, planets and meteor showers ahead</span></button>
-      <button class="tour-item" data-game="teach"><b>For teachers</b><span>Lesson plans, printable worksheets and projector mode</span></button>
-      <button class="tour-item" data-game="maker"><b>Make a constellation</b><span>Join stars into your own figure, then share it</span></button>
+  <section class="hub" id="playpanel" hidden aria-labelledby="hub-title" tabindex="-1">
+    <header class="hub-head">
+      <h2 id="hub-title">Games</h2>
+      <button class="pg-close" id="hub-close" aria-label="Back to the sky">✕</button>
+    </header>
+
+    <div class="hub-pane" data-pane="discover" hidden>
+      <p class="hub-lead">Real things in space, right now and always.</p>
+      <h3 class="pp-label">Out there</h3>
+      <div class="pp-list">
+        <button class="tour-item" data-game="satellites"><b>Satellites around Earth</b><span>Where every satellite is right now, and when to see the ISS</span></button>
+        <button class="tour-item" data-game="planets"><b>Planets of other stars</b><span>Visit thousands of real planetary systems</span></button>
+        <button class="tour-item" data-game="scale"><b>Scale of the universe</b><span>Zoom from Earth to the edge of everything we can see</span></button>
+        <button class="tour-item" data-game="depth"><b>Constellations in depth</b><span>See how far apart a constellation's stars really are</span></button>
+        <button class="tour-item" data-goview="objects"><b>Famous objects</b><span>Stars, nebulae and galaxies as 3D models</span></button>
+        <button class="tour-item" id="vr-open" data-icon="vr"><b>Virtual reality</b><span>With a VR headset, or your phone in a VR box</span></button>
+      </div>
+      <h3 class="pp-label">Coming up</h3>
+      <div class="pp-list">
+        <button class="tour-item" data-game="calendar"><b>Space calendar</b><span id="cal-status">Eclipses, planets and meteor showers ahead</span></button>
+        <button class="tour-item" data-game="meteors"><b>Meteor showers</b><span id="meteor-status">When the next one peaks, and where to look</span></button>
+        <button class="tour-item" data-game="news"><b>Space news and launches</b><span>Today's headlines and the next rockets</span></button>
+      </div>
+      <h3 class="pp-label">Your sky</h3>
+      <div class="pp-list">
+        <button class="tour-item" data-game="point"><b>Point your phone at the sky</b><span>Hold it up and see the stars behind it, named</span></button>
+        <button class="tour-item" data-game="birthday"><b>Your birthday star</b><span>The star whose light left it the year you were born</span></button>
+        <button class="tour-item" data-game="maker"><b>Make a constellation</b><span>Join stars into your own figure, then share it</span></button>
+        <button class="tour-item" id="offline-open" data-icon="offline"><b>Take it offline</b><span id="offline-status">Download the sky and use it without internet</span></button>
+      </div>
       <div id="mine-list" class="mine-list"></div>
     </div>
-    <div class="pp-log">
+
+    <div class="hub-pane" data-pane="learn" hidden>
+      <p class="hub-lead">Short tours and lessons, read aloud if you like.</p>
+      <dl class="hub-nums" id="learn-nums"></dl>
+      <h3 class="pp-label">Guided tours</h3>
+      <div class="pp-list" id="tour-list"></div>
+      <h3 class="pp-label">Sky school</h3>
+      <div class="pp-list" id="lesson-list"></div>
+      <h3 class="pp-label">In class</h3>
+      <div class="pp-list">
+        <button class="tour-item" data-game="teach"><b>For teachers</b><span>Lesson plans, printable worksheets and projector mode</span></button>
+      </div>
+      <details class="narr" id="narr">
+        <summary>Narration voice</summary>
+        <label class="narr-row">Voice <select id="narr-voice"></select></label>
+        <label class="narr-row">Speed <input type="range" id="narr-speed" min="0.75" max="1.3" step="0.05"><output id="narr-speed-out"></output></label>
+        <label class="narr-row narr-check"><input type="checkbox" id="narr-amb"> Space ambience and chimes</label>
+        <button class="narr-test" id="narr-test">▶ Hear a sample</button>
+      </details>
+    </div>
+
+    <div class="hub-pane" data-pane="games">
+      <p class="hub-lead">Quick games made from real star data.</p>
+      <dl class="hub-nums" id="game-nums"></dl>
+      <div class="pp-list">
+        <button class="tour-item feature" data-game="daily"><b>Daily challenge</b><span id="daily-status">Five questions, new every day</span></button>
+        <button class="tour-item" data-game="hunt"><b>Star hunt</b><span>Find the named star on the map</span></button>
+        <button class="tour-item" data-game="con"><b>Constellation quiz</b><span>Name the shape the map flies to</span></button>
+        <button class="tour-item" data-game="compare"><b>Higher or lower</b><span>Which star is farther, bigger, hotter?</span></button>
+        <button class="tour-item" data-game="light"><b>Light time machine</b><span>When did a star's light set off?</span></button>
+      </div>
+    </div>
+
+    <div class="hub-pane" data-pane="badges" hidden>
       <div class="pp-log-head"><span>Logbook</span><span><b id="badge-count">0</b> of <span id="badge-total">0</span> badges <button id="badge-share" class="link-btn" hidden>Share</button></span></div>
       <div class="pp-bar"><i id="badge-bar"></i></div>
       <p id="badge-say" class="badge-say" aria-live="polite"></p>
       <ul id="badge-list" class="medals"></ul>
       <div id="account" class="account" hidden></div>
     </div>
-  </div>
+  </section>
 
   <div class="pop" id="birthpanel" hidden role="dialog" aria-labelledby="birth-title">
     <h3 id="birth-title">Your birthday star</h3>
@@ -320,6 +363,13 @@
     <label class="narr-row">Born on <input type="date" id="birth-date" min="1900-01-01"></label>
     <button class="intro-launch" id="birth-go">Find my star <span aria-hidden="true">→</span></button>
     <div id="birth-out" class="birth-out" aria-live="polite"></div>
+  </div>
+
+  <div class="pop" id="offlinepanel" hidden role="dialog" aria-labelledby="offline-title">
+    <h3 id="offline-title">Take it offline</h3>
+    <p class="vr-intro">Download Starloom to this device and use it anywhere, with no internet. Satellites, news and launches stay as they were when you last had a connection.</p>
+    <button class="intro-launch off-install" id="off-install" hidden>Install the app</button>
+    <div id="offline-body"></div>
   </div>
 
   <div class="pop" id="profilepanel" hidden role="dialog" aria-labelledby="profile-title"><div id="profile-body"></div></div>
@@ -343,19 +393,6 @@
     <h3 id="meteor-title">Meteor showers</h3>
     <p class="vr-intro">Each year Earth runs through trails of dust left by comets. The bits burn up as shooting stars that seem to fly out of one spot, the radiant.</p>
     <div id="meteor-list" class="pp-list"></div>
-  </div>
-
-  <div class="pop" id="tourpanel" hidden>
-    <h3>Guided tours</h3>
-    <div id="tour-list"></div>
-    <details class="narr" id="narr">
-      <summary>Narration voice</summary>
-      <label class="narr-row">Voice <select id="narr-voice"></select></label>
-      <label class="narr-row">Speed <input type="range" id="narr-speed" min="0.75" max="1.3" step="0.05"><output id="narr-speed-out"></output></label>
-      <label class="narr-row narr-check"><input type="checkbox" id="narr-amb"> Space ambience and chimes</label>
-      <button class="narr-test" id="narr-test">▶ Hear a sample</button>
-    </details>
-    <button class="vr-open" id="vr-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h13A2.5 2.5 0 0 1 21 8.5v6a2.5 2.5 0 0 1-2.5 2.5h-3.2l-1.8-2.4a1.9 1.9 0 0 0-3 0L8.7 17H5.5A2.5 2.5 0 0 1 3 14.5z"/><circle cx="8" cy="11.5" r="1.6"/><circle cx="16" cy="11.5" r="1.6"/></svg><span><b>Virtual reality</b><span>With a VR headset, or your phone in a VR box</span></span></button>
   </div>
 
   <div class="pop" id="vrsheet" hidden role="dialog" aria-labelledby="vr-title">
