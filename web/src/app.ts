@@ -36,7 +36,7 @@ import { parseDso, type DeepSky } from "./data/dso";
 import { bayerKey, bayerOf, constellationSpan, fold, gaiaIdFromQuery, gaiaIdPosition, parseDeepSky, searchConstellations, searchDeepSky, type Constellation } from "./data/find";
 import { Glide, Slew, prefersReducedMotion } from "./render/motion";
 import { drawHR } from "./ui/learn";
-import { LESSONS, TOURS, TourPlayer, type Check, type Tour, type TourStep } from "./ui/tour";
+import { LESSONS, TOURS, TourPlayer, type Check, type Tour } from "./ui/tour";
 import { EQ_TO_GAL, lookAt, mat3MulVec } from "./astro/galactic";
 import { birthdayStars, decodeFigure, encodeFigure, spawnStreak, upcomingShowers, type MyFigure, type Shower, type Streak } from "./ui/fun";
 import { medalSvg } from "./ui/badges";
@@ -50,7 +50,8 @@ import { figureShape, shareCard, type ShareCard } from "./ui/sharecard";
 import { describeLength, drawScale, STOPS as SCALE_STOPS, tAt, viewAt } from "./ui/scale";
 import { icsFor, skyEvents, type SkyEvent } from "./astro/calendar";
 import { Ambience, Narrator, phrases, saveVoiceSettings, type Phrase } from "./ui/voice";
-import { drawCard, eyeLayout, HeadTracker, loadVrSettings, saveVrSettings, viewFromLook, LENS_NAMES, LensWarp } from "./ui/phonevr";
+import { drawButton, drawCard, eyeLayout, gazeMenu, HeadTracker, loadVrSettings, MENU_BELOW, saveVrSettings, viewFromLook, VIEWERS, LENS_NAMES, LensWarp, type MenuItem } from "./ui/phonevr";
+import { VrGuide, type GuideStop } from "./ui/vrguide";
 import { BADGE_GROUPS, type Badge, badgeState, BADGES, bestStreak, COLLECTOR, compareQuestion, constellationQuestion, dailyQuestions, daySeed, lightQuestion, Logbook, nextBadge, QuizRun, seeded, type CompareKind, type Fig, type Question, type StarFacts } from "./ui/games";
 import { EVENTS } from "./ui/learn";
 import { StarHunt, quizPool } from "./ui/quiz";
@@ -148,8 +149,8 @@ let names: NameEntry[] = [];
 let constellations: ConstellationFigure[] = [];
 let selected = -1;                                  // index into the base catalogue
 let selTile: { cat: Catalog; i: number } | null = null;
-interface VrTour { tour: Tour; steps: { step: TourStep; ra: number; dec: number }[]; i: number; phase: "find" | "talk" | "after" | "done"; since: number; spoken: boolean }
-let vr: { prev: { view: View; fov: number; names: boolean; lines: boolean }; tour: VrTour | null; started: number;
+type VrStop = GuideStop & { ra: number; dec: number };
+let vr: { prev: { view: View; fov: number; names: boolean; lines: boolean }; tour: VrGuide<VrStop> | null; started: number; menu: { lon: number; on: string | null; since: number } | null; wake: { release: () => Promise<void> } | null;
   gaze: { key: string; since: number } | null; locked: { key: string; title: string; lines: string[]; at: Vec3 } | null; lostAt: number } | null = null;
 let maker: { lines: [number, number][][]; lifted: boolean } | null = null;   // making your own constellation
 let shown: MyFigure | null = null;      // a home-made constellation on the map (yours or a shared link)
@@ -1755,6 +1756,8 @@ function renderVrSheet(): void {
     `<label><input type="radio" name="vrmode" value="free"${vrMode === "free" ? " checked" : ""}><span><b>Look around</b><span>Tonight's sky from your place, all around you</span></span></label>`,
     ...VR_TOURS.map((t) => `<label><input type="radio" name="vrmode" value="${t.id}"${vrMode === t.id ? " checked" : ""}><span><b>Tour: ${t.title}</b><span>${t.blurb}</span></span></label>`),
   ].join("");
+  const same = (a: typeof vrSettings) => a.eyeMm === vrSettings.eyeMm && a.fov === vrSettings.fov && a.lens === vrSettings.lens;
+  $<HTMLElement>("#vr-viewers").innerHTML = VIEWERS.map((v) => `<button data-viewer="${v.id}" aria-pressed="${same(v.set)}">${v.name}</button>`).join("");
   $<HTMLElement>("#vr-eye").textContent = `${vrSettings.eyeMm} mm`;
   $<HTMLElement>("#vr-fov").textContent = `${vrSettings.fov}°`;
   $<HTMLElement>("#vr-lens").textContent = LENS_NAMES[vrSettings.lens];
@@ -1768,6 +1771,8 @@ function renderVrSheet(): void {
 vrOpenBtn.addEventListener("click", () => { renderVrSheet(); togglePanel(vrOpenBtn, vrSheet, true); });
 $<HTMLElement>("#vr-modes").addEventListener("change", (e) => { vrMode = (e.target as HTMLInputElement).value; });
 vrSheet.addEventListener("click", (e) => {
+  const viewer = VIEWERS.find((v) => v.id === (e.target as HTMLElement).closest<HTMLElement>("[data-viewer]")?.dataset.viewer);
+  if (viewer) { Object.assign(vrSettings, viewer.set); saveVrSettings(vrSettings); renderVrSheet(); return; }
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-vr]");
   if (!b) return;
   const d = Number(b.dataset.d);
@@ -1799,7 +1804,8 @@ async function enterVr(mode: string): Promise<void> {
   if (hunt) endHunt();
   if (quiz) endQuiz();
   if (intro.open) intro.hide();
-  vr = { prev: { view: settings.view, fov: cam.fovDeg, names: settings.showNames, lines: settings.showLines }, tour: null, started: performance.now(), gaze: null, locked: null, lostAt: 0 };
+  vr = { prev: { view: settings.view, fov: cam.fovDeg, names: settings.showNames, lines: settings.showLines }, tour: null, started: performance.now(), gaze: null, locked: null, lostAt: 0, menu: null, wake: null };
+  void (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request("screen").then((w) => { if (vr) vr.wake = w; else void w.release(); }).catch(() => { /* the screen may dim */ });
   select(-1);
   if (settings.view !== "horizon") setView("horizon");
   cam.perspective = true;
@@ -1812,13 +1818,14 @@ async function enterVr(mode: string): Promise<void> {
   if (allowed) tracker.start(cam.centre.lon);
   const t = VR_TOURS.find((x) => x.id === mode);
   if (t) startVrTour(t);
-  else vrSay("Look around. Hold your gaze on a star to learn about it.");
+  else vrSay("Look around. Hold your gaze on a star to learn about it. Look down for the menu.");
   dirty = true;
 }
 
 function exitVr(): void {
   if (!vr) return;
   const prev = vr.prev;
+  void vr.wake?.release().catch(() => {});
   tracker.stop();
   narrator.stop();
   vr = null;
@@ -2037,41 +2044,61 @@ function vrGazeTarget(): { key: string; title: string; lines: string[]; at: Vec3
   return best;
 }
 
-function startVrTour(t: Tour): void {
-  if (!vr) return;
-  const steps: VrTour["steps"] = [];
-  for (const step of t.steps) {
-    const tg = step.target;
-    if (!tg || step.view === "space" || "fly" in tg) continue;
-    if ("look" in tg) steps.push({ step, ra: tg.look[0], dec: tg.look[1] });
-    else if ("star" in tg) { const k = hipIndex(tg.star); if (k >= 0) { const p = starNow(k); steps.push({ step, ra: p.ra, dec: p.dec }); } }
-    else { const d = dso.find((o) => o.id === tg.dso); if (d) steps.push({ step, ra: d.ra, dec: d.dec }); }
+/** A tour's stops that can be shown on the sky around you. */
+function vrStops(t: Tour): VrStop[] {
+  const out: VrStop[] = [];
+  for (const { target: tg, view, title, text } of t.steps) {
+    if (!tg || view === "space" || "fly" in tg) continue;
+    if ("look" in tg) out.push({ title, text, ra: tg.look[0], dec: tg.look[1] });
+    else if ("star" in tg) { const k = hipIndex(tg.star); if (k >= 0) { const p = starNow(k); out.push({ title, text, ra: p.ra, dec: p.dec }); } }
+    else { const d = dso.find((o) => o.id === tg.dso); if (d) out.push({ title, text, ra: d.ra, dec: d.dec }); }
   }
-  vr.tour = { tour: t, steps, i: 0, phase: "find", since: performance.now(), spoken: false };
-  vrSay(`${t.title}. Turn your head to find each stop. The arrow shows the way.`);
+  return out;
+}
+function startVrTour(t: Tour): void {
+  if (vr) vr.tour = new VrGuide(t.title, vrStops(t), vrSay, performance.now());
+}
+function vrTourTick(now: number, centre: Vec3 | null): void {
+  const s = vr?.tour?.stop;
+  if (!vr?.tour || !centre) return;
+  if (!s) { vr.tour.tick(now, 0, false); return; }
+  const v = radecToVec(s.ra, s.dec);
+  vr.tour.tick(now, angSepDeg(centre, v), altAz(v, cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date).alt < 0);
 }
 
-function vrTourTick(now: number, centre: Vec3 | null): void {
-  const vt = vr?.tour;
-  if (!vt || vt.phase === "done" || !centre) return;
-  const cur = vt.steps[vt.i];
-  if (!cur) { vt.phase = "done"; vrSay("That's the end of the tour. Keep looking around, or take off the headset."); return; }
-  const off = angSepDeg(centre, radecToVec(cur.ra, cur.dec));
-  if (vt.phase === "find") {
-    if (off < 12) {
-      if (now - vt.since > 500) {
-        vt.phase = "talk"; vt.since = now;
-        const below = altAz(radecToVec(cur.ra, cur.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date).alt < 0;
-        vrSay(`${cur.step.title}. ${cur.step.text}${below ? " Right now it's below your horizon: you're looking through the Earth." : ""}`, () => {
-          if (vr?.tour === vt && vt.phase === "talk") { vt.phase = "after"; vt.since = performance.now(); }
-        });
-      }
-    } else vt.since = now;
-  } else if (vt.phase === "after" && now - vt.since > 2500) {
-    vt.i++; vt.phase = "find"; vt.since = now;
-    const nxt = vt.steps[vt.i];
-    if (nxt) vrSay(`Next: ${nxt.step.title}.`);
-  }
+/** The menu on the floor: look down and hold your gaze on an item. */
+function vrMenuItems(): MenuItem[] {
+  const t = vr?.tour && vr.tour.phase !== "done";
+  return [
+    ...(t ? [{ id: "next", label: "Next stop" }, { id: "stop", label: "Stop the tour" }] : VR_TOURS.slice(0, 2).map((x) => ({ id: `tour:${x.id}`, label: x.title }))),
+    { id: "later", label: "3 hours later" }, { id: "lines", label: settings.showLines ? "Hide the lines" : "Show the lines" }, { id: "names", label: settings.showNames ? "Hide the names" : "Show the names" }, { id: "exit", label: "Leave VR" },
+  ];
+}
+function vrMenuDo(id: string): void {
+  if (!vr) return;
+  if (id === "exit") { exitVr(); return; }
+  if (id === "lines") toggle("showLines", !settings.showLines);
+  else if (id === "names") toggle("showNames", !settings.showNames);
+  else if (id === "later") { followNow = false; cam.observer.date = new Date(cam.observer.date.getTime() + 3 * 3600e3); syncWhen(); }
+  else if (id === "next") vr.tour?.next(performance.now());
+  else if (id === "stop") { vr.tour = null; narrator.stop(); }
+  else { const t = VR_TOURS.find((x) => `tour:${x.id}` === id); if (t) startVrTour(t); }
+  dirty = true;
+}
+/** Places the menu, tracks which item is being looked at, and returns what to draw. */
+function vrMenu(now: number): { items: { label: string; at: { x: number; y: number }; part: number }[]; busy: boolean } {
+  const none = { items: [], busy: false };
+  if (!vr) return none;
+  const { lon, lat } = cam.centre;
+  if (lat > MENU_BELOW + (vr.menu ? 8 : 0)) { vr.menu = null; return none; }
+  vr.menu ??= { lon, on: null, since: now };
+  const view = cam.view(), gaze = radecToVec(lon, lat), items = gazeMenu(vrMenuItems(), vr.menu.lon);
+  let best: string | null = null, close = 8.5;
+  for (const it of items) { const a = angSepDeg(gaze, radecToVec(it.lon, it.lat)); if (a < close) { close = a; best = it.id; } }
+  if (best !== vr.menu.on) { vr.menu.on = best; vr.menu.since = now; }
+  const part = best ? Math.min(1, (now - vr.menu.since) / 1300) : 0;
+  if (best && part >= 1) { vr.menu.on = null; vr.menu.since = now + 700; vrMenuDo(best); if (!vr) return none; }
+  return { busy: true, items: items.flatMap((it) => { const at = cam.projectView(mat3MulVec(view, radecToVec(it.lon, it.lat))); return at ? [{ label: it.label, at, part: it.id === best ? Math.max(0, part) : 0 }] : []; }) };
 }
 
 /** Copy the one-eye picture under both lenses and draw the reticle, the info card and the tour guide on top. */
@@ -2082,8 +2109,10 @@ function vrComposite(now: number): void {
   const H = innerHeight, half = cam.width;
   const eyes = eyeLayout(innerWidth, H, vrSettings.eyeMm);
   const centre = cam.unproject(cam.width / 2, cam.height / 2);
+  const menu = vrMenu(now);
+  if (!vr) return;
   // what the person is looking at: hold still on it for a second to open its card
-  const g = vrGazeTarget();
+  const g = menu.busy ? null : vrGazeTarget();
   if (g && vr.gaze?.key === g.key) { if (now - vr.gaze.since > 1100) vr.locked = g; }
   else vr.gaze = g ? { key: g.key, since: now } : null;
   if (vr.locked && centre) {
@@ -2091,7 +2120,7 @@ function vrComposite(now: number): void {
     else vr.lostAt = 0;
   }
   vrTourTick(now, centre);
-  const vt = vr.tour, stop = vt && vt.phase !== "done" ? vt.steps[vt.i] : null;
+  const vt = vr.tour, stop = vt?.stop ?? null;
   const stopPx = stop ? cam.project(radecToVec(stop.ra, stop.dec)) : null;
   const accent = settings.red ? "#ff5a4a" : "#7fe3ff";
 
@@ -2138,11 +2167,12 @@ function vrComposite(now: number): void {
     }
     // cards: what you're looking at, and the tour caption
     // on a tour, the stop's story replaces the gaze card while it's being told
-    if (stop && vt && (vt.phase === "talk" || vt.phase === "after")) drawCard(ctx, mx, my + 34, Math.min(320, half - 24), stop.step.title, [stop.step.text], "#ffc46b");
+    if (menu.busy) for (const it of menu.items) drawButton(ctx, it.at.x, it.at.y, it.label, it.part, accent);
+    else if (stop && vt?.telling) drawCard(ctx, mx, my + 34, Math.min(320, half - 24), stop.title, [stop.text], "#ffc46b");
     else if (vr.locked) drawCard(ctx, mx, my + 26, Math.min(300, half - 30), vr.locked.title, vr.locked.lines, accent);
     if (vt) {
-      const title = vt.phase === "done" ? "Tour complete" : stop ? (vt.phase === "find" ? `Find: ${stop.step.title}` : stop.step.title) : "";
-      const sub = vt.phase === "done" ? "Keep looking around" : `${vt.tour.title} · stop ${vt.i + 1} of ${vt.steps.length}`;
+      const title = vt.phase === "done" ? "Tour complete" : stop ? (vt.phase === "find" ? `Find: ${stop.title}` : stop.title) : "";
+      const sub = vt.phase === "done" ? "Keep looking around" : `${vt.title} · stop ${vt.i + 1} of ${vt.stops.length}`;
       if (title) {
         ctx.textAlign = "center";
         ctx.fillStyle = "#ffc46b"; ctx.font = "600 16px 'Inter', system-ui, sans-serif";
@@ -2153,7 +2183,7 @@ function vrComposite(now: number): void {
       }
     } else if (now - vr.started < 6000) {
       ctx.textAlign = "center"; ctx.fillStyle = "rgba(220,230,240,.85)"; ctx.font = "500 14px 'Inter', system-ui, sans-serif";
-      ctx.fillText("Look around · hold your gaze on a star", mx, 34);
+      ctx.fillText("Hold your gaze on a star · look down for the menu", mx, 34);
       ctx.textAlign = "start";
     }
     ctx.restore();
@@ -2173,18 +2203,19 @@ function vrComposite(now: number): void {
 }
 
 // ---------------------------------------------------------------- VR headsets (WebXR)
-let headset: { end: () => void; state: () => Record<string, unknown> } | null = null;
+let headset: { end: () => void; act: (id: string) => void; state: () => Record<string, unknown> } | null = null;
 $<HTMLButtonElement>("#vr-xr").addEventListener("click", async () => {
   if (!cat || headset) return;
   const note = $<HTMLElement>("#vr-note");
+  narrator.unlock(); // speech needs the tap that started this
   try {
     const m = await import("./ui/webxr");
     const c = cat, { latDeg: lat, lonDeg: lon } = cam.observer, at: number[] = [];
     for (let i = 0; i < c.count; i++) if (c.g[i] < 6.6) at.push(i);
     const dir = new Float32Array(3 * at.length);
     at.forEach((i, k) => dir.set(radecToVec(c.ra[i], c.dec[i]), 3 * k));
-    const lines: number[] = [];
-    for (const f of constellations) for (const seg of f.lines) for (let k = 1; k < seg.length; k++) lines.push(...radecToVec(seg[k - 1][0], seg[k - 1][1]), ...radecToVec(seg[k][0], seg[k][1]));
+    const lines: number[] = [], spans = new Map<string, [number, number]>();
+    for (const f of constellations) { const at0 = lines.length / 3; for (const seg of f.lines) for (let k = 1; k < seg.length; k++) lines.push(...radecToVec(seg[k - 1][0], seg[k - 1][1]), ...radecToVec(seg[k][0], seg[k][1])); spans.set(f.id, [at0, lines.length / 3 - at0]); }
     const middle = (f: ConstellationFigure): [number, number, number] => { const v = f.lines.flat().reduce<Vec3>((a, [ra, dec]) => { const u = radecToVec(ra, dec); return [a[0] + u[0], a[1] + u[1], a[2] + u[2]]; }, [0, 0, 0]); const d = Math.hypot(...v) || 1; return [v[0] / d, v[1] / d, v[2] / d]; };
     headset = await m.startHeadset({
       stars: { dir, mag: Float32Array.from(at, (i) => c.g[i]), rgb: Uint32Array.from(at, (i) => c.rgb[i]) },
@@ -2193,7 +2224,18 @@ $<HTMLButtonElement>("#vr-xr").addEventListener("click", async () => {
         return { name: n.name!, dir: radecToVec(c.ra[n.index], c.dec[n.index]), mag: c.g[n.index], note: `${n.bayer ? `${n.bayer} · ` : ""}magnitude ${c.g[n.index].toFixed(1)}${Number.isFinite(ly) ? `\n${ly < 100 ? ly.toFixed(1) : Math.round(ly).toLocaleString("en-GB")} light-years away` : ""}` };
       }),
       lines: Float32Array.from(lines),
-      constellations: constellations.filter((f) => f.lines.length).map((f) => ({ name: f.name, dir: middle(f) })),
+      constellations: constellations.filter((f) => f.lines.length).map((f) => ({ name: f.name, dir: middle(f), from: spans.get(f.id)![0], count: spans.get(f.id)![1] })),
+      tours: VR_TOURS.map((t) => ({ title: t.title, stops: vrStops(t).map((s) => ({ title: s.title, text: s.text, dir: radecToVec(s.ra, s.dec) })) })),
+      say: vrSay, hush: () => narrator.stop(),
+      glow: milkyWay ? { width: milkyWay.width, height: milkyWay.height, px: Uint8Array.from(atob(milkyWay.data), (ch) => ch.charCodeAt(0)) } : null,
+      near: async () => {
+        await ensureNear();
+        if (!near) return [];
+        const out: { xyz: [number, number, number]; rgb: number; absmag: number; name: string }[] = [{ xyz: [0, 0, 0], rgb: 0xffe9b8, absmag: 4.8, name: "The Sun" }];
+        for (let i = 0; i < near.count; i++) { const [x, y, z] = nearPos(i); if (Math.hypot(x, y, z) < 12) out.push({ xyz: [x, y, z], rgb: near.rgb[i], absmag: near.absmag[i], name: nearName(i) ?? "" }); }
+        return out.sort((a, b) => Math.hypot(...a.xyz) - Math.hypot(...b.xyz));
+      },
+      locale: dateLocale(),
       toHorizon: (d) => skyToHorizonMatrix(lat, lon, d),
       bodies: (d) => solarSystem({ latDeg: lat, lonDeg: lon, date: d }).map((b) => ({ name: b.name, dir: radecToVec(b.ra, b.dec), mag: b.name === "Sun" ? -5 : b.name === "Moon" ? -4 : -1, note: b.name === "Sun" ? "Our star, 8 light-minutes away" : b.name === "Moon" ? "Our companion, 384,400 km away" : "A planet of our Solar System",
         colour: b.name === "Sun" ? "#ffe9a8" : b.name === "Moon" ? "#e8edf2" : b.name === "Mars" ? "#ff9a6b" : "#ffe2b0", size: b.name === "Sun" || b.name === "Moon" ? 2.6 : 1.1 })),
@@ -3317,12 +3359,12 @@ async function start(): Promise<void> {
       tracker.live = true;
     },
     get page() { return pages.current ? { name: pages.current, ...(pages.handle?.state() ?? {}) } : null; }, pages,
-    get headset() { return headset?.state() ?? null; }, endHeadset: () => headset?.end(),
+    get headset() { return headset?.state() ?? null; }, endHeadset: () => headset?.end(), headsetDo: (id: string) => headset?.act(id),
     get depth() { return depth ? { name: depth.d.name, stars: depth.d.stars.length, side: depth.side } : null; }, openDepth,
     get scale() { return scale ? { stop: scale.stop, t: scale.t, title: $<HTMLElement>("#scale-title").textContent } : null; },
     get pointing() { return pointing ? { label: $<HTMLElement>("#pointbar-text").textContent, roll: cam.roll } : null; },
     get offline() { return offline.state(); },
-    get vr() { return vr ? { locked: vr.locked?.title ?? null, stop: vr.tour ? vr.tour.i : null, phase: vr.tour?.phase ?? null } : null; },
+    get vr() { return vr ? { locked: vr.locked?.title ?? null, stop: vr.tour ? vr.tour.i : null, phase: vr.tour?.phase ?? null, menu: vr.menu ? vrMenuItems().map((i) => i.id) : null } : null; },
   };
   dirty = true;
 }

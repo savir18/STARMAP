@@ -307,6 +307,7 @@ async function run(width, height, prefix) {
   // guided tour
   await page.click("#tours-btn");
   await wait(250);
+  check(`${prefix}: the Learn tab opens with its own link`, await page.evaluate(() => location.hash === "#learn" && document.querySelectorAll("#tour-list [data-tour]").length >= 3 && document.querySelector("#tours-btn").getAttribute("aria-current") === "page"));
   await page.click('[data-tour="highlights"]');
   await wait(600);
   const t1 = await page.$eval("#tour-title", (e) => e.textContent);
@@ -337,6 +338,16 @@ async function run(width, height, prefix) {
   const vrState = await page.evaluate(() => ({ vr: window.starmap.vr, half: document.querySelector("#gl").width < document.querySelector("#vr-canvas").width }));
   check(`${prefix}: in phone VR, looking at Vega opens its card`, vrState.vr?.locked === "Vega" && vrState.half, JSON.stringify(vrState));
   await page.screenshot({ path: `${out}/${prefix}-11v-vr.png` });
+  // looking down brings up the menu; holding the gaze on an item does it
+  const down = (id) => page.evaluate((x) => { const c = window.starmap.cam; if (!x) { c.centre = { lon: c.centre.lon, lat: -45 }; return; } }, id);
+  await down(); await wait(300);
+  const menu = await page.evaluate(() => window.starmap.vr.menu);
+  check(`${prefix}: in phone VR, looking down opens the menu`, menu?.includes("exit") && menu.some((m) => m.startsWith("tour:")), JSON.stringify(menu));
+  const lon0 = await page.evaluate(() => window.starmap.cam.centre.lon);
+  await page.evaluate((l) => { window.starmap.cam.centre = { lon: l, lat: -37 }; }, lon0); // the middle of the top row: the second tour
+  await wait(500); await page.screenshot({ path: `${out}/${prefix}-11w-vr-menu.png` }); await wait(1400);
+  const onTour = await page.evaluate(() => window.starmap.vr);
+  check(`${prefix}: holding the gaze on a tour starts it`, onTour?.stop === 0 && onTour.menu?.includes("stop"), JSON.stringify(onTour));
   await page.evaluate(() => document.querySelector("#vr-exit").click());
   await wait(500);
   check(`${prefix}: leaving phone VR restores the map`, await page.evaluate(() => !window.starmap.vr && !window.starmap.cam.perspective && document.querySelector("#vr").hidden));
@@ -345,6 +356,7 @@ async function run(width, height, prefix) {
   const clickEl = (sel) => page.evaluate((q) => document.querySelector(q).click(), sel);
   await clickEl("#hunt-btn");
   await wait(400);
+  check(`${prefix}: the Games tab shows games only`, await page.evaluate(() => location.hash === "#games" && !document.querySelector('[data-pane="games"]').hidden && [...document.querySelectorAll("[data-pane]")].filter((p) => !p.hidden).length === 1));
   const lessons = await page.$$eval("#lesson-list [data-lesson]", (b) => b.length);
   check(`${prefix}: play panel lists the sky school lessons and games`, !(await page.$eval("#playpanel", (e) => e.hidden)) && lessons === 4, `${lessons} lessons`);
   await page.screenshot({ path: `${out}/${prefix}-12-play.png` });
@@ -371,6 +383,7 @@ async function run(width, height, prefix) {
   check(`${prefix}: quiz closes`, await page.$eval("#quizcard", (e) => e.hidden));
   await clickEl("#hunt-btn");
   await wait(300);
+  await clickEl("#badges-btn"); await wait(150);
   await clickEl('#badge-list [data-badge="systems10"]');
   check(`${prefix}: tapping a badge tells how to earn it, and how far you are`, /Visit 10 planetary systems.*of 10/.test((await page.$eval("#badge-say", (e) => e.textContent)) ?? ""));
   await page.evaluate(() => document.querySelector('#badge-list [data-badge="systems10"]').scrollIntoView({ block: "center" })); await wait(100);
@@ -682,6 +695,11 @@ const seen = await page.evaluate(async () => {
   return [...names];
 });
 check("pointing in the headset names stars", seen.length >= 3, seen.join(", "));
+const inVr = (id) => page.evaluate((x) => { window.starmap.headsetDo(x); return window.starmap.headset; }, id);
+check("the headset menu starts a tour", (await inVr("tour0")).guide?.phase === "find" && (await page.evaluate(() => window.starmap.headset.menu)).includes("stop"));
+await inVr("stop"); await inVr("room"); await page.waitForFunction(() => window.starmap.headset.room > 10, { timeout: 8000 }).catch(() => {});
+check("the star room shows the nearest stars by name", await page.evaluate(() => window.starmap.headset.room > 10));
+check("and leads back to the sky", (await inVr("sky")).room === -1 && (await page.evaluate(() => window.starmap.headset.menu)).includes("tour0"));
 await page.evaluate(() => window.starmap.endHeadset());
 await page.waitForFunction(() => window.starmap.headset === null, { timeout: 5000 }).catch(() => {});
 check("leaving the headset returns to the map", await page.evaluate(() => window.starmap.headset === null));
@@ -690,7 +708,20 @@ await page.goto(`${url}#tonight`, { waitUntil: "networkidle0" });
 await page.waitForFunction(() => navigator.serviceWorker?.controller, { timeout: 10000 }).catch(() => {});
 await page.reload({ waitUntil: "networkidle0" });       // fills the cache through the worker
 await wait(800);
+// "Take it offline": download the smallest size, then use a page that was never opened, with no signal
+await page.evaluate(async () => { document.querySelector("#offline-open").click(); });
+await page.waitForSelector('#offline-body [value="0"]', { timeout: 8000 }).catch(() => {});
+await page.evaluate(() => document.querySelector('#offline-body [value="0"]').click()); await wait(100);
+await page.evaluate(() => document.querySelector('[data-off="go"]').click());
+await page.waitForFunction(() => window.starmap.offline.pack?.done && !window.starmap.offline.busy, { timeout: 60000 }).catch(() => {});
+check("the site can be downloaded for offline use", await page.evaluate(() => window.starmap.offline.pack?.done && /Ready to use offline/.test(document.querySelector("#offline-body").textContent)), JSON.stringify(await page.evaluate(() => window.starmap.offline)));
+await page.screenshot({ path: `${out}/offline-panel.png` });
+await page.evaluate(async () => { for (const k of await caches.keys()) if (k !== "starloom-pack") await caches.delete(k); });
 await page.setOfflineMode(true);
+await page.goto(`${url}#planets`, { waitUntil: "domcontentloaded" }).catch(() => {}); await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {});
+await page.waitForFunction(() => window.starmap?.page?.ready, { timeout: 20000 }).catch(() => {});
+check("offline, a page that was never opened before works from the download", await page.evaluate(() => window.starmap?.page?.name === "planets" && window.starmap.page.ready && window.starmap.gmax >= 6.5));
+await page.goto(`${url}#tonight`, { waitUntil: "domcontentloaded" }).catch(() => {});
 await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {});
 await page.waitForFunction(() => window.starmap?.gmax > 0, { timeout: 15000 }).catch(() => {});
 const offlineOk = await page.evaluate(() => document.querySelector("#status")?.textContent === "" && window.starmap?.gmax > 0).catch(() => false);
