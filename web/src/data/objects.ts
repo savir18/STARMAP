@@ -6,7 +6,7 @@ import { supernovaAt } from "../sim/supernova";
 
 const AU = 215; // solar radii per astronomical unit
 
-export type ObjectKind = "star" | "system" | "cluster" | "nebula" | "galaxy" | "simulation";
+export type ObjectKind = "star" | "system" | "blackhole" | "cluster" | "nebula" | "galaxy" | "simulation";
 export interface Famous {
   id: string;
   name: string;
@@ -455,15 +455,15 @@ export const FAMOUS: Famous[] = [
     scene: () => ({ spheres: [{ pos: [0, 0, 0], r: 0.09, teff: 36000, glow: 2, minPx: 4, label: "Eta Carinae" }],
       clouds: [background(130, 700, 40)], rings: [], volume: { kind: "bipolar", radius: 2.4, tilt: 30 }, dist: 8, pitch: 10, autoSpin: 0.5,
       note: "Model of the Homunculus: two dusty lobes thrown off in the Great Eruption of the 1840s, lit by the star between them, with a thin skirt of gas at the waist." }) },
-  { id: "gaiabh3", wiki: "Gaia BH3", name: "Gaia BH3", kind: "system", sky: [294.83, 14.93], tagline: "A black hole found by Gaia",
+  { id: "gaiabh3", wiki: "Gaia BH3", name: "Gaia BH3", kind: "blackhole", sky: [294.83, 14.93], tagline: "A black hole found by Gaia",
     text: "In 2024 Gaia caught an old star wobbling around something unseen: a dormant black hole of over 30 Suns, the heaviest known from a star in our galaxy, under 2,000 light-years away. It gives off no light; only its pull gives it away.",
     facts: [["Black hole mass", "about 31 Suns (Gaia DR4)"], ["Companion", "an old giant star, 0.8 Suns"], ["Orbit", "about 12 years, very stretched"], ["Distance", "about 1,950 light-years"]],
     scene: () => blackHoleBinary({ teff: 5200, rStar: 5, mStar: 0.81, mBh: 31.1, ecc: 0.74, a: 60, name: "Gaia BH3" }) },
-  { id: "sgra", wiki: "Sagittarius A*", name: "Sagittarius A*", kind: "system", sky: [266.42, -29.01], tagline: "The black hole at the heart of the Milky Way",
+  { id: "sgra", wiki: "Sagittarius A*", name: "Sagittarius A*", kind: "blackhole", sky: [266.42, -29.01], tagline: "The black hole at the heart of the Milky Way",
     text: "26,000 light-years away, at the centre of our galaxy, sits a black hole of 4 million Suns. Astronomers proved it is there by following stars whipping round it; in 2022 the Event Horizon Telescope photographed its shadow.",
     facts: [["Mass", "4.3 million Suns"], ["Distance", "26,000 light-years"], ["Star S2's orbit", "16 years, within 120 AU of it"]],
     scene: sagittariusA },
-  { id: "m87star", wiki: "Messier 87", name: "M87*", kind: "system", sky: [187.71, 12.39], tagline: "The first black hole ever photographed",
+  { id: "m87star", wiki: "Messier 87", name: "M87*", kind: "blackhole", sky: [187.71, 12.39], tagline: "The first black hole ever photographed",
     text: "At the heart of the giant galaxy M87 sits a black hole of 6.5 billion Suns, wider than our whole Solar System. In 2019 the Event Horizon Telescope showed the first picture of one: a ring of glowing gas around a dark shadow.",
     facts: [["Mass", "about 6.5 billion Suns"], ["Distance", "about 55 million light-years"], ["First photograph", "April 2019"]],
     scene: () => ({ spheres: [{ pos: [0, 0, 0], r: 1, teff: 0, blackHole: true, disc: 1.1, glow: 1.2 }], clouds: [background(90, 600, 42)], rings: [], dist: 13, pitch: 9, autoSpin: 0.6,
