@@ -21,6 +21,10 @@ export class Camera {
   fovDeg = 90;
   mapScale = 1;
   mapOffsetY = 0;
+  /** Phone VR: a lens-like perspective projection (straight lines stay straight) instead of stereographic. */
+  perspective = false;
+  /** Phone VR: turn of the view about its centre, degrees (head tilt). */
+  roll = 0;
 
   constructor(public width: number, public height: number, public observer: Observer) {}
 
@@ -48,7 +52,10 @@ export class Camera {
       const c = Math.cos(this.centre.lon * DEG), s = Math.sin(this.centre.lon * DEG);
       return [c, s, 0, -s, c, 0, 0, 0, 1];
     }
-    return lookAt(radecToVec(this.centre.lon, this.centre.lat));
+    const v = lookAt(radecToVec(this.centre.lon, this.centre.lat));
+    if (!this.roll) return v;
+    const c = Math.cos(this.roll * DEG), s = Math.sin(this.roll * DEG);
+    return mat3Mul([c, -s, 0, s, c, 0, 0, 0, 1], v);
   }
 
   /** Sky -> view, as used by the star shader. */
@@ -59,6 +66,7 @@ export class Camera {
     if (this.mode === "map") {
       return this.mapScale * 0.96 * Math.min(this.width / (4 * SQRT2), this.height / (2 * SQRT2));
     }
+    if (this.perspective) return (Math.min(this.width, this.height) / 2) / Math.tan((Math.min(this.fovDeg, 150) * DEG) / 2);
     return (Math.min(this.width, this.height) / 2) / Math.tan((this.fovDeg * DEG) / 4);
   }
 
@@ -69,6 +77,10 @@ export class Camera {
       const lat = Math.asin(Math.max(-1, Math.min(1, w[2]))) / DEG;
       const m = mollweide(lon, lat);
       return { x: this.width / 2 - m.x * k, y: this.height / 2 - (m.y - this.mapOffsetY) * k };
+    }
+    if (this.perspective) {
+      if (w[2] < 0.05) return null;
+      return { x: this.width / 2 - (w[0] / w[2]) * k, y: this.height / 2 - (w[1] / w[2]) * k };
     }
     if (1 + w[2] < 0.02) return null;
     const p = stereographic(w);
@@ -88,6 +100,9 @@ export class Camera {
       const inv = mollweideInverse(x, (this.height / 2 - py) / k + this.mapOffsetY);
       if (!inv) return null;
       w = radecToVec(inv.lon, inv.lat);
+    } else if (this.perspective) {
+      const y = (this.height / 2 - py) / k, n = Math.hypot(x, y, 1);
+      w = [x / n, y / n, 1 / n];
     } else {
       w = stereographicInverse(x, (this.height / 2 - py) / k);
     }

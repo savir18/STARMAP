@@ -86,7 +86,8 @@ export class Overlay {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cam.width, cam.height);
     const m = cam.matrix();
-    const zenith = cam.mode === "horizon" ? mat3MulVec(mat3Transpose(cam.base()), [0, 0, 1]) : null;
+    // labels hide below the ground, except in phone VR where the whole sky is shown
+    const zenith = cam.mode === "horizon" && !cam.perspective ? mat3MulVec(mat3Transpose(cam.base()), [0, 0, 1]) : null;
     const proj = (v: Vec3): Pt => cam.project(v, m);
     // Labels skip anything below the horizon; lines are hidden by the ground instead.
     const projLabel = (v: Vec3): Pt => (zenith && v[0] * zenith[0] + v[1] * zenith[1] + v[2] * zenith[2] < 0 ? null : proj(v));
@@ -235,6 +236,7 @@ export class Overlay {
   private horizon(cam: Camera, proj: (v: Vec3) => Pt): void {
     const ctx = this.ctx;
     const toSky = mat3Transpose(cam.base());
+    if (cam.perspective) { this.horizonLine(cam, proj, toSky); return; }
     const pts: { x: number; y: number }[] = [];
     for (let az = 0; az <= 360; az += 1) {
       const p = proj(mat3MulVec(toSky, radecToVec(-az, 0)));
@@ -256,6 +258,32 @@ export class Overlay {
       const p = proj(mat3MulVec(toSky, radecToVec(-az, 0)));
       if (p && p.x > -20 && p.x < cam.width + 20 && p.y > -20 && p.y < cam.height + 20) {
         ctx.font = label.length === 1 ? "700 15px 'Inter', system-ui, sans-serif" : "500 11px 'Inter', system-ui, sans-serif";
+        ctx.fillText(label, p.x, p.y + 18);
+      }
+    }
+    ctx.textAlign = "start";
+  }
+
+  /** Phone VR: the horizon as a line with compass points, no ground fill (the whole sky stays visible). */
+  private horizonLine(cam: Camera, proj: (v: Vec3) => Pt, toSky: Mat3): void {
+    const ctx = this.ctx;
+    ctx.strokeStyle = this.colour("horizon");
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    let pen = false;
+    for (let az = 0; az <= 360; az += 1) {
+      const p = proj(mat3MulVec(toSky, radecToVec(-az, 0)));
+      if (!p) { pen = false; continue; }
+      if (pen) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
+      pen = true;
+    }
+    ctx.stroke();
+    ctx.fillStyle = this.colour("horizon");
+    ctx.textAlign = "center";
+    for (const [label, az] of [["N", 0], ["NE", 45], ["E", 90], ["SE", 135], ["S", 180], ["SW", 225], ["W", 270], ["NW", 315]] as const) {
+      const p = proj(mat3MulVec(toSky, radecToVec(-az, 0)));
+      if (p && p.x > -20 && p.x < cam.width + 20 && p.y > -20 && p.y < cam.height + 20) {
+        ctx.font = label.length === 1 ? "700 16px 'Inter', system-ui, sans-serif" : "500 12px 'Inter', system-ui, sans-serif";
         ctx.fillText(label, p.x, p.y + 18);
       }
     }

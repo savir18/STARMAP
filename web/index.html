@@ -90,7 +90,7 @@
           <button class="intro-launch" data-intro="launch">Launch star map <span aria-hidden="true">→</span></button>
           <div class="intro-more" role="group" aria-label="Or start with">
             <button data-intro="tonight">Tonight's sky</button><button data-intro="objects">Objects in 3D</button>
-            <button data-intro="tour">Guided tour</button><button data-intro="hunt">Play &amp; learn</button>
+            <button data-intro="tour">Guided tour</button><button data-intro="hunt">Play &amp; learn</button><button data-intro="vr">Phone VR</button>
           </div>
           <a class="lp-scroll" href="#lp-idea">Read the idea <span aria-hidden="true">↓</span></a>
         </div>
@@ -270,6 +270,27 @@
   <div class="pop" id="tourpanel" hidden>
     <h3>Guided tours</h3>
     <div id="tour-list"></div>
+    <button class="vr-open" id="vr-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h13A2.5 2.5 0 0 1 21 8.5v6a2.5 2.5 0 0 1-2.5 2.5h-3.2l-1.8-2.4a1.9 1.9 0 0 0-3 0L8.7 17H5.5A2.5 2.5 0 0 1 3 14.5z"/><circle cx="8" cy="11.5" r="1.6"/><circle cx="16" cy="11.5" r="1.6"/></svg><span><b>Phone VR</b><span>Slide your phone into a VR box and stand inside the sky</span></span></button>
+  </div>
+
+  <div class="pop" id="vrsheet" hidden role="dialog" aria-labelledby="vr-title">
+    <h3 id="vr-title">Phone VR</h3>
+    <p class="vr-intro">For a phone in a VR box (the kind you slide your phone into). The sky turns as you move your head. Look at a star for a moment to learn about it.</p>
+    <p class="pp-label">What to see</p>
+    <div class="vr-modes" id="vr-modes"></div>
+    <p class="pp-label">Fit your headset</p>
+    <div class="vr-fit">
+      <label>Eye distance <span><button data-vr="eye" data-d="-1" aria-label="Closer">−</button><output id="vr-eye">63 mm</output><button data-vr="eye" data-d="1" aria-label="Wider">+</button></span></label>
+      <label>Field of view <span><button data-vr="fov" data-d="-5" aria-label="Narrower">−</button><output id="vr-fov">85°</output><button data-vr="fov" data-d="5" aria-label="Wider">+</button></span></label>
+    </div>
+    <p class="vr-note" id="vr-note"></p>
+    <button class="intro-launch" id="vr-start">Start VR <span aria-hidden="true">→</span></button>
+  </div>
+
+  <div id="vr" hidden>
+    <canvas id="vr-canvas"></canvas>
+    <div class="vr-rotate">Turn your phone sideways, then slide it into the headset</div>
+    <button id="vr-exit">Exit VR</button>
   </div>
 
   <div id="cine" aria-hidden="true">

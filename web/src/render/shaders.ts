@@ -6,7 +6,7 @@ layout(location=2) in float a_mag;
 layout(location=3) in vec3 a_col;
 
 uniform mat3 u_m;        // sky -> view
-uniform int u_mode;      // 0 = Mollweide map, 1 = stereographic
+uniform int u_mode;      // 0 = Mollweide map, 1 = stereographic, 2 = perspective (phone VR)
 uniform float u_k;       // pixels per projection unit
 uniform vec2 u_res;      // canvas size in pixels
 uniform float u_offY;    // map vertical offset (projection units)
@@ -49,6 +49,9 @@ void main() {
   vec2 q;
   if (u_mode == 0) {
     q = mollweide(w);
+  } else if (u_mode == 2) {
+    if (w.z < 0.05) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+    q = w.xy / w.z;
   } else {
     float d = 1.0 + w.z;
     if (d < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
@@ -123,6 +126,8 @@ void main() {
     float c = cos(t);
     float lon = c < 1e-6 ? 0.0 : PI * q.x / (2.0 * SQRT2 * c);
     w = vec3(cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat));
+  } else if (u_mode == 2) {
+    w = normalize(vec3(q, 1.0));
   } else {
     float r2 = dot(q, q);
     w = vec3(2.0 * q, 1.0 - r2) / (1.0 + r2);

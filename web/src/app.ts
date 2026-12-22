@@ -35,7 +35,9 @@ import { parseDso, type DeepSky } from "./data/dso";
 import { bayerKey, bayerOf, constellationSpan, fold, gaiaIdFromQuery, gaiaIdPosition, parseDeepSky, searchConstellations, searchDeepSky, type Constellation } from "./data/find";
 import { Glide, Slew, prefersReducedMotion } from "./render/motion";
 import { drawHR } from "./ui/learn";
-import { LESSONS, TOURS, TourPlayer, type Check } from "./ui/tour";
+import { LESSONS, TOURS, TourPlayer, type Check, type Tour, type TourStep } from "./ui/tour";
+import { lookAt } from "./astro/galactic";
+import { drawCard, eyeLayout, HeadTracker, loadVrSettings, saveVrSettings, viewFromLook } from "./ui/phonevr";
 import { BADGES, compareQuestion, constellationQuestion, dailyQuestions, daySeed, lightQuestion, Logbook, QuizRun, type CompareKind, type Fig, type Question, type StarFacts } from "./ui/games";
 import { EVENTS } from "./ui/learn";
 import { StarHunt, quizPool } from "./ui/quiz";
@@ -103,6 +105,9 @@ let names: NameEntry[] = [];
 let constellations: ConstellationFigure[] = [];
 let selected = -1;                                  // index into the base catalogue
 let selTile: { cat: Catalog; i: number } | null = null;
+interface VrTour { tour: Tour; steps: { step: TourStep; ra: number; dec: number }[]; i: number; phase: "find" | "talk" | "after" | "done"; since: number; spoken: boolean }
+let vr: { prev: { view: View; fov: number; names: boolean; lines: boolean }; tour: VrTour | null; started: number;
+  gaze: { key: string; since: number } | null; locked: { key: string; title: string; lines: string[]; at: Vec3 } | null; lostAt: number } | null = null;
 let litConst: string | null = null;   // a constellation picked from search, drawn highlighted
 let litVia = "";                      // ...and the star pattern the search named, e.g. "Big Dipper"   // or a star from a sky tile
 interface LoadedTile { cat: Catalog; index: SkyIndex | null; entry: TileEntry }
@@ -144,16 +149,19 @@ const yearsOffset = () => (cat ? currentYear(cam.observer.date) - cat.refEpoch :
 
 function resize(): void {
   const dpr = Math.min(devicePixelRatio || 1, 2);
+  const w = vr ? Math.round(innerWidth / 2) : innerWidth; // phone VR draws one eye, then shows it twice
   for (const c of [glCanvas, ovCanvas]) {
-    c.width = Math.round(innerWidth * dpr);
+    c.width = Math.round(w * dpr);
     c.height = Math.round(innerHeight * dpr);
   }
-  cam.resize(innerWidth, innerHeight);
+  if (vr) { vrCanvas.width = Math.round(innerWidth * dpr); vrCanvas.height = Math.round(innerHeight * dpr); }
+  cam.resize(w, innerHeight);
   spaceCam.resize(innerWidth, innerHeight);
   dirty = true;
 }
 
 function twilight(): { dim: number; bg: [number, number, number] } {
+  if (vr) return { dim: 1, bg: settings.red ? [0.02, 0, 0] : [0.008, 0.01, 0.02] }; // VR is a planetarium: always night
   if (cam.mode !== "horizon") return { dim: 1, bg: settings.red ? [0.02, 0, 0] : [0.012, 0.016, 0.03] };
   const s = bodies[0];
   const alt = s ? altAz(radecToVec(s.ra, s.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date).alt : -90;
@@ -215,7 +223,7 @@ function frame(): void {
   const dtMs = Math.min(64, now - lastFrame);
   if (tt.tick((now - lastFrame) / 1000)) { syncTravelUi(); dirty = true; }
   lastFrame = now;
-  stepMotion(now, dtMs);
+  if (vr) vrHead(); else stepMotion(now, dtMs);
   // on a tour: keep the spotlight on the stop, and push in very slowly while holding on it
   if (tours.tour) {
     if (tours.playing && !slew && !prefersReducedMotion() && (settings.view === "planetarium" || settings.view === "horizon") && cam.fovDeg > 6) {
@@ -261,13 +269,14 @@ function frame(): void {
       showGrid: settings.showGrid, showLines: settings.showLines, showNames: settings.showNames,
       showConstNames: settings.showLines && cam.fieldDeg() > 25 && !focusConst, red: settings.red, focusConst: focusConst ?? litConst,
       bodies: tt.years === 0 ? bodies : [], selectedBody, dso, showDso: settings.showDso && !focusConst, selectedDso,
-      marks: tt.years === 0 && !focusConst ? visibleMarks() : [], selectedMark,
+      marks: tt.years === 0 && !focusConst && !vr ? visibleMarks() : [], selectedMark,
       highlights: finder.matches, avoid: uiRects(), selectedLabel: selRef() ? starLabel(selRef()!.i, selRef()!.cat, selRef()!.cat === cat ? names : []) : "",
     });
     updateLocator();
     dirty = false;
-    if (selRef() || selectedBody || tonightShown || selectedDso || selectedMark) renderDetails();
-  }
+    if (vr) vrComposite(now);
+    else if (selRef() || selectedBody || tonightShown || selectedDso || selectedMark) renderDetails();
+  } else if (vr && cat) vrComposite(now);
   requestAnimationFrame(frame);
 }
 
@@ -1441,6 +1450,292 @@ $<HTMLElement>("#tour-list").addEventListener("click", (e) => {
   if (hunt) endHunt();
   tours.start(b.dataset.tour!);
 });
+// ---------------------------------------------------------------- phone VR
+// The sky drawn once for one eye (half the screen), then shown under both lenses of a VR box,
+// turned by the phone's motion sensors. Look at something for a moment to learn about it;
+// a VR tour points you to each stop and reads it out.
+const vrCanvas = $<HTMLCanvasElement>("#vr-canvas");
+const vrLayer = $<HTMLElement>("#vr");
+const vrSheet = $<HTMLElement>("#vrsheet");
+const vrOpenBtn = $<HTMLButtonElement>("#vr-open");
+pops.push([vrOpenBtn, vrSheet]);
+const tracker = new HeadTracker();
+const vrSettings = loadVrSettings();
+let vrMode = "free";
+
+const VR_TOURS = TOURS.filter((t) => t.steps.some((st) => st.view !== "space" && st.target && !("fly" in st.target)));
+function renderVrSheet(): void {
+  $<HTMLElement>("#vr-modes").innerHTML = [
+    `<label><input type="radio" name="vrmode" value="free"${vrMode === "free" ? " checked" : ""}><span><b>Look around</b><span>Tonight's sky from your place, all around you</span></span></label>`,
+    ...VR_TOURS.map((t) => `<label><input type="radio" name="vrmode" value="${t.id}"${vrMode === t.id ? " checked" : ""}><span><b>Tour: ${t.title}</b><span>${t.blurb}</span></span></label>`),
+  ].join("");
+  $<HTMLElement>("#vr-eye").textContent = `${vrSettings.eyeMm} mm`;
+  $<HTMLElement>("#vr-fov").textContent = `${vrSettings.fov}°`;
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const iphone = /iP(hone|ad|od)/.test(navigator.userAgent);
+  $<HTMLElement>("#vr-note").textContent = !touch
+    ? "Open this page on your phone to use it in a headset. Here you can try it with the mouse: drag to look around."
+    : iphone ? "Your iPhone will ask to use motion sensors: tap Allow. Turn the sound up for the tour voice." : "Turn the sound up for the tour voice.";
+}
+vrOpenBtn.addEventListener("click", () => { renderVrSheet(); togglePanel(vrOpenBtn, vrSheet, true); });
+$<HTMLElement>("#vr-modes").addEventListener("change", (e) => { vrMode = (e.target as HTMLInputElement).value; });
+vrSheet.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-vr]");
+  if (!b) return;
+  const d = Number(b.dataset.d);
+  if (b.dataset.vr === "eye") vrSettings.eyeMm = Math.max(54, Math.min(74, vrSettings.eyeMm + d));
+  else vrSettings.fov = Math.max(60, Math.min(110, vrSettings.fov + d));
+  saveVrSettings(vrSettings);
+  renderVrSheet();
+});
+$<HTMLButtonElement>("#vr-start").addEventListener("click", () => { void enterVr(vrMode); });
+$<HTMLButtonElement>("#vr-exit").addEventListener("click", () => exitVr());
+document.addEventListener("fullscreenchange", () => { if (vr && !document.fullscreenElement && vr.started < performance.now() - 1500) exitVr(); });
+
+function vrSay(text: string, onEnd?: () => void): void {
+  if (!canSpeak) { if (onEnd) setTimeout(onEnd, Math.max(4000, text.length * 65)); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 0.97;
+  let done = false;
+  const end = () => { if (!done) { done = true; onEnd?.(); } };
+  u.onend = end; u.onerror = end;
+  speechSynthesis.speak(u);
+  if (onEnd) setTimeout(end, Math.max(6000, text.length * 90)); // some phones never report the end
+}
+
+async function enterVr(mode: string): Promise<void> {
+  if (!cat || vr) return;
+  // started straight from the tap: speech, full screen and the sensor question all need one
+  if (canSpeak) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); }
+  const fs = document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
+  const allowed = await HeadTracker.permission();
+  await fs;
+  try { await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.("landscape"); } catch { /* not every phone allows it */ }
+  togglePanel(vrOpenBtn, vrSheet, false);
+  tours.stop();
+  if (hunt) endHunt();
+  if (quiz) endQuiz();
+  if (intro.open) intro.hide();
+  vr = { prev: { view: settings.view, fov: cam.fovDeg, names: settings.showNames, lines: settings.showLines }, tour: null, started: performance.now(), gaze: null, locked: null, lostAt: 0 };
+  select(-1);
+  if (settings.view !== "horizon") setView("horizon");
+  cam.perspective = true;
+  cam.roll = 0;
+  cam.fovDeg = vrSettings.fov;
+  if (!settings.showLines) toggle("showLines", true);
+  document.body.classList.add("in-vr");
+  vrLayer.hidden = false;
+  resize();
+  if (allowed) tracker.start(cam.centre.lon);
+  const t = VR_TOURS.find((x) => x.id === mode);
+  if (t) startVrTour(t);
+  else vrSay("Look around. Hold your gaze on a star to learn about it.");
+  dirty = true;
+}
+
+function exitVr(): void {
+  if (!vr) return;
+  const prev = vr.prev;
+  tracker.stop();
+  if (canSpeak) speechSynthesis.cancel();
+  vr = null;
+  cam.perspective = false;
+  cam.roll = 0;
+  vrLayer.hidden = true;
+  document.body.classList.remove("in-vr");
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  try { (screen.orientation as unknown as { unlock?: () => void }).unlock?.(); } catch { /* fine */ }
+  if (prev.lines !== settings.showLines) toggle("showLines", prev.lines);
+  resize();
+  setView(prev.view);
+  if (prev.view !== "objects" && prev.view !== "space") cam.fovDeg = prev.view === "horizon" ? 120 : prev.fov;
+  dirty = true;
+}
+
+/** Point the camera where the head is looking. */
+function vrHead(): void {
+  if (tracker.live) {
+    const r = viewFromLook(tracker.look, tracker.up, (c) => lookAt(c));
+    cam.centre = { lon: r.lon, lat: r.lat };
+    cam.roll = r.roll;
+  }
+  dirty = true; // the eye pictures are copied every frame, so the sky is redrawn every frame
+}
+// no motion sensors (a computer): drag to look around
+vrLayer.addEventListener("pointermove", (e) => {
+  if (!vr || tracker.live || !(e.buttons & 1)) return;
+  cam.pan(e.movementX * 2, e.movementY * 2);
+});
+vrLayer.addEventListener("click", (e) => { // the button on many VR boxes taps the screen: pick what's in the middle now
+  if (!vr || (e.target as HTMLElement).id === "vr-exit") return;
+  const g = vrGazeTarget();
+  if (g) vr.locked = g;
+});
+
+/** What sits at the centre of view: the nearest planet, named star or deep-sky object within a few degrees. */
+function vrGazeTarget(): { key: string; title: string; lines: string[]; at: Vec3 } | null {
+  if (!cat) return null;
+  const c = cam.unproject(cam.width / 2, cam.height / 2);
+  if (!c) return null;
+  let best: { key: string; title: string; lines: string[]; at: Vec3 } | null = null, bestD = 3;
+  const consider = (d: number, make: () => { key: string; title: string; lines: string[]; at: Vec3 }) => { if (d < bestD) { bestD = d; best = make(); } };
+  for (const b of bodies) {
+    const v = radecToVec(b.ra, b.dec);
+    consider(angSepDeg(c, v) - 0.8, () => ({ key: `b:${b.name}`, title: b.name, at: v,
+      lines: [b.name === "Sun" ? "Our star" : b.name === "Moon" ? "Earth's Moon" : "Planet", `Magnitude ${b.mag.toFixed(1)}`] }));
+  }
+  for (const n of names) {
+    if (n.index >= cat.count) continue;
+    const p = starNow(n.index), v = radecToVec(p.ra, p.dec);
+    const mag = cat.g[n.index];
+    consider(angSepDeg(c, v) - Math.max(0, (3 - mag) * 0.25), () => {
+      const plx = cat!.plx[n.index];
+      const ly = plx > 0 && cat!.plxOverErr[n.index] > 5 ? 3261.56 / plx : NaN;
+      const lines = [`Magnitude ${mag.toFixed(1)}${n.bayer ? ` · ${n.bayer}` : ""}`];
+      if (Number.isFinite(ly)) {
+        const year = Math.round(new Date().getFullYear() - ly);
+        lines.push(`${ly < 100 ? ly.toFixed(1) : Math.round(ly).toLocaleString("en-GB")} light-years away`);
+        lines.push(year > 0 ? `The light you see left it around ${year} AD` : `The light you see left it around ${Math.abs(year).toLocaleString("en-GB")} BC`);
+      }
+      return { key: `s:${n.index}`, title: n.name || n.bayer, lines, at: v };
+    });
+  }
+  for (const d of dso) {
+    const v = radecToVec(d.ra, d.dec);
+    consider(angSepDeg(c, v) - 0.5, () => ({ key: `d:${d.id}`, title: d.name === d.id ? d.id : `${d.name}`, at: v,
+      lines: [`${d.kind[0].toUpperCase()}${d.kind.slice(1)} · ${d.id}${d.mag != null ? ` · mag ${d.mag}` : ""}`] }));
+  }
+  return best;
+}
+
+function startVrTour(t: Tour): void {
+  if (!vr) return;
+  const steps: VrTour["steps"] = [];
+  for (const step of t.steps) {
+    const tg = step.target;
+    if (!tg || step.view === "space" || "fly" in tg) continue;
+    if ("look" in tg) steps.push({ step, ra: tg.look[0], dec: tg.look[1] });
+    else if ("star" in tg) { const k = hipIndex(tg.star); if (k >= 0) { const p = starNow(k); steps.push({ step, ra: p.ra, dec: p.dec }); } }
+    else { const d = dso.find((o) => o.id === tg.dso); if (d) steps.push({ step, ra: d.ra, dec: d.dec }); }
+  }
+  vr.tour = { tour: t, steps, i: 0, phase: "find", since: performance.now(), spoken: false };
+  vrSay(`${t.title}. Turn your head to find each stop. The arrow shows the way.`);
+}
+
+function vrTourTick(now: number, centre: Vec3 | null): void {
+  const vt = vr?.tour;
+  if (!vt || vt.phase === "done" || !centre) return;
+  const cur = vt.steps[vt.i];
+  if (!cur) { vt.phase = "done"; vrSay("That's the end of the tour. Keep looking around, or take off the headset."); return; }
+  const off = angSepDeg(centre, radecToVec(cur.ra, cur.dec));
+  if (vt.phase === "find") {
+    if (off < 12) {
+      if (now - vt.since > 500) {
+        vt.phase = "talk"; vt.since = now;
+        const below = altAz(radecToVec(cur.ra, cur.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date).alt < 0;
+        vrSay(`${cur.step.title}. ${cur.step.text}${below ? " Right now it's below your horizon: you're looking through the Earth." : ""}`, () => {
+          if (vr?.tour === vt && vt.phase === "talk") { vt.phase = "after"; vt.since = performance.now(); }
+        });
+      }
+    } else vt.since = now;
+  } else if (vt.phase === "after" && now - vt.since > 2500) {
+    vt.i++; vt.phase = "find"; vt.since = now;
+    const nxt = vt.steps[vt.i];
+    if (nxt) vrSay(`Next: ${nxt.step.title}.`);
+  }
+}
+
+/** Copy the one-eye picture under both lenses and draw the reticle, the info card and the tour guide on top. */
+function vrComposite(now: number): void {
+  if (!vr) return;
+  const ctx = vrCanvas.getContext("2d")!;
+  const dpr = vrCanvas.width / Math.max(1, innerWidth);
+  const H = innerHeight, half = cam.width;
+  const eyes = eyeLayout(innerWidth, H, vrSettings.eyeMm);
+  const centre = cam.unproject(cam.width / 2, cam.height / 2);
+  // what the person is looking at: hold still on it for a second to open its card
+  const g = vrGazeTarget();
+  if (g && vr.gaze?.key === g.key) { if (now - vr.gaze.since > 1100) vr.locked = g; }
+  else vr.gaze = g ? { key: g.key, since: now } : null;
+  if (vr.locked && centre) {
+    if (angSepDeg(centre, vr.locked.at) > 7) { if (!vr.lostAt) vr.lostAt = now; else if (now - vr.lostAt > 600) { vr.locked = null; vr.lostAt = 0; } }
+    else vr.lostAt = 0;
+  }
+  vrTourTick(now, centre);
+  const vt = vr.tour, stop = vt && vt.phase !== "done" ? vt.steps[vt.i] : null;
+  const stopPx = stop ? cam.project(radecToVec(stop.ra, stop.dec)) : null;
+  const accent = settings.red ? "#ff5a4a" : "#7fe3ff";
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, vrCanvas.width, vrCanvas.height);
+  for (const [k, cx] of [[0, eyes.left], [1, eyes.right]] as const) {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.beginPath();
+    ctx.rect(k * eyes.half, 0, eyes.half, H);
+    ctx.clip();
+    const x0 = cx - half / 2;
+    ctx.drawImage(glCanvas, x0, 0, half, H);
+    ctx.drawImage(ovCanvas, x0, 0, half, H);
+    ctx.translate(x0, 0);
+    const mx = half / 2, my = H / 2;
+    // reticle, filling up while the gaze holds
+    ctx.strokeStyle = accent; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.arc(mx, my, 7, 0, Math.PI * 2); ctx.stroke();
+    if (vr.gaze && !vr.locked) {
+      const f = Math.min(1, (now - vr.gaze.since) / 1100);
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(mx, my, 11, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // the tour stop: a ring when it's in view, an arrow at the edge when it isn't
+    if (stop) {
+      if (stopPx && stopPx.x > 10 && stopPx.x < half - 10 && stopPx.y > 10 && stopPx.y < H - 10) {
+        ctx.strokeStyle = "#ffc46b"; ctx.lineWidth = 2;
+        const r = 26 + 3 * Math.sin(now / 300);
+        ctx.beginPath(); ctx.arc(stopPx.x, stopPx.y, r, 0, Math.PI * 2); ctx.stroke();
+      } else if (centre) {
+        const m = cam.matrix(), v = radecToVec(stop.ra, stop.dec);
+        const w = [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2]];
+        const ang = Math.atan2(-w[1], -w[0]); // screen x is mirrored, screen y points down
+        const R = Math.min(half, H) * 0.36;
+        ctx.save();
+        ctx.translate(mx + Math.cos(ang) * R, my + Math.sin(ang) * R);
+        ctx.rotate(ang);
+        ctx.fillStyle = "#ffc46b";
+        ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-8, -12); ctx.lineTo(-3, 0); ctx.lineTo(-8, 12); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    }
+    // cards: what you're looking at, and the tour caption
+    // on a tour, the stop's story replaces the gaze card while it's being told
+    if (stop && vt && (vt.phase === "talk" || vt.phase === "after")) drawCard(ctx, mx, my + 34, Math.min(320, half - 24), stop.step.title, [stop.step.text], "#ffc46b");
+    else if (vr.locked) drawCard(ctx, mx, my + 26, Math.min(300, half - 30), vr.locked.title, vr.locked.lines, accent);
+    if (vt) {
+      const title = vt.phase === "done" ? "Tour complete" : stop ? (vt.phase === "find" ? `Find: ${stop.step.title}` : stop.step.title) : "";
+      const sub = vt.phase === "done" ? "Keep looking around" : `${vt.tour.title} · stop ${vt.i + 1} of ${vt.steps.length}`;
+      if (title) {
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffc46b"; ctx.font = "600 16px 'Inter', system-ui, sans-serif";
+        ctx.fillText(title, mx, 34);
+        ctx.fillStyle = "rgba(220,230,240,.75)"; ctx.font = "400 11px 'DM Mono', monospace";
+        ctx.fillText(sub, mx, 52);
+        ctx.textAlign = "start";
+      }
+    } else if (now - vr.started < 6000) {
+      ctx.textAlign = "center"; ctx.fillStyle = "rgba(220,230,240,.85)"; ctx.font = "500 14px 'Inter', system-ui, sans-serif";
+      ctx.fillText("Look around · hold your gaze on a star", mx, 34);
+      ctx.textAlign = "start";
+    }
+    ctx.restore();
+  }
+  // the gap between the lenses
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#000";
+  ctx.fillRect(innerWidth / 2 - 1, 0, 2, H);
+}
+
 $<HTMLButtonElement>("#tour-next").addEventListener("click", () => tours.next());
 $<HTMLButtonElement>("#tour-back").addEventListener("click", () => tours.back());
 $<HTMLButtonElement>("#tour-play").addEventListener("click", () => {
@@ -1807,6 +2102,7 @@ const intro = new Intro($<HTMLElement>("#intro"), (a: IntroAction) => {
   else if (a === "tonight") sky("horizon");
   else if (a === "objects") sky("objects");
   else if (a === "tour") { if (settings.view === "objects") sky("map"); toursBtn.click(); }
+  else if (a === "vr") { if (settings.view === "objects") sky("map"); void dataReady.then(() => { renderVrSheet(); togglePanel(vrOpenBtn, vrSheet, true); }); }
   else if (a === "map") sky("map");
   else if (a === "space") sky("space");
   else if (a === "time") { if (settings.view === "objects" || settings.view === "space") sky("map"); $<HTMLButtonElement>("#time-btn").click(); }
@@ -1957,6 +2253,14 @@ async function start(): Promise<void> {
     spaceCam, get nearSelected() { return nearSelected; }, get nearCount() { return near?.count ?? 0; },
     get flying() { return !!flight; }, get atStar() { return atStar; },
     get huntTarget() { return hunt?.target?.name ?? null; }, get slewing() { return !!slew; },
+    /** Tests: in phone VR, turn the head toward a sky position (as the motion sensors would). */
+    vrAim(ra: number, dec: number) {
+      const m = cam.base(), v = radecToVec(ra, dec);
+      tracker.look = [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+      tracker.up = [0, 0, 1];
+      tracker.live = true;
+    },
+    get vr() { return vr ? { locked: vr.locked?.title ?? null, stop: vr.tour ? vr.tour.i : null, phase: vr.tour?.phase ?? null } : null; },
   };
   dirty = true;
 }

@@ -137,7 +137,7 @@ export class StarRenderer {
       gl.useProgram(this.skyProg);
       // u_minv = transpose(M) (view -> sky); column-major upload of a row-major matrix => pass M itself.
       gl.uniformMatrix3fv(this.su.u_minv, false, new Float32Array(m));
-      gl.uniform1i(this.su.u_mode, cam.mode === "map" ? 0 : 1);
+      gl.uniform1i(this.su.u_mode, cam.mode === "map" ? 0 : cam.perspective ? 2 : 1);
       gl.uniform1f(this.su.u_k, cam.scale());
       gl.uniform2f(this.su.u_res, cam.width, cam.height);
       gl.uniform1f(this.su.u_dpr, dpr);
@@ -154,7 +154,7 @@ export class StarRenderer {
     gl.useProgram(this.prog);
     // GLSL mat3 is column-major: pass the transpose of our row-major matrix.
     gl.uniformMatrix3fv(this.u.u_m, false, new Float32Array(mat3Transpose(m)));
-    gl.uniform1i(this.u.u_mode, cam.mode === "map" ? 0 : 1);
+    gl.uniform1i(this.u.u_mode, cam.mode === "map" ? 0 : cam.perspective ? 2 : 1);
     gl.uniform1f(this.u.u_k, cam.scale());
     gl.uniform2f(this.u.u_res, cam.width, cam.height);
     gl.uniform1f(this.u.u_offY, cam.mode === "map" ? cam.mapOffsetY : 0);
@@ -163,7 +163,7 @@ export class StarRenderer {
     gl.uniform1f(this.u.u_dpr, dpr);
     const zenith = mat3MulVec(mat3Transpose(cam.base()), [0, 0, 1]);
     gl.uniform3f(this.u.u_zenith, zenith[0], zenith[1], zenith[2]);
-    gl.uniform1i(this.u.u_clipHorizon, cam.mode === "horizon" ? 1 : 0);
+    gl.uniform1i(this.u.u_clipHorizon, cam.mode === "horizon" && !cam.perspective ? 1 : 0);
     gl.uniform1f(this.u.u_dim, o.dim);
     gl.uniform1i(this.u.u_red, o.red ? 1 : 0);
     gl.uniform1f(this.u.u_sizeScale, Math.max(0.6, Math.min(1, Math.min(cam.width, cam.height) / 700)));
