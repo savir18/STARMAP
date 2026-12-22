@@ -469,7 +469,7 @@ async function run(width, height, prefix) {
   const dp = await page.evaluate(() => { const d = window.starmap.depth, c = window.starmap.spaceCam; return { ...d, eye: Math.hypot(...c.eye()), space: document.body.classList.contains("mode-space") }; });
   check(`${prefix}: Orion in depth starts at the Sun`, dp.name === "Orion" && dp.stars > 12 && dp.eye < 1 && dp.space, JSON.stringify(dp));
   await page.screenshot({ path: `${out}/${prefix}-12l-depth-earth.png` });
-  await clickEl("#depth-side"); await wait(4600);
+  await clickEl("#depth-side"); await page.waitForFunction(() => window.starmap.depth.side === 1, { timeout: 15000 }).catch(() => {});
   const ds = await page.evaluate(() => ({ side: window.starmap.depth.side, eye: Math.hypot(...window.starmap.spaceCam.eye()), text: document.querySelector("#depth-text").textContent }));
   check(`${prefix}: from the side, the stars spread out in distance`, ds.side === 1 && ds.eye > 100 && /light-years away/.test(ds.text), JSON.stringify(ds));
   await page.screenshot({ path: `${out}/${prefix}-12m-depth-side.png` });
