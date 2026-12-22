@@ -270,6 +270,13 @@
   <div class="pop" id="tourpanel" hidden>
     <h3>Guided tours</h3>
     <div id="tour-list"></div>
+    <details class="narr" id="narr">
+      <summary>Narration voice</summary>
+      <label class="narr-row">Voice <select id="narr-voice"></select></label>
+      <label class="narr-row">Speed <input type="range" id="narr-speed" min="0.75" max="1.3" step="0.05"><output id="narr-speed-out"></output></label>
+      <label class="narr-row narr-check"><input type="checkbox" id="narr-amb"> Space ambience and chimes</label>
+      <button class="narr-test" id="narr-test">▶ Hear a sample</button>
+    </details>
     <button class="vr-open" id="vr-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h13A2.5 2.5 0 0 1 21 8.5v6a2.5 2.5 0 0 1-2.5 2.5h-3.2l-1.8-2.4a1.9 1.9 0 0 0-3 0L8.7 17H5.5A2.5 2.5 0 0 1 3 14.5z"/><circle cx="8" cy="11.5" r="1.6"/><circle cx="16" cy="11.5" r="1.6"/></svg><span><b>Phone VR</b><span>Slide your phone into a VR box and stand inside the sky</span></span></button>
   </div>
 
