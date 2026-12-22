@@ -2,10 +2,10 @@
 import "../ui/page.css";
 import "./view.css";
 import { onTap, type Backdrop } from "../three/stage";
-import { findSystems, METHODS, parseWorlds, planetKind, PRESETS, yearWords, type Planet, type System, type Worlds } from "./data";
-import { WorldScene } from "./scene";
+import { ballCss, climate, feelsLike, findSystems, METHODS, parseWorlds, planetKind, planetTitle, PRESETS, SOLAR_SYSTEM, starColour, warmth, yearWords, type Planet, type System, type Worlds } from "./data";
+import { WorldScene, type Mode } from "./scene";
 
-export interface WorldsOptions { data: string; backdrop: Backdrop | null; goTo: (ra: number, dec: number, label: string) => void; onClose: () => void }
+export interface WorldsOptions { data: string; backdrop: Backdrop | null; goTo: (ra: number, dec: number, label: string) => void; onClose: () => void; did?: (what: "system" | "temperate" | "sizes" | "home", name: string) => void }
 export interface WorldsHandle { close: () => void; state: () => Record<string, unknown>; openSystem: (name: string) => boolean }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -21,10 +21,16 @@ export const NOTE: Record<string, string> = {
   "HR 8799": "Four giant planets that have been photographed directly, moving along their orbits.",
 };
 
+/** A system in miniature for the list: the star, then its planets in order, at their relative sizes. */
+export function miniature(s: System): string {
+  const [r, g, b] = starColour(s.teff).map((v) => Math.round(v * 255)), ps = s.planets.slice(0, 9), big = Math.max(...ps.map((p) => p.radius ?? 2), 2);
+  return `<span class="wo-mini" aria-hidden="true"><i class="sun" style="background:rgb(${r},${g},${b});box-shadow:0 0 9px rgb(${r},${g},${b})"></i>${ps.map((p) => { const d = Math.round(5 + 11 * ((p.radius ?? 2) / big) ** 0.6); return `<i style="width:${d}px;height:${d}px;background:${ballCss(p)}"></i>`; }).join("")}</span>`;
+}
+
 function sizes(p: Planet): string {
-  if (p.radius === null) return "";
-  const top = Math.max(p.radius, 1), k = 40 / top, a = Math.max(1.6, k), b = Math.max(1.6, p.radius * k);
-  return `<svg class="wo-size" viewBox="0 0 200 104" role="img" aria-label="Its size next to Earth's"><circle cx="50" cy="${46}" r="${a.toFixed(1)}" class="e"/><circle cx="142" cy="46" r="${b.toFixed(1)}" class="p"/><text x="50" y="101">Earth</text><text x="142" y="101">${esc(p.letter)}</text></svg>`;
+  if (p.radius === null || p.name === "Earth") return "";
+  const k = 78 / Math.max(p.radius, 1), px = (r: number) => Math.max(4, Math.round(r * k)), ball = (r: number, q: Planet, name: string) => `<span><i style="width:${px(r)}px;height:${px(r)}px;background:${ballCss(q)}"></i>${esc(name)}</span>`;
+  return `<div class="wo-size" role="img" aria-label="Its size next to Earth's">${ball(1, SOLAR_SYSTEM.planets[2], "Earth")}${ball(p.radius, p, planetTitle(p))}</div>`;
 }
 
 export function openWorlds(host: HTMLElement, o: WorldsOptions): WorldsHandle {
@@ -38,12 +44,14 @@ export function openWorlds(host: HTMLElement, o: WorldsOptions): WorldsHandle {
     <input class="wo-search" type="search" placeholder="Find a star or planet: TRAPPIST-1…" aria-label="Find a star or planet" autocomplete="off" spellcheck="false">
     <div class="wo-presets" role="group" aria-label="Lists">${PRESETS.map((p, i) => `<button data-preset="${p.id}" aria-pressed="${i === 0}">${p.name}</button>`).join("")}</div>
     <p class="wo-about" data-about></p>
+    <button class="wo-home" data-home>${miniature(SOLAR_SYSTEM)}<b>Our Solar System</b><span>To compare with</span></button>
     <ol class="wo-list" data-list></ol>
   </div>
 </section>
 <section class="wo-title" aria-live="polite"><h3 data-name></h3><p data-line></p><p class="wo-why" data-why></p>
-  <div class="wo-chips" data-chips role="group" aria-label="Planets"></div>
-  <div class="wo-acts"><button class="pg-btn" data-pause>Pause</button><button class="pg-btn" data-fast aria-pressed="false">Faster</button><button class="pg-btn" data-sky>Show it in our sky</button></div>
+  <div class="wo-cards" data-chips role="group" aria-label="Planets, nearest the star first"></div>
+  <p class="wo-letters" data-letters>Letters show the order planets were found, starting at b. The letter a means the star itself.</p>
+  <div class="wo-acts"><span class="wo-modes" role="group" aria-label="View"><button data-mode="orbits" aria-pressed="true">Orbits</button><button data-mode="sizes" aria-pressed="false">Side by side</button></span><button class="pg-btn" data-pause>Pause</button><button class="pg-btn" data-fast aria-pressed="false">Faster</button><button class="pg-btn" data-sky>Show it in our sky</button></div>
   <small data-scale></small></section>
 <aside class="sat-card wo-card" hidden aria-live="polite"></aside>`;
   const q = <T extends HTMLElement>(s: string) => host.querySelector<T>(s)!;
@@ -51,10 +59,11 @@ export function openWorlds(host: HTMLElement, o: WorldsOptions): WorldsHandle {
   const phone = host.clientWidth < 700;
   let scene: WorldScene | null = null, all: Worlds | null = null, sys: System | null = null, preset = PRESETS[0], closed = false, shown = 60, rows: System[] = [];
 
+  let mode: Mode = "orbits";
   const frameUp = (now = false) => {
     if (!scene) return;
     const w = host.clientWidth, h = host.clientHeight, small = w < 700, carded = !card.hidden;
-    scene.stage.shift(small ? 0 : carded ? 0 : Math.min(150, w * 0.12), small ? (carded ? -h * 0.18 : -h * 0.08) : carded ? -20 : -h * 0.07, now);
+    scene.stage.shift(small ? 0 : carded ? 0 : mode === "sizes" ? 160 : Math.min(150, w * 0.12), small ? (carded ? -h * 0.2 : -h * 0.13) : -h * 0.13, now);
   };
   const setList = (open: boolean) => { side.classList.toggle("open", open); q("[data-toggle-list]").setAttribute("aria-expanded", String(open)); host.classList.toggle("list-open", open); };
   const renderList = () => {
@@ -62,43 +71,53 @@ export function openWorlds(host: HTMLElement, o: WorldsOptions): WorldsHandle {
     const t = search.value.trim();
     rows = t ? findSystems(all.systems, t) : preset.pick(all.systems);
     q("[data-about]").textContent = t ? (rows.length ? `${rows.length === 60 ? "The first 60 matches" : `${rows.length} found`}` : "No star or planet with that name.") : preset.about;
-    q("[data-list]").innerHTML = rows.slice(0, shown).map((s, i) => `<li><button data-sys="${i}" aria-current="${s === sys}"><b>${esc(s.name)}</b><span>${s.planets.length} ${s.planets.length === 1 ? "planet" : "planets"} · ${lyText(s.ly)}</span></button></li>`).join("") + (rows.length > shown ? `<li><button class="more" data-more>Show more</button></li>` : "");
+    q("[data-list]").innerHTML = rows.slice(0, shown).map((s, i) => `<li><button data-sys="${i}" aria-current="${s === sys}">${miniature(s)}<b>${esc(s.name)}</b><span>${s.planets.length} ${s.planets.length === 1 ? "planet" : "planets"} · ${lyText(s.ly)}</span></button></li>`).join("") + (rows.length > shown ? `<li><button class="more" data-more>Show more</button></li>` : "");
   };
-  const showSystem = (s: System) => {
-    sys = s;
+  const showSystem = (s: System, m: Mode = mode) => {
+    sys = s; mode = m;
+    o.did?.(s === SOLAR_SYSTEM ? "home" : "system", s.name);
+    for (const b of host.querySelectorAll<HTMLElement>("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+    host.classList.toggle("sizes", m === "sizes");
     card.hidden = true; host.classList.remove("has-card"); frameUp();
-    scene!.show(s);
+    scene!.show(s, m);
     q("[data-name]").textContent = s.name;
-    q("[data-line]").textContent = `${s.planets.length} known ${s.planets.length === 1 ? "planet" : "planets"} · ${lyText(s.ly)} away · ${starWord(s.teff)}`;
+    q("[data-line]").textContent = s === SOLAR_SYSTEM ? "8 planets · home" : `${s.planets.length} known ${s.planets.length === 1 ? "planet" : "planets"} · ${lyText(s.ly)} away · ${starWord(s.teff)}`;
     q("[data-why]").textContent = NOTE[s.name] ?? "";
-    q("[data-chips]").innerHTML = s.planets.map((p, i) => `<button data-planet="${i}" title="${esc(p.name)}" aria-pressed="false" class="${p.temperate ? "ok" : ""}">${esc(p.letter)}</button>`).join("");
+    q("[data-chips]").innerHTML = s.planets.map((p, i) => `<button data-planet="${i}" title="${esc(p.name)}" aria-pressed="false" class="${p.temperate ? "ok" : ""}"><i style="background:${ballCss(p)}"></i><b>${esc(planetTitle(p))}</b><span>${climate(p)}</span></button>`).join("");
     q("[data-sky]").hidden = s.ra === null || s.dec === null;
+    q("[data-letters]").hidden = s === SOLAR_SYSTEM;
     const missing = s.planets.length - scene!.worlds.length;
     const day = scene!.rate < 1 ? `${(scene!.rate * 24).toFixed(scene!.rate * 24 < 10 ? 1 : 0)} hours` : scene!.rate < 700 ? `${scene!.rate.toFixed(scene!.rate < 10 ? 1 : 0)} days` : `${Math.round(scene!.rate / 365.25)} years`;
-    q("[data-scale]").textContent = `Star and planets are drawn bigger than life${scene!.squeezed ? ", and the wide gaps between orbits are squeezed" : ""}. One second here is about ${day}.${missing ? ` ${missing} without a measured orbit ${missing === 1 ? "is" : "are"} not drawn.` : ""}`;
+    if (m === "sizes") q("[data-scale]").textContent = `Planets are at their true sizes next to each other. The star is not: it would be far bigger.${s.planets.some((p) => p.radius === null) ? " Planets of unknown size are drawn at 1.5 times Earth." : ""}`;
+    else q("[data-scale]").textContent = `Star and planets are drawn bigger than life${scene!.squeezed ? ", and the wide gaps between orbits are squeezed" : ""}. One second here is about ${day}.${missing ? ` ${missing} without a measured orbit ${missing === 1 ? "is" : "are"} not drawn.` : ""}`;
     for (const b of host.querySelectorAll<HTMLElement>("[data-sys]")) b.setAttribute("aria-current", String(rows[Number(b.dataset.sys)] === s));
     if (phone || host.clientWidth < 700) setList(false);
   };
   const showPlanet = (i: number) => {
     if (!sys || !scene) return;
     const p = sys.planets[i];
-    for (const b of host.querySelectorAll<HTMLElement>("[data-planet]")) b.setAttribute("aria-pressed", String(Number(b.dataset.planet) === i));
+    for (const b of host.querySelectorAll<HTMLElement>("[data-planet]")) {
+      const on = Number(b.dataset.planet) === i, box = b.parentElement!;
+      b.setAttribute("aria-pressed", String(on));
+      if (on) box.scrollTo({ left: b.offsetLeft - box.offsetLeft - (box.clientWidth - b.offsetWidth) / 2, behavior: "smooth" });
+    }
     card.hidden = !p; host.classList.toggle("has-card", !!p); frameUp();
     if (!p) { scene.overview(1.2); return; }
-    const k = planetKind(p.radius), c = p.temp === null ? null : p.temp - 273;
+    const k = planetKind(p.radius), t = warmth(p), c = t === null ? null : t - 273;
+    if (p.temperate && sys !== SOLAR_SYSTEM) o.did?.("temperate", p.name);
     scene.select(scene.worlds.findIndex((w) => w.planet === p));
     card.innerHTML = `<button class="pg-close" data-card-close aria-label="Close this card">✕</button>
-<p class="sat-kind"><i style="background:${p.temperate ? "#5fe08f" : "#3fd0e0"}"></i>${k.label}</p><h3>${esc(p.name)}</h3><p class="sat-fame">${k.about}</p>${sizes(p)}
+<p class="sat-kind"><i style="background:${p.temperate ? "#5fe08f" : "#3fd0e0"}"></i>${climate(p)}</p><h3>${esc(planetTitle(p) === `Planet ${p.letter}` ? p.name : planetTitle(p))}</h3>${/^[a-z]$/.test(p.letter) ? `<p class="wo-named">${planetTitle(p) === `Planet ${p.letter}` ? "" : `Official name of ${esc(p.name)}. `}${p.letter === "b" ? "The first planet found at this star" : `Planet number ${p.letter.charCodeAt(0) - 97} found at this star`}</p>` : ""}<p class="sat-fame">${k.about}</p>${sizes(p)}${feelsLike(p, sys) ? `<div class="wo-feel"><h4>${p.radius !== null && p.radius < 2 ? "If you could stand there" : "Seen from there"}</h4><p>${feelsLike(p, sys)}</p></div>` : ""}
 <dl>${p.radius !== null ? `<dt>Size</dt><dd>${p.radius.toFixed(p.radius < 10 ? 2 : 1)} × Earth</dd>` : ""}${p.mass !== null ? `<dt>Mass</dt><dd>${p.mass < 100 ? p.mass.toFixed(p.mass < 10 ? 2 : 0) : int(p.mass)} × Earth</dd>` : ""}
 <dt>Its year</dt><dd>${yearWords(p.period)}</dd>${p.au !== null ? `<dt>From its star</dt><dd>${p.au < 0.1 ? p.au.toFixed(3) : p.au < 10 ? p.au.toFixed(2) : int(p.au)} × Earth–Sun</dd>` : ""}
 ${c !== null ? `<dt>Warmth</dt><dd>about ${int(c)} °C</dd>` : ""}${p.flux !== null ? `<dt>Starlight</dt><dd>${p.flux < 10 ? p.flux.toFixed(2) : int(p.flux)} × Earth's</dd>` : ""}${p.year ? `<dt>Found</dt><dd>${p.year}</dd>` : ""}</dl>
 ${p.temperate ? `<p class="sat-note ok">It gets about the right starlight for liquid water${p.radius !== null && p.radius >= 2 ? ", though a planet this big probably has no solid ground" : ", if it has air. Nobody knows yet"}.</p>` : ""}
 ${METHODS[p.method] ? `<div class="sat-passes"><h4>How it was found</h4><p>${METHODS[p.method]}</p></div>` : ""}
-<p class="wo-small">Nobody has seen its surface: the colours are a guess from its size and warmth. Some sizes and masses in the archive are estimated from each other.</p>
-<div class="sat-acts"><a class="pg-btn" target="_blank" rel="noopener" href="https://exoplanetarchive.ipac.caltech.edu/overview/${encodeURIComponent(p.name)}">NASA archive ↗</a></div>`;
+${sys === SOLAR_SYSTEM ? "" : `<p class="wo-small">Nobody has seen its surface: the colours are a guess from its size and warmth. Some sizes and masses in the archive are estimated from each other.</p>
+<div class="sat-acts"><a class="pg-btn" target="_blank" rel="noopener" href="https://exoplanetarchive.ipac.caltech.edu/overview/${encodeURIComponent(p.name)}">NASA archive ↗</a></div>`}`;
     card.scrollTop = 0;
   };
-  const openSystem = (name: string): boolean => { const s = all?.systems.find((x) => x.name === name); if (!s) return false; showSystem(s); return true; };
+  const openSystem = (name: string): boolean => { const s = name === SOLAR_SYSTEM.name ? SOLAR_SYSTEM : all?.systems.find((x) => x.name === name); if (!s) return false; showSystem(s); return true; };
 
   search.addEventListener("input", () => { shown = 60; renderList(); });
   search.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter" && rows[0]) { showSystem(rows[0]); search.blur(); } if (e.key === "Escape") { search.value = ""; renderList(); search.blur(); } });
@@ -110,6 +129,8 @@ ${METHODS[p.method] ? `<div class="sat-passes"><h4>How it was found</h4><p>${MET
     if (hit("[data-toggle-list]")) return setList(!side.classList.contains("open"));
     if (hit("[data-more]")) { shown += 120; return renderList(); }
     if ((b = hit("[data-preset]"))) { preset = PRESETS.find((p) => p.id === b!.dataset.preset)!; shown = 60; search.value = ""; for (const x of host.querySelectorAll<HTMLElement>("[data-preset]")) x.setAttribute("aria-pressed", String(x === b)); renderList(); q("[data-list]").scrollTop = 0; return; }
+    if (hit("[data-home]")) return showSystem(SOLAR_SYSTEM);
+    if ((b = hit("[data-mode]")) && sys) { if (b.dataset.mode === "sizes") o.did?.("sizes", sys.name); return showSystem(sys, b.dataset.mode as Mode); }
     if ((b = hit("[data-sys]"))) return showSystem(rows[Number(b.dataset.sys)]);
     if (hit("[data-card-close]")) return showPlanet(-1);
     if ((b = hit("[data-planet]"))) return showPlanet(b.getAttribute("aria-pressed") === "true" ? -1 : Number(b.dataset.planet));
@@ -158,5 +179,5 @@ ${METHODS[p.method] ? `<div class="sat-passes"><h4>How it was found</h4><p>${MET
     setList(!phone);
     void load();
   } catch (e) { console.warn("planets", e); q("[data-sub]").textContent = "This device can't show 3D graphics right now."; }
-  return { close, openSystem, state: () => ({ missing: all ? Object.keys(NOTE).filter((n) => !all!.systems.some((s) => s.name === n)) : [], ready: host.classList.contains("ready"), system: sys?.name ?? null, planets: scene?.worlds.length ?? 0, selected: scene && scene.selected >= 0 ? scene.worlds[scene.selected].planet.name : null, days: scene?.days ?? 0, squeezed: scene?.squeezed ?? false, listed: rows.length }) };
+  return { close, openSystem, state: () => ({ missing: all ? Object.keys(NOTE).filter((n) => !all!.systems.some((s) => s.name === n)) : [], ready: host.classList.contains("ready"), system: sys?.name ?? null, mode, planets: scene?.worlds.length ?? 0, selected: scene && scene.selected >= 0 ? scene.worlds[scene.selected].planet.name : null, days: scene?.days ?? 0, squeezed: scene?.squeezed ?? false, listed: rows.length }) };
 }

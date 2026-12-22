@@ -63,3 +63,40 @@ describe("planetary systems", () => {
   });
   it("refuses a file that is not a planet list", () => { expect(() => parseWorlds({})).toThrow(); });
 });
+
+import { SOLAR_SYSTEM, climate, feelsLike, look, officialName, planetTitle, starSize } from "../src/worlds/data";
+describe("planets in plain words", () => {
+  const P = (name: string) => w.systems.flatMap((s) => s.planets).find((p) => p.name === name)!;
+  it("says what a planet is like in two words", () => {
+    expect(climate(P("TRAPPIST-1 e"))).toBe("Mild, rocky");
+    expect(climate(P("TRAPPIST-1 h"))).toBe("Frozen, rocky");
+    expect(climate(P("51 Peg b"))).toBe("Scorching, gas giant");
+    expect(climate(P("K2-18 b"))).toBe("Mild, mini-Neptune");
+    expect(climate({ ...P("K2-18 b"), radius: null, temp: null, flux: null, temperate: false })).toBe("Little known yet");
+  });
+  it("shows an official name where there is one, else the star's name and letter", () => {
+    expect(officialName("51 Peg b")).toBe("Dimidium"); expect(officialName("TRAPPIST-1 e")).toBeNull();
+    expect(planetTitle(P("51 Peg b"))).toBe("Dimidium"); expect(planetTitle(P("TRAPPIST-1 e"))).toBe("Planet e");
+  });
+  it("tells how heavy you would feel, only where there is ground to stand on", () => {
+    const earth = SOLAR_SYSTEM.planets.find((p) => p.name === "Earth")!;
+    expect(feelsLike(earth, SOLAR_SYSTEM)).toMatch(/same weight/);
+    expect(feelsLike(P("TRAPPIST-1 e"), sys("TRAPPIST-1"))).toMatch(/0\.8/);
+    expect(feelsLike(P("51 Peg b"), sys("51 Peg"))).not.toMatch(/weigh/);
+  });
+  it("knows how big the star looks from there", () => {
+    expect(starSize(SOLAR_SYSTEM.planets[2], SOLAR_SYSTEM)).toBeCloseTo(1, 2);
+    expect(starSize(P("TRAPPIST-1 e"), sys("TRAPPIST-1"))).toBeCloseTo(4.07, 1);
+  });
+  it("has our own Solar System to compare with, Earth in the green zone", () => {
+    expect(SOLAR_SYSTEM.planets.map((p) => p.name)).toEqual(["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]);
+    expect(SOLAR_SYSTEM.planets.filter((p) => p.temperate).map((p) => p.name)).toEqual(["Earth", "Mars"]);
+    expect(planetTitle(SOLAR_SYSTEM.planets[2])).toBe("Earth");
+  });
+  it("gives each planet a steady look that fits its size and warmth", () => {
+    expect(look(P("TRAPPIST-1 e")).type).toBe("ocean"); expect(look(P("51 Peg b")).type).toBe("bands"); expect(look(P("55 Cnc e")).type).toBe("lava");
+    expect(look(P("TRAPPIST-1 h")).type).toBe("ice"); expect(look(P("K2-18 b")).type).toBe("haze");
+    expect(look(P("TRAPPIST-1 e"))).toEqual(look(P("TRAPPIST-1 e")));
+    for (const s of [...w.systems, SOLAR_SYSTEM]) for (const p of s.planets) for (const c of look(p).colours) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+  });
+});

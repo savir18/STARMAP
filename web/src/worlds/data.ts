@@ -120,3 +120,84 @@ export const METHODS: Record<string, string> = {
   "Pulsar Timing": "It makes the ticks of a dead, spinning star arrive early or late.",
   "Orbital Brightness Modulation": "Its glow and pull change the star's brightness as it goes round.",
 };
+
+// ---------------------------------------------------------------- in plain words
+/** Names approved by the International Astronomical Union (NameExoWorlds). */
+const OFFICIAL: Record<string, string> = {
+  "51 Peg b": "Dimidium", "55 Cnc b": "Galileo", "55 Cnc c": "Brahe", "55 Cnc d": "Lipperhey", "55 Cnc e": "Janssen", "55 Cnc f": "Harriot",
+  "PSR B1257+12 b": "Draugr", "PSR B1257+12 c": "Poltergeist", "PSR B1257+12 d": "Phobetor", "ups And b": "Saffar", "ups And c": "Samh", "ups And d": "Majriti",
+  "47 UMa b": "Taphao Thong", "47 UMa c": "Taphao Kaew", "eps Eri b": "AEgir", "iot Dra b": "Hypatia", "gam Cep b": "Tadmor", "eps Tau b": "Amateru", "42 Dra b": "Orbitar",
+  "mu Ara b": "Quijote", "mu Ara c": "Dulcinea", "mu Ara d": "Rocinante", "mu Ara e": "Sancho", "HD 149026 b": "Smertrios", "14 And b": "Spe", "18 Del b": "Arion", "ksi Aql b": "Fortitudo", "xi Aql b": "Fortitudo",
+  "HD 86081 b": "Santamasa",
+};
+export const officialName = (n: string): string | null => OFFICIAL[n] ?? null;
+/** What to call a planet: its official name, "Earth", or "Planet e". */
+export const planetTitle = (p: Planet): string => officialName(p.name) ?? (/^[a-z]$/.test(p.letter) ? `Planet ${p.letter}` : p.letter);
+
+/** Balance temperature: the archive's, or worked out from the sunlight. */
+export const warmth = (p: Planet): number | null => p.temp ?? (p.flux !== null ? 278.5 * p.flux ** 0.25 : null);
+const KIND_WORD: Record<Kind["id"], string> = { rocky: "rocky", super: "super-Earth", mini: "mini-Neptune", neptune: "like Neptune", giant: "gas giant", unknown: "" };
+/** Two or three words: "Mild, rocky". */
+export function climate(p: Planet): string {
+  const t = warmth(p), k = KIND_WORD[planetKind(p.radius).id];
+  const c = p.temperate && (t ?? 260) >= 230 ? "Mild" : t === null ? "" : t > 1000 ? "Scorching" : t > 400 ? "Very hot" : t > 273 ? "Hot" : t > 200 ? "Cold" : "Frozen";
+  const out = [c, k].filter(Boolean).join(", ");
+  return out ? out[0].toUpperCase() + out.slice(1) : "Little known yet";
+}
+/** How wide the star looks in that planet's sky, compared with the Sun in ours. */
+export const starSize = (p: Planet, s: System): number | null => (s.srad && p.au ? s.srad / p.au : null);
+const times = (v: number) => (v < 10 ? v.toFixed(1) : String(Math.round(v)));
+export function feelsLike(p: Planet, s: System): string {
+  const out: string[] = [], g = p.mass !== null && p.radius ? p.mass / p.radius ** 2 : null, z = starSize(p, s);
+  if (g !== null && p.radius! < 2) out.push(Math.abs(g - 1) < 0.06 ? "You would feel about the same weight as at home." : `You would weigh ${times(g)} times what you do on Earth.`);
+  if (z !== null && Math.abs(z - 1) > 0.05) out.push(z >= 1 ? `Its star would look ${times(z)} times as wide as our Sun does.` : z > 0.1 ? `Its star would look smaller than our Sun, ${Math.round(z * 100)}% as wide.` : "Its star would look like a very bright dot.");
+  if (p.period !== null && p.period < 300) out.push(`You would have a birthday every ${yearWords(p.period)}.`);
+  return out.join(" ");
+}
+
+// ---------------------------------------------------------------- looks (a guess from size and warmth, except our own planets)
+export type LookType = "lava" | "rock" | "desert" | "ocean" | "ice" | "haze" | "bands";
+/** `colours`: main, second and detail colours. `ring`: inner and outer edge in planet radii. */
+export interface Look { type: LookType; colours: [string, string, string]; seed: number; ring?: [number, number, string] }
+const OWN: Record<string, Omit<Look, "seed">> = {
+  Mercury: { type: "rock", colours: ["#6f6a66", "#a39c94", "#3f3b39"] }, Venus: { type: "haze", colours: ["#d9b77a", "#f1dfae", "#b98a4c"] },
+  Earth: { type: "ocean", colours: ["#12427a", "#4d6b35", "#b59a63"] }, Mars: { type: "desert", colours: ["#a8512c", "#d58a57", "#5f2c1b"] },
+  Jupiter: { type: "bands", colours: ["#b98a63", "#efe0c4", "#b5532f"] }, Saturn: { type: "bands", colours: ["#cdb07a", "#f0e2b8", "#a98a58"], ring: [1.24, 2.27, "#d9c79c"] },
+  Uranus: { type: "haze", colours: ["#8fd3dc", "#c4eef0", "#6fb8c6"] }, Neptune: { type: "haze", colours: ["#2f5fc4", "#6f9cf0", "#1c3f94"] },
+};
+const SETS: Record<LookType, [string, string, string][]> = {
+  lava: [["#1d1413", "#4a2a20", "#ff6a1f"], ["#17120f", "#3d2a24", "#ff8a2b"], ["#241210", "#57251b", "#ff4d1a"]],
+  rock: [["#5b4c42", "#98836f", "#2f2722"], ["#5a5552", "#8f8780", "#322f2d"], ["#6b4a3a", "#a87a5c", "#38251d"]],
+  desert: [["#a4643a", "#dba36c", "#5e3520"], ["#9a7a4c", "#d8bd86", "#574326"], ["#8f4f3a", "#c98a68", "#4e281d"]],
+  ocean: [["#0f3f73", "#4c6a3a", "#b49a66"], ["#0f5268", "#6b6a3c", "#c2a878"], ["#1c3a78", "#5a5148", "#a89a86"]],
+  ice: [["#8fa9ba", "#e6f0f5", "#5d7c92"], ["#a7b4bd", "#f2f5f6", "#77818c"], ["#7f9fb8", "#d5e6ee", "#4f6c86"]],
+  haze: [["#2f6fae", "#8fc2e2", "#1f4c84"], ["#3d8f9a", "#a5dcd9", "#256470"], ["#7a6aa8", "#bfb2dc", "#50437c"], ["#b38a6a", "#e2c4a2", "#7f5c43"]],
+  bands: [["#a87a52", "#ecd9b8", "#a34a2a"], ["#8c6f8f", "#d9c3d3", "#6b3f5c"], ["#6f8aa3", "#d3e0ea", "#3f5f80"], ["#b08a4c", "#f0dfae", "#8c5a2c"]],
+};
+const HOT_GIANT: [string, string, string][] = [["#3a1414", "#8a3420", "#ff7a3a"], ["#2a1a38", "#6a3a6a", "#ff8a5a"], ["#15243f", "#3d5f8c", "#ffb27a"]];
+export function look(p: Planet): Look {
+  let h = 7;
+  for (const c of p.name) h = (h * 31 + c.charCodeAt(0)) % 9973;
+  const own = OWN[p.name];
+  if (own) return { ...own, seed: (h % 500) / 10 };
+  const t = warmth(p) ?? 300, k = planetKind(p.radius).id;
+  const type: LookType = k === "giant" ? "bands" : k === "mini" || k === "neptune" || k === "unknown" ? "haze" : t > 1000 ? "lava" : t > 400 ? "rock" : p.temperate && t >= 230 ? "ocean" : t > 250 ? "desert" : "ice";
+  const set = type === "bands" && t > 1000 ? HOT_GIANT : SETS[type];
+  return { type, colours: set[h % set.length], seed: (h % 500) / 10 };
+}
+/** The same look as a small shaded ball, for lists and buttons. */
+export function ballCss(p: Planet): string {
+  const { type, colours: [a, b, c] } = look(p), shade = "radial-gradient(circle at 32% 30%, rgba(255,255,255,.35), rgba(255,255,255,0) 34%), radial-gradient(circle at 30% 30%, rgba(0,0,0,0) 45%, rgba(0,0,0,.72) 100%)";
+  const skin = type === "bands" || type === "haze" ? `linear-gradient(172deg, ${b} 0 14%, ${a} 22% 34%, ${b} 42% 54%, ${type === "bands" ? c : a} 60% 66%, ${b} 74% 84%, ${a} 100%)`
+    : type === "lava" ? `radial-gradient(circle at 60% 65%, ${c} 0 6%, ${a} 16%), ${a}` : `radial-gradient(ellipse at 62% 38%, ${b} 0 20%, transparent 34%), radial-gradient(ellipse at 34% 70%, ${type === "ocean" ? c : b} 0 14%, transparent 28%), ${a}`;
+  return `${shade}, ${skin}`;
+}
+
+// ---------------------------------------------------------------- home, to compare with
+const own = (name: string, radius: number, mass: number, period: number, au: number, ecc: number, temp: number, year: number | null): Planet =>
+  ({ name, letter: name, radius, mass, period, au, ecc, temp, flux: 1 / (au * au), year, method: "", temperate: 1 / (au * au) <= 1.107 && 1 / (au * au) >= 0.356 });
+export const SOLAR_SYSTEM: System = {
+  name: "Solar System", aka: "Sun", ra: null, dec: null, ly: 0, teff: 5772, srad: 1, smass: 1, vmag: -26.7, lum: 1,
+  planets: [own("Mercury", 0.383, 0.055, 87.97, 0.387, 0.206, 440, null), own("Venus", 0.949, 0.815, 224.7, 0.723, 0.007, 737, null), own("Earth", 1, 1, 365.26, 1, 0.017, 288, null), own("Mars", 0.532, 0.107, 686.98, 1.524, 0.093, 210, null),
+    own("Jupiter", 11.21, 317.8, 4332.6, 5.203, 0.049, 165, null), own("Saturn", 9.45, 95.2, 10759, 9.58, 0.052, 134, null), own("Uranus", 4.01, 14.5, 30687, 19.19, 0.047, 76, 1781), own("Neptune", 3.88, 17.1, 60190, 30.07, 0.01, 72, 1846)],
+};
