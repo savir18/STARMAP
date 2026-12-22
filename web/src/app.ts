@@ -428,7 +428,7 @@ function setFarStars(): void {
 }
 
 // ---------------------------------------------------------------- constellations in depth
-let depth: { d: Depth; side: number; from: DepthView; to: DepthView; sideTo: number; sideFrom: number; t0: number; ms: number } | null = null;
+let depth: { d: Depth; side: number; from: DepthView; to: DepthView; sideTo: number; sideFrom: number; t0: number; ms: number; moving: boolean } | null = null;
 let spaceTouched = 0; // when someone last moved the 3D view
 const depthCard = $<HTMLElement>("#depthcard");
 const viewOf = (): DepthView => ({ yaw: spaceCam.yaw, pitch: spaceCam.pitch, dist: spaceCam.dist, target: [...spaceCam.target] as Vec3, fovy: spaceCam.fovy, roll: spaceCam.roll });
@@ -463,7 +463,7 @@ function openDepth(id = "Ori"): void {
   pickEl.value = id;
   spaceCam.maxDist = 6000;
   const v = earthView(d, innerWidth, innerHeight);
-  depth = { d, side: 0, from: v, to: v, sideFrom: 0, sideTo: 0, t0: performance.now(), ms: 1 };
+  depth = { d, side: 0, from: v, to: v, sideFrom: 0, sideTo: 0, t0: performance.now(), ms: 1, moving: false };
   Object.assign(spaceCam, v);
   document.body.classList.add("in-depth"); depthCard.hidden = false;
   depthOffset();
@@ -486,7 +486,7 @@ function depthTo(side: boolean): void {
   const to = side ? sideView(depth.d, innerWidth, innerHeight) : earthView(depth.d, innerWidth, innerHeight), from = viewOf();
   from.yaw = to.yaw + ((((from.yaw - to.yaw) % 360) + 540) % 360) - 180; // the short way round
   from.roll = to.roll + ((((from.roll - to.roll) % 360) + 540) % 360) - 180;
-  Object.assign(depth, { from, to, sideFrom: depth.side, sideTo: side ? 1 : 0, t0: performance.now(), ms: prefersReducedMotion() ? 1 : 3600 });
+  Object.assign(depth, { from, to, sideFrom: depth.side, sideTo: side ? 1 : 0, t0: performance.now(), ms: prefersReducedMotion() ? 1 : 3600, moving: true });
   glide.stop(); zoomPending = 0;
   $<HTMLElement>("#depth-text").textContent = side ? depthCaption(depth.d) + missingNote(depth.d) : "This is how it looks from Earth. Now step to the side.";
   if (side) earn("depth");
@@ -507,12 +507,13 @@ $<HTMLButtonElement>("#depth-exit").addEventListener("click", () => closeDepth()
 /** Each frame in the 3D view: the depth view's moves, and a slow turn when nobody has touched it for a while. */
 function stepSpace(now: number, dtMs: number): void {
   setFarStars();
-  if (depth && depth.ms > 1 && now - depth.t0 < depth.ms + 50) {
+  if (depth?.moving) {
     const u = Math.min(1, (now - depth.t0) / depth.ms), k = u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2, { from: a, to: b } = depth;
     const mix = (x: number, y: number) => x + (y - x) * k;
     Object.assign(spaceCam, { yaw: mix(a.yaw, b.yaw), pitch: mix(a.pitch, b.pitch), roll: mix(a.roll, b.roll), fovy: mix(a.fovy, b.fovy), dist: Math.exp(mix(Math.log(a.dist), Math.log(b.dist))),
       target: [0, 1, 2].map((i) => mix(a.target[i], b.target[i])) as Vec3 });
     depth.side = mix(depth.sideFrom, depth.sideTo);
+    if (u >= 1) depth.moving = false; // only once the last step has been drawn, however slow the frames are
     dirty = true;
   } else if (!prefersReducedMotion() && !intro.open && !flight && !pages.current && !scale && pointers.size === 0 && nearSelected < 0 && now - spaceTouched > 7000 && (!depth || depth.sideTo === 1) && !pops.some(([, p]) => !p.hidden)) {
     spaceCam.yaw = (spaceCam.yaw + dtMs * 0.0016) % 360;
