@@ -479,6 +479,28 @@ async function run(width, height, prefix) {
 
   await checkPages(page, { check, wait, out, prefix, url });
 
+  // The map must survive heavy use. Browsers allow only so many 3D canvases and take away the oldest one's context
+  // (the map's) when a page forgets to give its own back.
+  const starsLit = () => page.evaluate(() => {
+    const t = document.createElement("canvas"); t.width = t.height = 200;
+    const x = t.getContext("2d"); x.drawImage(document.querySelector("#gl"), 0, 0, 200, 200);
+    const d = x.getImageData(0, 0, 200, 200).data; let lit = 0, white = 0;
+    for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; if (v > 60 && d[i + 3] > 0) lit++; if (v > 740) white++; }
+    return lit > 300 && white < 20000;
+  });
+  for (let i = 0; i < 20; i++) { await page.evaluate((n) => window.starmap.pages.open(n), i % 2 ? "satellites" : "planets"); await wait(350); await page.evaluate(() => window.starmap.pages.close()); await wait(60); }
+  for (const v of ["map", "planetarium"]) {
+    await page.evaluate((x) => document.querySelector(`[data-view="${x}"]`).click(), v); await wait(900);
+    check(`${prefix}: ${v} still draws stars after 20 visits to the 3D pages`, await starsLit() && !(await page.evaluate(() => document.querySelector("#gl").getContext("webgl2").isContextLost())));
+  }
+  // and if the context is taken anyway, everything comes back
+  await page.evaluate(() => { const e = document.querySelector("#gl").getContext("webgl2").getExtension("WEBGL_lose_context"); e.loseContext(); setTimeout(() => e.restoreContext(), 400); });
+  await wait(1800);
+  check(`${prefix}: the sky comes back after the browser drops its graphics`, await starsLit());
+  await page.evaluate(() => document.querySelector('[data-view="space"]').click()); await wait(1200);
+  check(`${prefix}: so do the nearby stars`, await starsLit());
+  await page.evaluate(() => document.querySelector('[data-view="planetarium"]').click()); await wait(400);
+
   // scale of the universe: guided zoom from Earth outwards
   await clickEl("#hunt-btn"); await wait(300);
   await clickEl('[data-game="scale"]');
