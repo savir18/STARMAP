@@ -54,3 +54,9 @@ The repo holds a small preview of the star data. To use the full Gaia data, see 
 ## Credits
 
 Stars: ESA/Gaia/DPAC, Hipparcos (van Leeuwen 2007). Constellation lines and deep-sky objects: d3-celestial (BSD-3-Clause, Olaf Frohn). Satellites: CelesTrak. Exoplanets: NASA Exoplanet Archive. News and launches: Spaceflight News API and Launch Library 2 (The Space Devs). Earth images: NASA. Sky maths: astronomy-engine (MIT, Don Cross). Orbits: satellite.js (MIT). 3D pages: three.js (MIT). Preview star data: HYG database (CC BY-SA 4.0).
+
+## Licence
+
+The code is under the [MIT licence](LICENSE): use it, change it and share it, keeping the notice.
+
+The data and images are not ours and keep their own terms. See the credits above, `web/public/data/ATTRIBUTION.md` and `web/preview-data/ATTRIBUTION.md`; the preview star data, for one, is CC BY-SA 4.0.
