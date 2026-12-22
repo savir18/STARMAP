@@ -23,6 +23,6 @@ export function worldsPanel(born: Date | null, kg: number, locale: string | unde
   const now = new Date(), date = (d: Date) => d.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
   return `<ul class="worlds">${WORLDS.map((w) => {
     const a = born && w.name !== "Moon" ? ageOn(w, born, now) : null;
-    return `<li><i style="--c:${w.colour}"></i><div><b>${w.name}</b>${a ? `<span>You are <strong>${a.years < 10 ? a.years.toFixed(2) : a.years.toFixed(1)}</strong> years old here</span><span>Next birthday: ${date(a.next)}</span>` : ""}<span>${weightOn(w, kg).toFixed(1)} kg on the scales · a 40 cm jump goes ${jumpOn(w) >= 100 ? `${(jumpOn(w) / 100).toFixed(1)} m` : `${jumpOn(w).toFixed(0)} cm`}</span><em>${w.note}</em></div></li>`;
+    return `<li><i style="--c:${w.colour}"></i><div><b>${w.name}</b>${a ? `<span class="age">${a.years < 10 ? a.years.toFixed(2) : a.years.toFixed(1)} years old here</span><span>Next birthday: ${date(a.next)}</span>` : ""}<span>${weightOn(w, kg).toFixed(1)} kg on the scales · a 40 cm jump goes ${jumpOn(w) >= 100 ? `${(jumpOn(w) / 100).toFixed(1)} m` : `${jumpOn(w).toFixed(0)} cm`}</span><em>${w.note}</em></div></li>`;
   }).join("")}</ul>`;
 }

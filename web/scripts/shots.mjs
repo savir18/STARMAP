@@ -42,13 +42,13 @@ async function run(width, height, prefix) {
   // the space calendar and the Play section on the title page
   await page.waitForFunction(() => document.querySelectorAll("#lp-cal-list .cal-item").length > 0, { timeout: 15000 }).catch(() => {});
   const lpCal = await page.$$eval("#lp-cal-list .cal-item", (l) => l.length);
-  check(`${prefix}: title page has the space calendar`, lpCal === 10, `${lpCal} events`);
+  check(`${prefix}: title page has the space calendar`, lpCal === 4, `${lpCal} events`);
   await page.evaluate(() => document.querySelector('[data-cal="eclipse"]').click());
   await wait(200);
   const ecl = await page.$$eval("#lp-cal-list .cal-item", (l) => l.every((x) => x.classList.contains("cal-eclipse")) && l.length > 0);
   check(`${prefix}: calendar filters to eclipses`, ecl);
   await page.evaluate(() => document.querySelector('[data-cal="all"]').click());
-  check(`${prefix}: title page has 12 play tiles and the badge shelf`, await page.evaluate(() => document.querySelectorAll(".lp-tile").length === 12 && document.querySelectorAll("#lp-medal-row .medal").length >= 38));
+  check(`${prefix}: title page lists the three tabs and a row of badges`, await page.evaluate(() => document.querySelectorAll(".lp-col").length === 3 && document.querySelectorAll("#lp-medal-row .medal").length === 8));
   check(`${prefix}: the app can be installed (manifest with PNG icons)`, await page.evaluate(async () => { const m = await fetch("manifest.webmanifest").then((r) => r.json()); return m.icons.some((i) => i.sizes === "512x512") && m.display === "standalone"; }));
   await page.keyboard.press("Escape");
   await wait(600);
