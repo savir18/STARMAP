@@ -39,10 +39,13 @@ import { LESSONS, TOURS, TourPlayer, type Check, type Tour, type TourStep } from
 import { lookAt } from "./astro/galactic";
 import { birthdayStars, decodeFigure, encodeFigure, spawnStreak, upcomingShowers, type MyFigure, type Shower, type Streak } from "./ui/fun";
 import { medalSvg } from "./ui/badges";
+import { LESSON_PLANS, worksheetHtml, type LessonPlan } from "./ui/teach";
+import { figureShape, shareCard, type ShareCard } from "./ui/sharecard";
+import { describeLength, drawScale, STOPS as SCALE_STOPS, tAt, viewAt } from "./ui/scale";
 import { icsFor, skyEvents, type SkyEvent } from "./astro/calendar";
 import { Ambience, Narrator, phrases, saveVoiceSettings, type Phrase } from "./ui/voice";
 import { drawCard, eyeLayout, HeadTracker, loadVrSettings, saveVrSettings, viewFromLook } from "./ui/phonevr";
-import { BADGES, compareQuestion, constellationQuestion, dailyQuestions, daySeed, lightQuestion, Logbook, QuizRun, type CompareKind, type Fig, type Question, type StarFacts } from "./ui/games";
+import { BADGES, compareQuestion, constellationQuestion, dailyQuestions, daySeed, lightQuestion, Logbook, QuizRun, seeded, type CompareKind, type Fig, type Question, type StarFacts } from "./ui/games";
 import { EVENTS } from "./ui/learn";
 import { StarHunt, quizPool } from "./ui/quiz";
 import { Gallery, sceneFor } from "./ui/gallery";
@@ -1644,6 +1647,106 @@ function vrHead(): void {
   }
   dirty = true; // the eye pictures are copied every frame, so the sky is redrawn every frame
 }
+// ---------------------------------------------------------------- the scale of the universe
+// A full-screen zoom from Earth to the edge of the observable universe, in guided steps (read aloud)
+// or freely with the slider.
+const scaleView = $<HTMLElement>("#scaleview"), scaleCanvas = $<HTMLCanvasElement>("#scale-canvas");
+const scaleSlider = $<HTMLInputElement>("#scale-slider");
+let scale: { t: number; from: number; to: number; t0: number; dur: number; stop: number; playing: boolean; raf: number; after: ReturnType<typeof setTimeout> | null } | null = null;
+function openScale(): void {
+  if (intro.open) intro.hide();
+  tours.stop(); stopMaker(); stopMeteors();
+  scaleView.hidden = false;
+  document.body.classList.add("in-scale");
+  scale = { t: 0, from: 0, to: 0, t0: 0, dur: 1, stop: -1, playing: true, raf: 0, after: null };
+  sizeScale();
+  goScaleStop(0);
+  const loop = (now: number) => {
+    if (!scale) return;
+    if (scale.t0) {
+      const k = Math.min(1, (now - scale.t0) / scale.dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      scale.t = scale.from + (scale.to - scale.from) * e;
+      if (k >= 1) scale.t0 = 0;
+      if (document.activeElement !== scaleSlider) scaleSlider.value = String(Math.round(scale.t * 1000));
+    }
+    const ctx = scaleCanvas.getContext("2d")!;
+    const dpr = scaleCanvas.width / Math.max(1, scaleView.clientWidth);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = scaleView.clientWidth, H = scaleView.clientHeight, narrow = W < 700;
+    // on a phone the card covers the bottom, so the scale bar and width go at the top
+    ctx.clearRect(0, 0, W, H);
+    const cardH = narrow ? (scaleView.querySelector<HTMLElement>(".scale-card")?.offsetHeight ?? 0) + 10 : 0;
+    drawScale(ctx, W, H - cardH, viewAt(scale.t), now, narrow ? 46 : H - 30);
+    ctx.fillStyle = "rgba(223,232,240,.8)"; ctx.font = "400 12px 'DM Mono', monospace"; ctx.textAlign = narrow ? "left" : "right";
+    ctx.fillText(`VIEW: ${describeLength(viewAt(scale.t)).toUpperCase()} ACROSS`, narrow ? 24 : W - 24, narrow ? 72 : H - 40);
+    ctx.textAlign = "start";
+    scale.raf = requestAnimationFrame(loop);
+  };
+  scale.raf = requestAnimationFrame(loop);
+}
+function sizeScale(): void {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  scaleCanvas.width = Math.round(scaleView.clientWidth * dpr);
+  scaleCanvas.height = Math.round(scaleView.clientHeight * dpr);
+}
+addEventListener("resize", () => { if (scale) sizeScale(); });
+function goScaleStop(i: number): void {
+  if (!scale) return;
+  i = Math.max(0, Math.min(SCALE_STOPS.length - 1, i));
+  const st = SCALE_STOPS[i];
+  if (scale.after) { clearTimeout(scale.after); scale.after = null; }
+  scale.stop = i;
+  scale.from = scale.t; scale.to = tAt(st.view); scale.t0 = performance.now();
+  scale.dur = Math.min(4500, 900 + Math.abs(scale.to - scale.from) * 9000);
+  $<HTMLElement>("#scale-title").textContent = st.title;
+  $<HTMLElement>("#scale-text").textContent = st.text;
+  $<HTMLElement>("#scale-count").textContent = `${i + 1} of ${SCALE_STOPS.length}`;
+  $<HTMLButtonElement>("#scale-next").textContent = i === SCALE_STOPS.length - 1 ? "Back to Earth" : "Zoom out ▶";
+  $<HTMLButtonElement>("#scale-back").disabled = i === 0;
+  if (i === SCALE_STOPS.length - 1) earn("scale");
+  const mine = i;
+  const next = () => { if (scale && scale.playing && scale.stop === mine && mine < SCALE_STOPS.length - 1) scale.after = setTimeout(() => goScaleStop(mine + 1), 1200); };
+  if (narrate && canSpeak) narrator.say(phrases(st.title, st.text), undefined, next);
+  else scale.after = setTimeout(next, Math.max(5000, st.text.length * 60) - 1200);
+}
+function closeScale(): void {
+  if (!scale) return;
+  cancelAnimationFrame(scale.raf);
+  if (scale.after) clearTimeout(scale.after);
+  scale = null;
+  narrator.stop();
+  scaleView.hidden = true;
+  document.body.classList.remove("in-scale");
+}
+$<HTMLButtonElement>("#scale-next").addEventListener("click", () => { if (!scale) return; goScaleStop(scale.stop === SCALE_STOPS.length - 1 ? 0 : scale.stop + 1); });
+$<HTMLButtonElement>("#scale-back").addEventListener("click", () => { if (scale) goScaleStop(scale.stop - 1); });
+$<HTMLButtonElement>("#scale-exit").addEventListener("click", () => closeScale());
+$<HTMLButtonElement>("#scale-play").addEventListener("click", () => {
+  if (!scale) return;
+  scale.playing = !scale.playing;
+  const b = $<HTMLButtonElement>("#scale-play");
+  b.textContent = scale.playing ? "❚❚" : "▶"; b.setAttribute("aria-label", scale.playing ? "Pause" : "Play");
+  if (!scale.playing) { narrator.stop(); if (scale.after) clearTimeout(scale.after); }
+  else goScaleStop(scale.stop + (scale.stop < SCALE_STOPS.length - 1 ? 1 : 0));
+});
+scaleSlider.addEventListener("input", () => {
+  if (!scale) return;
+  scale.playing = false; $<HTMLButtonElement>("#scale-play").textContent = "▶";
+  narrator.stop(); if (scale.after) clearTimeout(scale.after);
+  scale.t0 = 0; scale.t = Number(scaleSlider.value) / 1000;
+  // show the step nearest this zoom
+  let best = 0;
+  SCALE_STOPS.forEach((st, k) => { if (Math.abs(tAt(st.view) - scale!.t) < Math.abs(tAt(SCALE_STOPS[best].view) - scale!.t)) best = k; });
+  if (best !== scale.stop) { scale.stop = best; $<HTMLElement>("#scale-title").textContent = SCALE_STOPS[best].title; $<HTMLElement>("#scale-text").textContent = SCALE_STOPS[best].text; $<HTMLElement>("#scale-count").textContent = `${best + 1} of ${SCALE_STOPS.length}`; }
+});
+scaleView.addEventListener("wheel", (e) => {
+  if (!scale) return;
+  e.preventDefault();
+  scale.t0 = 0; scale.t = Math.min(1, Math.max(0, scale.t + e.deltaY * 0.0006));
+  scaleSlider.value = String(Math.round(scale.t * 1000));
+}, { passive: false });
+addEventListener("keydown", (e) => { if (scale && e.key === "Escape") closeScale(); });
+
 // ---------------------------------------------------------------- point your phone at the sky
 // The same head tracking as phone VR, full screen: hold the phone up and the map shows what's behind it.
 async function startPointing(): Promise<void> {
@@ -1986,11 +2089,12 @@ function refreshPlayPanel(): void {
   $<HTMLElement>("#badge-count").textContent = String(got);
   $<HTMLElement>("#badge-total").textContent = String(BADGES.length);
   $<HTMLElement>("#badge-bar").style.width = `${(100 * got) / BADGES.length}%`;
+  $<HTMLButtonElement>("#badge-share").hidden = got === 0;
   $<HTMLElement>("#badge-list").innerHTML = BADGES.map((b) => `<li class="${logbook.has(b.id) ? "got" : ""}" title="${b.name}: ${b.how}">${medalSvg(b.id, logbook.has(b.id))}<b>${b.name}</b><span>${b.how}</span></li>`).join("");
   const next = upcomingShowers(new Date())[0];
   $<HTMLElement>("#meteor-status").textContent = next.days === 0 ? `${next.shower.name} peak tonight!` : `Next: ${next.shower.name} in ${next.days} day${next.days === 1 ? "" : "s"}`;
   const mine = loadMine();
-  $<HTMLElement>("#mine-list").innerHTML = mine.length ? `<p class="pp-label">My constellations</p>${mine.map((f, k) => `<span class="mine-item"><button data-mine="${k}">${esc(f.name)}</button><button data-mine-del="${k}" aria-label="Delete ${esc(f.name)}">✕</button></span>`).join("")}` : "";
+  $<HTMLElement>("#mine-list").innerHTML = mine.length ? `<p class="pp-label">My constellations</p>${mine.map((f, k) => `<span class="mine-item"><button data-mine="${k}">${esc(f.name)}</button><button data-mine-share="${k}" aria-label="Share a picture of ${esc(f.name)}">⤴</button><button data-mine-del="${k}" aria-label="Delete ${esc(f.name)}">✕</button></span>`).join("")}` : "";
 }
 /** The badge medals on the title page. */
 function renderLpMedals(): void {
@@ -2008,7 +2112,8 @@ playPanel.addEventListener("click", (e) => {
   const t = e.target as HTMLElement;
   const l = t.closest<HTMLElement>("[data-lesson]");
   const g = t.closest<HTMLElement>("[data-game]");
-  const m = t.closest<HTMLElement>("[data-mine]"), md = t.closest<HTMLElement>("[data-mine-del]");
+  const m = t.closest<HTMLElement>("[data-mine]"), md = t.closest<HTMLElement>("[data-mine-del]"), ms = t.closest<HTMLElement>("[data-mine-share]");
+  if (ms) { const f = loadMine()[Number(ms.dataset.mineShare)]; if (f) void sendCard({ kind: "constellation", kicker: "A constellation I made", title: f.name, lines: ["Drawn star by star in the real sky. Open Starloom to make your own."], figure: figureShape(f.lines) }, `My constellation "${f.name}" on Starloom`); return; }
   if (md) { const all = loadMine(); all.splice(Number(md.dataset.mineDel), 1); saveMine(all); refreshPlayPanel(); return; }
   if (m) { togglePanel(playBtn, playPanel, false); showFigure(loadMine()[Number(m.dataset.mine)]); return; }
   if (!l && !g) return;
@@ -2023,6 +2128,8 @@ function startGame(game: string): void {
   if (game === "meteors") { togglePanel(playBtn, meteorPanel, true); renderMeteors(); return; }
   if (game === "maker") { startMaker(); return; }
   if (game === "point") { void startPointing(); return; }
+  if (game === "scale") { openScale(); return; }
+  if (game === "teach") { togglePanel(playBtn, teachPanel, true); renderTeach(); return; }
   if (game === "calendar") { togglePanel(playBtn, calPanel, true); renderCalendar($<HTMLElement>("#cal-list"), "all", 40); return; }
   if (game === "hunt") { endQuiz(); startHunt(); return; }
   startQuiz(game as QuizGame);
@@ -2053,6 +2160,7 @@ function findBirthStar(): void {
   const fmt = (d: Date) => d.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   out.innerHTML = `<div class="birth-hero">${medalSvg("birthday", true)}<div><b>${esc(hits[0].name)}</b><span>${hits[0].ly.toFixed(1)} light-years away. The light reaching you tonight left it around ${fmt(hits[0].leftOn)}${hits[0].before ? ", just before you were born" : ", just after you were born"}.</span></div></div>
 <div class="pp-list">${hits.map((h) => `<button class="tour-item" data-bstar="${h.index}"><b>Show me ${esc(h.name)}</b><span>Light left ${fmt(h.leftOn)} · mag ${h.mag.toFixed(1)}</span></button>`).join("")}
+<button class="tour-item" data-bshare><b>Share a picture of it</b><span>A card to post or send, with your star on it</span></button>
 <button class="tour-item" data-bsky><b>The sky the night you were born</b><span>Your place, 9 pm on ${birth.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</span></button></div>`;
   earn("birthday");
 }
@@ -2062,6 +2170,12 @@ $<HTMLElement>("#birth-out").addEventListener("click", (e) => {
   const t = e.target as HTMLElement;
   const b = t.closest<HTMLElement>("[data-bstar]");
   if (b) { togglePanel(playBtn, birthPanel, false); toSkyView(); select(Number(b.dataset.bstar), true); return; }
+  if (t.closest("[data-bshare]")) {
+    const hero = $<HTMLElement>("#birth-out .birth-hero");
+    const name = hero.querySelector("b")?.textContent ?? "", about = hero.querySelector("span")?.textContent ?? "";
+    void sendCard({ kind: "birthday", kicker: "My birthday star", title: name, lines: [about, "Find yours on Starloom."] }, `My birthday star is ${name}.`);
+    return;
+  }
   if (t.closest("[data-bsky]")) {
     const d = new Date(`${$<HTMLInputElement>("#birth-date").value}T21:00:00`);
     if (Number.isNaN(d.getTime())) return;
@@ -2072,6 +2186,76 @@ $<HTMLElement>("#birth-out").addEventListener("click", (e) => {
     dirty = true;
   }
 });
+
+// ---------------------------------------------------------------- teacher mode
+const teachPanel = $<HTMLElement>("#teachpanel");
+pops.push([playBtn, teachPanel]);
+const CLASS_KEY = "starmap.className";
+let teachPlan: LessonPlan | null = null;
+function renderTeach(): void {
+  const body = $<HTMLElement>("#teach-body");
+  const proj = document.body.classList.contains("presenter");
+  if (!teachPlan) {
+    body.innerHTML = `<p class="vr-intro">Ready-made lessons for a class with a projector. Each plan has timings, things to open in Starloom, and a worksheet with answers to print.</p>
+<button class="tour-item${proj ? " on" : ""}" data-teach-proj><b>Projector mode: ${proj ? "on" : "off"}</b><span>Bigger text and labels that read from the back of the room</span></button>
+<p class="pp-label">Lesson plans</p>
+<div class="pp-list">${LESSON_PLANS.map((p) => `<button class="tour-item" data-plan="${p.id}"><b>${esc(p.title)}</b><span>Ages ${esc(p.ages)} · ${p.minutes} minutes</span></button>`).join("")}</div>`;
+    return;
+  }
+  const p = teachPlan;
+  let cls = ""; try { cls = localStorage.getItem(CLASS_KEY) ?? ""; } catch { /* private mode */ }
+  body.innerHTML = `<button class="link-btn teach-back" data-teach-back>← All plans</button>
+<h4 class="teach-h">${esc(p.title)}</h4>
+<p class="teach-meta">Ages ${esc(p.ages)} · ${p.minutes} minutes</p>
+<p class="teach-goals"><b>Goals:</b> ${p.goals.map(esc).join("; ")}.</p>
+<ol class="teach-steps">${p.steps.map((st, k) => `<li><span class="teach-min">${st.minutes} min</span><p>${esc(st.text)}</p>${st.open ? `<button class="link-btn" data-teach-open="${k}">Open: ${esc(st.open.label)} →</button>` : ""}</li>`).join("")}</ol>
+<label class="narr-row">Class name <input id="teach-class" maxlength="40" value="${esc(cls)}" placeholder="e.g. 7B (optional)"></label>
+<div class="card-actions"><button class="primary" data-teach-print>Print worksheet</button><button data-teach-proj>${proj ? "Projector mode: on" : "Projector mode: off"}</button></div>`;
+}
+function setPresenter(on: boolean): void {
+  document.body.classList.toggle("presenter", on);
+  overlay.labelScale = on ? 1.6 : 1;
+  $<HTMLElement>("#teachbar").hidden = !on;
+  try { localStorage.setItem("starmap.presenter", on ? "1" : "0"); } catch { /* private mode */ }
+  dirty = true;
+}
+function printWorksheet(p: LessonPlan): void {
+  const cls = ($<HTMLInputElement>("#teach-class")?.value ?? "").trim();
+  try { localStorage.setItem(CLASS_KEY, cls); } catch { /* private mode */ }
+  // three tick-box questions from the quiz, different each time
+  const extra: Question[] = [];
+  const st = quizStars(), r = seeded(Date.now() % 100000);
+  for (const what of ["farther", "hotter", "bigger"] as const) { const q = compareQuestion(st, what, r); if (q) extra.push(q); }
+  const lq = lightQuestion(st, EVENTS, new Date().getFullYear(), r); if (lq) extra.push(lq);
+  const html = worksheetHtml(p, extra, cls);
+  const w = open("", "_blank");
+  if (w) { w.document.open(); w.document.write(html); w.document.close(); }
+  else {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    a.download = `starloom-worksheet-${p.id}.html`; document.body.append(a); a.click(); a.remove();
+    showToastText("Pop-ups are blocked, so the worksheet was downloaded instead.");
+  }
+}
+teachPanel.addEventListener("click", (e) => {
+  const t = e.target as HTMLElement;
+  const plan = t.closest<HTMLElement>("[data-plan]");
+  if (plan) { teachPlan = LESSON_PLANS.find((x) => x.id === plan.dataset.plan) ?? null; renderTeach(); teachPanel.scrollTop = 0; return; }
+  if (t.closest("[data-teach-back]")) { teachPlan = null; renderTeach(); return; }
+  if (t.closest("[data-teach-proj]")) { setPresenter(!document.body.classList.contains("presenter")); renderTeach(); return; }
+  if (t.closest("[data-teach-print]") && teachPlan) { printWorksheet(teachPlan); return; }
+  const o = t.closest<HTMLElement>("[data-teach-open]");
+  if (o && teachPlan) {
+    const step = teachPlan.steps[Number(o.dataset.teachOpen)];
+    if (!step?.open) return;
+    togglePanel(playBtn, teachPanel, false);
+    if (step.open.kind === "game") startGame(step.open.id);
+    else { if (hunt) endHunt(); endQuiz(); toSkyView(); tours.start(step.open.id); }
+  }
+});
+$<HTMLButtonElement>("#teachbar-plan").addEventListener("click", () => { togglePanel(playBtn, teachPanel, true); renderTeach(); });
+$<HTMLButtonElement>("#teachbar-off").addEventListener("click", () => { setPresenter(false); if (!teachPanel.hidden) renderTeach(); });
+try { if (localStorage.getItem("starmap.presenter") === "1") setPresenter(true); } catch { /* private mode */ }
 
 // ---------------------------------------------------------------- space calendar
 // Worked out once for the place (in the background), shown on the title page and in Play → Explore.
@@ -2404,6 +2588,7 @@ function showQuestion(): void {
   $<HTMLElement>("#quiz-explain").hidden = true;
   $<HTMLButtonElement>("#quiz-next").hidden = true;
   $<HTMLButtonElement>("#quiz-share").hidden = true;
+  $<HTMLButtonElement>("#quiz-card").hidden = true;
   if (!q) return finishQuiz();
   $<HTMLElement>("#quiz-prompt").textContent = q.prompt;
   $<HTMLElement>("#quiz-choices").innerHTML = q.choices.map((c, k) => `<button data-choice="${k}">${c.replace(/[&<>]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[m]!)}</button>`).join("");
@@ -2464,6 +2649,32 @@ $<HTMLButtonElement>("#quiz-share").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(text); b.textContent = "Copied!"; } catch { b.textContent = "Couldn't copy"; }
 });
 
+$<HTMLButtonElement>("#quiz-card").addEventListener("click", () => {
+  if (!quiz) return;
+  const { run } = quiz, n = run.questions.length;
+  const day = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  void sendCard({ kind: "daily", kicker: `Daily sky challenge · ${day}`, title: `${run.score} out of ${n}`,
+    lines: [run.marks.map((m) => (m ? "✓" : "✗")).join("  "), run.score === n ? "A perfect score. Can you match it?" : "Five new questions every day. Can you beat me?"] },
+    `I got ${run.score}/${n} on today's Starloom sky challenge.`);
+});
+
+$<HTMLButtonElement>("#badge-share").addEventListener("click", () => {
+  const got = BADGES.filter((b) => logbook.has(b.id));
+  if (!got.length) return;
+  void sendCard({ kind: "badges", kicker: "My Starloom logbook", title: `${got.length} of ${BADGES.length} badges`, medals: got.map((b) => medalSvg(b.id, true)),
+    lines: [got.slice(0, 8).map((b) => b.name).join(" · ") + (got.length > 8 ? " …" : "")] }, `I've earned ${got.length} of ${BADGES.length} badges on Starloom.`);
+});
+
+/** Makes a share card and sends it (share sheet on phones, a download elsewhere). */
+async function sendCard(c: ShareCard, text: string): Promise<void> {
+  showToastText("Making your picture…");
+  try {
+    const r = await shareCard(c, text);
+    if (r === "saved") showToastText("Picture saved to your downloads.");
+    else if (r === "shared") showToastText("Shared.");
+  } catch { showToastText("Couldn't make the picture on this device."); }
+}
+
 function finishQuiz(): void {
   if (!quiz) return;
   const { run, game } = quiz;
@@ -2481,6 +2692,7 @@ function finishQuiz(): void {
     ex.textContent = `${run.marks.map((m) => (m ? "✓" : "✗")).join(" ")}  · Come back tomorrow for five new questions.`;
     const sh = $<HTMLButtonElement>("#quiz-share");
     sh.hidden = false; sh.textContent = "Copy score";
+    $<HTMLButtonElement>("#quiz-card").hidden = false;
   } else ex.textContent = n === 1 ? "Try another lesson, or a game, from Play." : run.score >= n * 0.8 ? "Excellent! Play again for new questions." : "Play again for new questions.";
   const nb = $<HTMLButtonElement>("#quiz-next");
   nb.hidden = false; nb.textContent = "Done";
@@ -2746,6 +2958,7 @@ async function start(): Promise<void> {
       tracker.up = [0, 0, 1];
       tracker.live = true;
     },
+    get scale() { return scale ? { stop: scale.stop, t: scale.t, title: $<HTMLElement>("#scale-title").textContent } : null; },
     get pointing() { return pointing ? { label: $<HTMLElement>("#pointbar-text").textContent, roll: cam.roll } : null; },
     get vr() { return vr ? { locked: vr.locked?.title ?? null, stop: vr.tour ? vr.tour.i : null, phase: vr.tour?.phase ?? null } : null; },
   };

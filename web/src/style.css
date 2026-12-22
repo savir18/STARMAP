@@ -1057,3 +1057,40 @@ body.pointing #overlay { cursor: default; }
 body.pointing .locator, body.pointing #locator { display: none; }
 body.pointing::after { content: ""; position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 1.5px solid var(--accent); border-radius: 50%; pointer-events: none; z-index: 5; opacity: .85; }
 body.pointing .topbar .search, body.pointing .place-chips, body.pointing #find { visibility: hidden; }
+
+/* ---------------------------------------------------------------- scale of the universe */
+.scaleview { position: fixed; inset: 0; z-index: 55; background: #03050a; }
+.scaleview[hidden] { display: none; }
+.scaleview canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scale-card { position: absolute; left: 22px; bottom: 60px; width: min(420px, calc(100vw - 44px)); padding: 16px 18px; background: rgba(5, 8, 12, .86); border: 1px solid var(--line); border-left: 2px solid #f0bd52; border-radius: 3px; backdrop-filter: blur(8px); animation: fade .5s ease-out both; }
+.scale-card h2 { font: 200 clamp(1.6rem, 4vw, 2.4rem)/1.05 "Antonio", "Arial Narrow", sans-serif; text-transform: uppercase; margin: 6px 0; }
+.scale-card p { color: var(--muted); line-height: 1.5; margin: 0 0 10px; min-height: 3em; }
+.scale-card input[type=range] { width: 100%; accent-color: #f0bd52; margin: 4px 0 10px; }
+body.in-scale > :not(#scaleview):not(#toast):not(script) { visibility: hidden; }
+@media (max-width: 700px) { .scale-card { left: 10px; right: 10px; width: auto; bottom: max(10px, env(safe-area-inset-bottom)); } }
+.link-btn { margin-left: 8px; padding: 2px 8px; min-height: 0; border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); border-radius: 3px; background: transparent; color: var(--gold); font: inherit; font-size: .75rem; cursor: pointer; }
+.link-btn:hover { background: color-mix(in srgb, var(--gold) 15%, transparent); }
+
+/* ---------------------------------------------------------------- teacher mode */
+.teachpanel { width: min(460px, calc(100vw - 24px)); max-height: min(78vh, 720px); overflow-y: auto; }
+.teach-back { margin: 0 0 8px; }
+.teach-h { font: 200 1.9rem/1.05 "Antonio", "Arial Narrow", sans-serif; text-transform: uppercase; margin: 4px 0; }
+.teach-meta { color: var(--gold); font: .72rem var(--mono); letter-spacing: .06em; text-transform: uppercase; margin: 0 0 8px; }
+.teach-goals { color: var(--muted); font-size: .86rem; line-height: 1.45; margin: 0 0 10px; }
+.teach-steps { list-style: none; counter-reset: st; padding: 0; margin: 0 0 12px; }
+.teach-steps li { position: relative; padding: 8px 0 10px 64px; border-top: 1px solid var(--line); }
+.teach-steps p { margin: 0 0 6px; font-size: .88rem; line-height: 1.45; }
+.teach-steps .link-btn { margin-left: 0; }
+.teach-min { position: absolute; left: 0; top: 10px; font: .72rem var(--mono); color: var(--accent, #66d9e8); }
+.teachpanel .card-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.tour-item.on { border-color: var(--gold); }
+.teachbar { position: fixed; z-index: 40; right: 16px; bottom: 16px; display: flex; gap: 6px; }
+@media (max-width: 700px) { .teachbar { right: 10px; bottom: calc(84px + env(safe-area-inset-bottom)); } }
+.teachbar[hidden] { display: none; }
+.teachbar button { padding: 6px 12px; border: 1px solid var(--gold); border-radius: 3px; background: rgba(5, 8, 12, .85); color: var(--text); font: .8rem var(--mono); cursor: pointer; }
+body.in-scale .teachbar { display: none; }
+/* projector: everything a size up, so it reads from the back of a classroom */
+body.presenter { font-size: 125%; }
+body.presenter .pop, body.presenter .card, body.presenter .tour-card, body.presenter .scale-card { font-size: 1.15rem; }
+body.presenter .scale-card { width: min(560px, calc(100vw - 44px)); }
+@media (max-width: 700px) { body.presenter { font-size: 100%; } .teach-steps li { padding-left: 54px; } }
