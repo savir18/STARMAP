@@ -337,16 +337,17 @@ async function run(width, height, prefix) {
   // a bright star that is up right now
   const up = await page.evaluate(() => { const b = window.starmap.cam.base(), r = Math.PI / 180; return [["Vega", 279.23, 38.78], ["Sirius", 101.29, -16.72], ["Capella", 79.17, 46], ["Arcturus", 213.92, 19.18], ["Canopus", 95.99, -52.7], ["Achernar", 24.43, -57.24], ["Regulus", 152.09, 11.97]].map(([n, ra, dec]) => ({ n, ra, dec, z: b[6] * Math.cos(dec * r) * Math.cos(ra * r) + b[7] * Math.cos(dec * r) * Math.sin(ra * r) + b[8] * Math.sin(dec * r) })).sort((p, q) => q.z - p.z)[0]; });
   await page.evaluate((u) => window.starmap.vrAim(u.ra, u.dec), up);
-  await wait(1800);
+  await page.waitForFunction(() => window.starmap.vr?.locked, { timeout: 10000 }).catch(() => {});
   const vrState = await page.evaluate(() => ({ vr: window.starmap.vr, half: document.querySelector("#gl").width < document.querySelector("#vr-canvas").width }));
   check(`${prefix}: in phone VR, looking at a star opens its card`, vrState.vr?.locked === up.n && vrState.half, JSON.stringify(vrState));
   await page.screenshot({ path: `${out}/${prefix}-11v-vr.png` });
   // looking down brings up the menu; holding the gaze on an item does it
-  await page.evaluate(() => window.starmap.vrTilt(-45)); await wait(300);
+  await page.evaluate(() => window.starmap.vrTilt(-45)); await page.waitForFunction(() => window.starmap.vr?.menu, { timeout: 10000 }).catch(() => {});
   const menu = await page.evaluate(() => window.starmap.vr.menu);
   check(`${prefix}: in phone VR, looking down opens the menu`, menu?.includes("exit") && menu.some((m) => m.startsWith("tour:")), JSON.stringify(menu));
   await page.evaluate(() => window.starmap.vrTilt(-37)); // the middle of the top row: the second tour
-  await wait(500); await page.screenshot({ path: `${out}/${prefix}-11w-vr-menu.png` }); await wait(1400);
+  await wait(500); await page.screenshot({ path: `${out}/${prefix}-11w-vr-menu.png` });
+  await page.waitForFunction(() => window.starmap.vr?.stop === 0, { timeout: 10000 }).catch(() => {}); // slow machines draw few frames a second
   const onTour = await page.evaluate(() => window.starmap.vr);
   check(`${prefix}: holding the gaze on a tour starts it`, onTour?.stop === 0 && onTour.menu?.includes("stop"), JSON.stringify(onTour));
   await page.evaluate(() => document.querySelector("#vr-exit").click());
