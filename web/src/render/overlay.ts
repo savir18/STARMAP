@@ -79,6 +79,9 @@ export class Overlay {
       horizon: "rgba(140,220,170,.9)", sel: "rgba(242,179,61,1)", sun: "rgba(242,190,90,1)" }[kind];
   }
   private redMode = false;
+  /** Bigger labels for a projector (1 = normal). */
+  labelScale = 1;
+  private big(font: string): string { return this.labelScale === 1 ? font : font.replace(/(\d+(?:\.\d+)?)px/, (_, n) => `${(Number(n) * this.labelScale).toFixed(1)}px`); }
 
   draw(cam: Camera, s: OverlayState): void {
     const ctx = this.ctx, dpr = this.canvas.width / Math.max(1, cam.width);
@@ -100,8 +103,8 @@ export class Overlay {
       this.circle(proj, cam, (t) => mat3MulVec(g2e, [Math.cos(t), Math.sin(t), 0]), this.colour("gal"), [2, 4]);
     }
     const area = cam.width * cam.height;
-    const labels = new LabelPlacer(cam.width, cam.height, (t, font) => { ctx.font = font ?? STAR_FONT; return ctx.measureText(t).width; },
-      s.avoid, Math.max(8, Math.round(area / 16000)));
+    const labels = new LabelPlacer(cam.width, cam.height, (t, font) => { ctx.font = this.big(font ?? STAR_FONT); return ctx.measureText(t).width; },
+      s.avoid, Math.max(8, Math.round(area / 16000 / this.labelScale ** 2)), 14 * this.labelScale);
     if (s.showLines && s.cat) this.constellationLines(cam, proj, s);
     if (s.showConstNames && cam.effectiveFieldDeg() < 200) this.constellationNames(cam, projLabel, s, labels);
     if (s.showDso) this.deepSky(cam, projLabel, s, labels);
@@ -129,9 +132,9 @@ export class Overlay {
       if (p) labels.add({ text: starLabelText(s), x: p.x, y: p.y, priority: -1, offset: 13, font: `500 12px ${MONO}`, colour: this.colour("sel") });
     }
     for (const l of labels.layout()) {
-      ctx.font = l.font ?? STAR_FONT;
+      ctx.font = this.big(l.font ?? STAR_FONT);
       ctx.fillStyle = l.colour ?? this.colour("label");
-      ctx.fillText(l.text, l.x + 1, l.y + 11);
+      ctx.fillText(l.text, l.x + 1, l.y + 11 * this.labelScale);
     }
   }
 

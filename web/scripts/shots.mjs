@@ -46,7 +46,7 @@ async function run(width, height, prefix) {
   const ecl = await page.$$eval("#lp-cal-list .cal-item", (l) => l.every((x) => x.classList.contains("cal-eclipse")) && l.length > 0);
   check(`${prefix}: calendar filters to eclipses`, ecl);
   await page.evaluate(() => document.querySelector('[data-cal="all"]').click());
-  check(`${prefix}: title page has 10 play tiles and the badge shelf`, await page.evaluate(() => document.querySelectorAll(".lp-tile").length === 10 && document.querySelectorAll("#lp-medal-row .medal").length >= 14));
+  check(`${prefix}: title page has 12 play tiles and the badge shelf`, await page.evaluate(() => document.querySelectorAll(".lp-tile").length === 12 && document.querySelectorAll("#lp-medal-row .medal").length >= 14));
   check(`${prefix}: the app can be installed (manifest with PNG icons)`, await page.evaluate(async () => { const m = await fetch("manifest.webmanifest").then((r) => r.json()); return m.icons.some((i) => i.sizes === "512x512") && m.display === "standalone"; }));
   await page.keyboard.press("Escape");
   await wait(600);
@@ -418,6 +418,24 @@ async function run(width, height, prefix) {
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("starmap.mine") ?? "[]").length);
   check(`${prefix}: a home-made constellation joins stars and is saved`, made === "3 stars" && saved >= 1, `${made}, ${saved} saved`);
   await page.screenshot({ path: `${out}/${prefix}-12g-maker.png` });
+  // share card: a picture of the constellation (downloaded here; a share sheet on phones)
+  await page.evaluate(() => {
+    window.__cards = [];
+    const make = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (b) => { window.__cards.push(b); return make(b); };
+    window.__anchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { if (!this.download) window.__anchorClick.call(this); };
+  });
+  await clickEl("#hunt-btn"); await wait(300);
+  await clickEl("[data-mine-share]");
+  await page.waitForFunction(() => window.__cards.length > 0, { timeout: 8000 }).catch(() => {});
+  const card = await page.evaluate(async () => {
+    const b = window.__cards[0];
+    if (!b) return null;
+    const img = await createImageBitmap(b);
+    return { type: b.type, size: b.size, w: img.width, h: img.height };
+  });
+  check(`${prefix}: a share card picture is made for the constellation`, !!card && card.type === "image/png" && card.w === 1080 && card.h === 1350 && card.size > 20000, JSON.stringify(card));
   await wait(4500); // let the badge notes clear
 
   // point your phone at the sky: the head tracker steers the map; what's in the middle is named
@@ -444,6 +462,54 @@ async function run(width, height, prefix) {
   check(`${prefix}: "See it in the sky" moves the sky to the event`, await page.evaluate(() => document.querySelector("#calpanel").hidden && !/now/.test(document.querySelector("#place-text").textContent)));
   await page.evaluate(() => document.querySelector("#now").click());
   await wait(300);
+
+  // scale of the universe: guided zoom from Earth outwards
+  await clickEl("#hunt-btn"); await wait(300);
+  await clickEl('[data-game="scale"]');
+  await wait(800);
+  await clickEl("#scale-play"); // pause the narration so the steps don't move on by themselves
+  await clickEl("#scale-next"); await wait(200); await clickEl("#scale-next");
+  await wait(4800);
+  const sc = await page.evaluate(() => {
+    const c = document.querySelector("#scale-canvas"), x = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let lit = 0; for (let i = 0; i < x.length; i += 4 * 97) if (x[i] + x[i + 1] + x[i + 2] > 120) lit++;
+    return { ...window.starmap.scale, lit };
+  });
+  check(`${prefix}: scale of the universe steps out to the inner planets and draws them`, sc.stop === 2 && /inner planets/i.test(sc.title) && sc.lit > 5, JSON.stringify(sc));
+  await page.screenshot({ path: `${out}/${prefix}-12j-scale.png` });
+  const slid = await page.evaluate(() => { const s = document.querySelector("#scale-slider"); s.value = "1000"; s.dispatchEvent(new Event("input")); return window.starmap.scale; });
+  check(`${prefix}: the scale slider reaches the observable universe`, /observable universe/i.test(slid.title) && slid.t === 1, JSON.stringify(slid));
+  await clickEl("#scale-exit"); await wait(200);
+  check(`${prefix}: closing the scale view returns to the map`, await page.evaluate(() => document.querySelector("#scaleview").hidden && !document.body.classList.contains("in-scale") && !window.starmap.scale));
+
+  // teacher mode: plans, worksheet, projector mode
+  await clickEl("#hunt-btn"); await wait(300);
+  await clickEl('[data-game="teach"]');
+  await wait(300);
+  const plans = await page.$$eval("#teach-body [data-plan]", (l) => l.length);
+  await clickEl('#teach-body [data-plan="distance"]');
+  await wait(200);
+  const steps = await page.$$eval("#teach-body .teach-steps li", (l) => l.length);
+  check(`${prefix}: teacher mode lists lesson plans with timed steps`, plans >= 5 && steps >= 4, `${plans} plans, ${steps} steps`);
+  const sheet = await page.evaluate(() => {
+    let html = "";
+    const real = window.open;
+    window.open = () => ({ document: { open() {}, write(h) { html += h; }, close() {} } });
+    document.querySelector("#teach-class").value = "Class 7B";
+    document.querySelector("[data-teach-print]").click();
+    window.open = real;
+    return { ok: html.startsWith("<!DOCTYPE html>"), cls: html.includes("Class 7B"), key: html.includes("Answers (for the teacher)"), ticks: (html.match(/class="box"/g) ?? []).length };
+  });
+  check(`${prefix}: a worksheet with tick-box questions and an answer key prints`, sheet.ok && sheet.cls && sheet.key && sheet.ticks >= 4, JSON.stringify(sheet));
+  await clickEl("[data-teach-proj]"); await wait(300);
+  check(`${prefix}: projector mode makes everything bigger`, await page.evaluate(() => document.body.classList.contains("presenter") && !document.querySelector("#teachbar").hidden && parseFloat(getComputedStyle(document.body).fontSize) >= (innerWidth > 700 ? 18 : 16)));
+  await page.screenshot({ path: `${out}/${prefix}-12k-teach.png` });
+  await clickEl('#teach-body [data-teach-open="2"]'); await wait(800);
+  check(`${prefix}: a lesson plan step opens the scale of the universe`, await page.evaluate(() => !document.querySelector("#scaleview").hidden));
+  await clickEl("#scale-exit"); await wait(200);
+  await clickEl("#teachbar-off"); await wait(200);
+  check(`${prefix}: projector mode turns off`, await page.evaluate(() => !document.body.classList.contains("presenter") && document.querySelector("#teachbar").hidden));
+  await page.evaluate(() => { HTMLAnchorElement.prototype.click = window.__anchorClick; });
 
   // star hunt
   await clickEl("#hunt-btn");

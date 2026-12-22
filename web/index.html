@@ -154,7 +154,7 @@
       <section id="lp-play" class="lp-sec">
         <p class="lp-label rv">[ 05 / 07 ] · Play</p>
         <h2 class="lp-h2 rv">Learn the sky by playing.</h2>
-        <div class="lp-tiles rv rv-kids"><button class="lp-tile" data-intro="game" data-arg="daily"><span class="lp-tile-n">01</span><b>Daily challenge</b><span>Five new questions every day. Share your score.</span></button><button class="lp-tile" data-intro="game" data-arg="con"><span class="lp-tile-n">02</span><b>Constellation quiz</b><span>The map flies to a shape. Name it.</span></button><button class="lp-tile" data-intro="game" data-arg="compare"><span class="lp-tile-n">03</span><b>Higher or lower</b><span>Which star is farther, bigger, hotter, brighter?</span></button><button class="lp-tile" data-intro="game" data-arg="light"><span class="lp-tile-n">04</span><b>Light time machine</b><span>When did a star's light set off on its trip to you?</span></button><button class="lp-tile" data-intro="game" data-arg="hunt"><span class="lp-tile-n">05</span><b>Star hunt</b><span>Find the named star on the map before the hints run out.</span></button><button class="lp-tile" data-intro="game" data-arg="lessons"><span class="lp-tile-n">06</span><b>Sky school</b><span>Four short lessons, each with a quick check.</span></button><button class="lp-tile" data-intro="game" data-arg="birthday"><span class="lp-tile-n">07</span><b>Your birthday star</b><span>The star whose light left it the year you were born.</span></button><button class="lp-tile" data-intro="game" data-arg="meteors"><span class="lp-tile-n">08</span><b>Meteor showers</b><span>When the next one peaks, and where to look.</span></button><button class="lp-tile" data-intro="game" data-arg="maker"><span class="lp-tile-n">09</span><b>Make a constellation</b><span>Join stars into your own figure and share it.</span></button><button class="lp-tile" data-intro="vr"><span class="lp-tile-n">10</span><b>Phone VR</b><span>Slide your phone into a VR box and stand inside the sky.</span></button></div>
+        <div class="lp-tiles rv rv-kids"><button class="lp-tile" data-intro="game" data-arg="daily"><span class="lp-tile-n">01</span><b>Daily challenge</b><span>Five new questions every day. Share your score.</span></button><button class="lp-tile" data-intro="game" data-arg="con"><span class="lp-tile-n">02</span><b>Constellation quiz</b><span>The map flies to a shape. Name it.</span></button><button class="lp-tile" data-intro="game" data-arg="compare"><span class="lp-tile-n">03</span><b>Higher or lower</b><span>Which star is farther, bigger, hotter, brighter?</span></button><button class="lp-tile" data-intro="game" data-arg="light"><span class="lp-tile-n">04</span><b>Light time machine</b><span>When did a star's light set off on its trip to you?</span></button><button class="lp-tile" data-intro="game" data-arg="hunt"><span class="lp-tile-n">05</span><b>Star hunt</b><span>Find the named star on the map before the hints run out.</span></button><button class="lp-tile" data-intro="game" data-arg="lessons"><span class="lp-tile-n">06</span><b>Sky school</b><span>Four short lessons, each with a quick check.</span></button><button class="lp-tile" data-intro="game" data-arg="birthday"><span class="lp-tile-n">07</span><b>Your birthday star</b><span>The star whose light left it the year you were born.</span></button><button class="lp-tile" data-intro="game" data-arg="meteors"><span class="lp-tile-n">08</span><b>Meteor showers</b><span>When the next one peaks, and where to look.</span></button><button class="lp-tile" data-intro="game" data-arg="maker"><span class="lp-tile-n">09</span><b>Make a constellation</b><span>Join stars into your own figure and share it.</span></button><button class="lp-tile" data-intro="vr"><span class="lp-tile-n">10</span><b>Phone VR</b><span>Slide your phone into a VR box and stand inside the sky.</span></button><button class="lp-tile" data-intro="game" data-arg="scale"><span class="lp-tile-n">11</span><b>Scale of the universe</b><span>One zoom from Earth to the edge of everything we can see.</span></button><button class="lp-tile" data-intro="game" data-arg="teach"><span class="lp-tile-n">12</span><b>For teachers</b><span>Ready-made sky lessons, worksheets to print and a projector mode.</span></button></div>
         <div class="lp-medals rv"><p><b id="lp-badge-count">0</b> of <span id="lp-badge-total">0</span> badges collected</p><div id="lp-medal-row"></div></div>
       </section>
 
@@ -290,13 +290,15 @@
     <div class="pp-list">
       <button class="tour-item" data-game="birthday"><b>Your birthday star</b><span>The star whose light left it the year you were born</span></button>
       <button class="tour-item" data-game="meteors"><b>Meteor showers</b><span id="meteor-status">When the next one peaks, and where to look</span></button>
+      <button class="tour-item" data-game="scale"><b>Scale of the universe</b><span>Zoom from Earth to the edge of everything we can see</span></button>
       <button class="tour-item" data-game="point"><b>Point your phone at the sky</b><span>Hold it up and see the stars behind it, named</span></button>
       <button class="tour-item" data-game="calendar"><b>Space calendar</b><span id="cal-status">Eclipses, planets and meteor showers ahead</span></button>
+      <button class="tour-item" data-game="teach"><b>For teachers</b><span>Lesson plans, printable worksheets and projector mode</span></button>
       <button class="tour-item" data-game="maker"><b>Make a constellation</b><span>Join stars into your own figure, then share it</span></button>
       <div id="mine-list" class="mine-list"></div>
     </div>
     <div class="pp-log">
-      <div class="pp-log-head"><span>Logbook</span><span><b id="badge-count">0</b> of <span id="badge-total">0</span> badges</span></div>
+      <div class="pp-log-head"><span>Logbook</span><span><b id="badge-count">0</b> of <span id="badge-total">0</span> badges <button id="badge-share" class="link-btn" hidden>Share</button></span></div>
       <div class="pp-bar"><i id="badge-bar"></i></div>
       <ul id="badge-list" class="medals"></ul>
     </div>
@@ -308,6 +310,16 @@
     <label class="narr-row">Born on <input type="date" id="birth-date" min="1900-01-01"></label>
     <button class="intro-launch" id="birth-go">Find my star <span aria-hidden="true">→</span></button>
     <div id="birth-out" class="birth-out" aria-live="polite"></div>
+  </div>
+
+  <div class="pop teachpanel" id="teachpanel" hidden role="dialog" aria-labelledby="teach-title">
+    <h3 id="teach-title">For teachers</h3>
+    <div id="teach-body"></div>
+  </div>
+
+  <div class="teachbar" id="teachbar" hidden>
+    <button id="teachbar-plan">Lesson plan</button>
+    <button id="teachbar-off" aria-label="Leave projector mode">Projector mode ✕</button>
   </div>
 
   <div class="pop" id="calpanel" hidden role="dialog" aria-labelledby="cal-title">
@@ -346,6 +358,22 @@
     </div>
     <p class="vr-note" id="vr-note"></p>
     <button class="intro-launch" id="vr-start">Start VR <span aria-hidden="true">→</span></button>
+  </div>
+
+  <div id="scaleview" class="scaleview" hidden role="dialog" aria-label="Scale of the universe">
+    <canvas id="scale-canvas"></canvas>
+    <div class="scale-card" aria-live="polite">
+      <div class="card-top"><span>Scale of the universe</span><span id="scale-count"></span></div>
+      <h2 id="scale-title"></h2>
+      <p id="scale-text"></p>
+      <input type="range" id="scale-slider" min="0" max="1000" step="1" aria-label="Zoom from Earth to the observable universe">
+      <div class="card-actions">
+        <button id="scale-back" aria-label="Previous step">◀</button>
+        <button id="scale-play" aria-label="Pause">❚❚</button>
+        <button id="scale-next" class="primary">Zoom out ▶</button>
+        <button id="scale-exit" class="ghost" aria-label="Close">✕</button>
+      </div>
+    </div>
   </div>
 
   <div id="vr" hidden>
@@ -396,7 +424,7 @@
     <div class="quiz-choices" id="quiz-choices" role="group" aria-label="Answers"></div>
     <p id="quiz-explain" hidden></p>
     <div class="card-actions">
-      <button id="quiz-share" hidden>Copy score</button>
+      <button id="quiz-share" hidden>Copy score</button><button id="quiz-card" hidden>Share picture</button>
       <button id="quiz-next" class="primary" hidden>Next ▶</button>
       <button id="quiz-exit" class="ghost" aria-label="Stop playing">✕</button>
     </div>
