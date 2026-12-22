@@ -65,7 +65,10 @@ import { GaiaExtras, type Marker } from "./data/gaia-extras";
 import { blackHoleBinary, planetSystem } from "./data/objects";
 import { blackHoleHtml, planetHtml } from "./ui/panel";
 import { radiusSun } from "./ui/depict";
-import { tonight } from "./astro/tonight";
+import { phaseName, tonight } from "./astro/tonight";
+import { moonAt } from "./astro/moon";
+import { moonPanel, worldsPanel, type MoonView } from "./ui/extras";
+import { compose, noteColour, play, type Playing, type SkyStar } from "./ui/listen";
 
 const DATA = "./data";
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -801,7 +804,7 @@ function renderDetails(): void {
     const famousBody = findByBody(body.name);
     setMedia({ key: `body:${body.name}`, depiction: { type: "planet", name: body.name, phase: body.phase }, famous: famousBody,
       scene: famousBody ? () => sceneFor(famousBody) : undefined,
-      caption: body.name === "Sun" ? "Our star" : body.name === "Moon" ? `Moon, ${Math.round(body.phase * 100)}% lit` : `${body.name}, as a disc (not to scale)`,
+      caption: body.name === "Sun" ? "Our star" : body.name === "Moon" ? "The Moon, all of it lit" : `${body.name}, as a disc (not to scale)`,
       wiki: { cands: wikiCandidates({ name: body.name, kind: "planet" }, genitives), kind: "planet" } });
     setBody(bodyHtml(body, aa));
     panel.hidden = false;
@@ -1231,13 +1234,13 @@ function bodyHits(q: string): SolarBody[] {
 }
 /** Planets and deep-sky objects live in the sky views, not 3D or Objects. */
 function toSkyView(): void { if (settings.view === "space" || settings.view === "objects") setView("planetarium"); }
-function chooseBody(b: SolarBody): void {
+function chooseBody(b: SolarBody, fov?: number): void {
   toSkyView();
   results.hidden = true;
   searchBox.blur();
   select(-1);
   selectedBody = b.name;
-  goTo(b.ra, b.dec);
+  goTo(b.ra, b.dec, fov);
   dirty = true;
   renderDetails();
 }
@@ -2421,6 +2424,8 @@ function refreshPlayPanel(): void {
   renderBadges();
   const next = upcomingShowers(new Date())[0];
   $<HTMLElement>("#meteor-status").textContent = next.days === 0 ? `${next.shower.name} peak tonight!` : `Next: ${next.shower.name} in ${next.days} day${next.days === 1 ? "" : "s"}`;
+  const moonNow = moonAt(new Date());
+  $<HTMLElement>("#moon-status").textContent = `${phaseName(moonNow.phase)}, ${Math.round(moonNow.lit * 100)}% lit`;
   const mine = loadMine();
   $<HTMLElement>("#mine-list").innerHTML = mine.length ? `<p class="pp-label">My constellations</p>${mine.map((f, k) => `<span class="mine-item"><button data-mine="${k}">${esc(f.name)}</button><button data-mine-share="${k}" aria-label="Share a picture of ${esc(f.name)}">⤴</button><button data-mine-del="${k}" aria-label="Delete ${esc(f.name)}">✕</button></span>`).join("")}` : "";
 }
@@ -2490,6 +2495,9 @@ function startGame(game: string): void {
   if (game === "birthday") { togglePanel(playBtn, birthPanel, true); renderBirth(); return; }
   if (game === "meteors") { togglePanel(playBtn, meteorPanel, true); renderMeteors(); return; }
   if (game === "maker") { startMaker(); return; }
+  if (game === "moon") { const d = new Date(); moonView = { year: d.getFullYear(), month: d.getMonth(), day: d.getDate() }; togglePanel(playBtn, moonPop, true); renderMoon(); return; }
+  if (game === "worlds") { togglePanel(playBtn, worldsPop, true); renderWorlds(); return; }
+  if (game === "listen") { startListening(); return; }
   if (game === "hologram") { void openHologramMode(); return; }
   if (game === "offline") { openOffline(); return; }
   if (game === "point") { void startPointing(); return; }
@@ -2807,6 +2815,78 @@ function watchShower(s: Shower, peak: Date): void {
 }
 function stopMeteors(): void { meteors = null; $<HTMLElement>("#meteorbar").hidden = true; dirty = true; }
 $<HTMLButtonElement>("#meteorbar-stop").addEventListener("click", () => stopMeteors());
+
+// ---------------------------------------------------------------- the Moon tonight
+const moonPop = $<HTMLElement>("#moonpanel");
+pops.push([playBtn, moonPop]);
+let moonView: MoonView = { year: 2026, month: 0, day: 1 };
+function renderMoon(): void { $<HTMLElement>("#moon-body").innerHTML = moonPanel(moonView, cam.observer.latDeg, cam.observer.lonDeg, dateLocale()); }
+$<HTMLElement>("#moon-body").addEventListener("click", (e) => {
+  const t = e.target as HTMLElement, step = t.closest<HTMLElement>("[data-moon-step]"), day = t.closest<HTMLElement>("[data-moon-day]");
+  if (step) { const d = new Date(moonView.year, moonView.month + Number(step.dataset.moonStep), 1); moonView = { year: d.getFullYear(), month: d.getMonth(), day: 1 }; renderMoon(); $<HTMLElement>(`[data-moon-step="${step.dataset.moonStep}"]`).focus(); earn("moon"); return; }
+  if (day) { moonView.day = Number(day.dataset.moonDay); renderMoon(); $<HTMLElement>(`[data-moon-day="${moonView.day}"]`).focus(); earn("moon"); return; }
+  if (!t.closest("[data-moon-show]")) return;
+  togglePanel(playBtn, moonPop, false);
+  const now = new Date(), today = now.getFullYear() === moonView.year && now.getMonth() === moonView.month && now.getDate() === moonView.day;
+  cam.observer.date = today ? now : new Date(moonView.year, moonView.month, moonView.day, 21); followNow = today; syncWhen();
+  const moon = solarSystem(cam.observer).find((b) => b.name === "Moon");
+  if (moon) chooseBody(moon, cam.mode === "map" ? undefined : Math.min(cam.fovDeg, 30));
+});
+
+// ---------------------------------------------------------------- you on other worlds
+const worldsPop = $<HTMLElement>("#worldspanel"), worldsDate = $<HTMLInputElement>("#worlds-date"), worldsKg = $<HTMLInputElement>("#worlds-kg");
+pops.push([playBtn, worldsPop]);
+function renderWorlds(): void {
+  worldsDate.max = new Date().toISOString().slice(0, 10);
+  try { if (!worldsDate.value) worldsDate.value = localStorage.getItem(BIRTH_KEY) ?? ""; } catch { /* private mode */ }
+  const born = new Date(`${worldsDate.value}T12:00:00`), ok = !Number.isNaN(born.getTime()) && born < new Date(), kg = Number(worldsKg.value);
+  $<HTMLElement>("#worlds-body").innerHTML = worldsPanel(ok ? born : null, kg > 0 && kg <= 1000 ? kg : 10, dateLocale());
+  if (ok) earn("worlds");
+}
+worldsDate.addEventListener("change", () => { try { if (worldsDate.value) localStorage.setItem(BIRTH_KEY, worldsDate.value); } catch { /* private mode */ } renderWorlds(); });
+worldsKg.addEventListener("input", () => renderWorlds());
+
+// ---------------------------------------------------------------- listen to the sky
+const listenCanvas = $<HTMLCanvasElement>("#listen"), listenBar = $<HTMLElement>("#listenbar");
+const SWEEP = 14; // seconds
+let listening: Playing | null = null;
+/** The stars in the picture, above the ground when there is one. */
+function starsInView(): SkyStar[] {
+  if (!cat) return [];
+  const out: SkyStar[] = [], m = cam.matrix(), years = yearsOffset();
+  for (let i = 0; i < cat.count; i++) {
+    if (cat.g[i] > 6.5) continue;
+    const at = years ? starNow(i) : { ra: cat.ra[i], dec: cat.dec[i] }, v = radecToVec(at.ra, at.dec), p = cam.project(v, m);
+    if (!p || p.x < 0 || p.y < 0 || p.x > cam.width || p.y > cam.height) continue;
+    if (cam.mode === "horizon" && altAz(v, cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date).alt < 0) continue;
+    out.push({ x: p.x, y: p.y, mag: cat.g[i], bpRp: cat.bpRp[i], colour: noteColour(cat.bpRp[i]) });
+  }
+  return out;
+}
+function startListening(): void {
+  if (!cat) return;
+  listening?.stop();
+  if (hunt) endHunt();
+  endQuiz(); tours.stop(); stopMaker(); stopMeteors(); toSkyView(); select(-1);
+  slew = null;
+  const notes = compose(starsInView(), cam.width, SWEEP);
+  listenBar.hidden = false;
+  $<HTMLElement>("#listenbar-text").textContent = notes.length ? `Playing ${notes.length} stars, left to right` : "No bright stars here. Zoom out or turn, then play again.";
+  if (!notes.length) return;
+  listenCanvas.hidden = false;
+  const began = performance.now();
+  listening = play(notes, listenCanvas, SWEEP, () => {
+    listening = null; listenCanvas.hidden = true;
+    if (performance.now() - began < SWEEP * 1000 || listenBar.hidden) return;
+    $<HTMLElement>("#listenbar-text").textContent = "Move to another part of the sky and play again.";
+    earn("listen");
+  });
+}
+function stopListening(): void { listenBar.hidden = true; listening?.stop(); }
+$<HTMLButtonElement>("#listenbar-stop").addEventListener("click", () => stopListening());
+$<HTMLButtonElement>("#listenbar-again").addEventListener("click", () => startListening());
+// moving the sky would leave the rings behind, so the sound stops with it
+for (const c of [glCanvas, ovCanvas]) for (const ev of ["pointerdown", "wheel"]) c.addEventListener(ev, () => { if (listening) { listening.stop(); $<HTMLElement>("#listenbar-text").textContent = "Move to another part of the sky and play again."; } }, { passive: true });
 
 // ---------------------------------------------------------------- make your own constellation
 const MINE_KEY = "starmap.mine";
@@ -3382,7 +3462,7 @@ async function start(): Promise<void> {
     cam, select, search: (q: string) => search(q, cat!, names),
     get selected() { return selected; }, get gmax() { return Math.max(cat?.gmax ?? 0, ...[...loadedTiles.values()].map((t) => t.entry.gmax)); },
     get tilesLoaded() { return loadedTiles.size; }, get starsDrawn() { return renderer.starCount(); },
-    redraw() { dirty = true; },
+    redraw() { dirty = true; }, start: startGame, setView, closeHologram: () => holo?.close(),
     starScreen(name: string) {
       const hit = search(name, cat!, names)[0];
       if (!hit) return null;

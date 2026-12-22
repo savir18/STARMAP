@@ -1,0 +1,66 @@
+// Browser checks for the hub tabs, the Moon, other worlds, listening, the hologram and the offline panel.
+export async function checkExtras(page, { check, wait, out, prefix }) {
+  const click = (s) => page.evaluate((q) => { const e = document.querySelector(q); if (!e) throw new Error(`missing ${q}`); e.click(); }, s);
+  const shot = (n) => page.screenshot({ path: `${out}/${prefix}-${n}.png` });
+  const text = (s) => page.$eval(s, (e) => e.innerText).catch(() => "");
+  const has = (id) => page.evaluate((x) => JSON.parse(localStorage.getItem("starmap.badges") ?? "[]").includes(x), id);
+  const fits = (sel) => page.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.width > 0 && r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1; }, sel);
+  const start = (g) => page.evaluate((x) => window.starmap.start(x), g);
+
+  for (const t of ["discover", "learn", "games", "badges"]) {
+    await start(t); await wait(250);
+    const s = await page.evaluate((t) => ({ hash: location.hash, on: [...document.querySelectorAll("#playpanel [data-pane]")].filter((e) => !e.hidden).map((e) => e.dataset.pane).join() }), t);
+    check(`${prefix}: the ${t} tab opens alone, with its own link`, s.on === t && s.hash === `#${t}`, JSON.stringify(s));
+    const spill = await page.evaluate(() => { const p = document.querySelector("#playpanel"); return p.scrollWidth - p.clientWidth; });
+    check(`${prefix}: the ${t} tab has nothing cut off at the side`, spill <= 1, `${spill}px`);
+    await shot(`40-tab-${t}`);
+  }
+
+  await start("moon"); await wait(300);
+  check(`${prefix}: Moon: panel fits and names a phase`, (await fits("#moonpanel")) && /moon|quarter|crescent|gibbous/i.test(await text(".moon-hero b")), await text(".moon-hero b"));
+  const m0 = await text(".moon-nav b"), n0 = await page.$$eval("[data-moon-day]", (l) => l.length);
+  check(`${prefix}: Moon: a picture for every day of the month`, n0 === await page.evaluate(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }), String(n0));
+  await shot("41-moon");
+  await click('[data-moon-step="1"]'); await click('[data-moon-day="12"]');
+  check(`${prefix}: Moon: other months and days`, (await text(".moon-nav b")) !== m0 && await page.$eval('[data-moon-day="12"]', (e) => e.getAttribute("aria-pressed") === "true"));
+  check(`${prefix}: Moon: badge`, await has("moon"));
+  await click("[data-moon-show]"); await wait(1500);
+  check(`${prefix}: Moon: shown in the sky on that day`, await page.evaluate(() => document.querySelector("#moonpanel").hidden && window.starmap.cam.observer.date.getDate() === 12 && /Moon/.test(document.querySelector("#details").innerText)));
+  await shot("42-moon-sky");
+
+  await start("worlds"); await wait(200);
+  await page.evaluate(() => { const d = document.querySelector("#worlds-date"); d.value = "2005-06-15"; d.dispatchEvent(new Event("change")); });
+  const w = await text("#worlds-body");
+  check(`${prefix}: other worlds: age, weight and jump on all eight`, (await page.$$eval(".worlds li", (l) => l.length)) === 8 && /years old here/.test(w) && /1\.7 kg/.test(w), w.slice(0, 80));
+  check(`${prefix}: other worlds: panel fits, badge earned`, (await fits("#worldspanel")) && await has("worlds"));
+  await shot("43-worlds");
+  await page.keyboard.press("Escape");
+
+  await page.evaluate(() => { window.starmap.setView("planetarium"); window.starmap.cam.fovDeg = 90; });
+  await start("listen"); await wait(3500);
+  check(`${prefix}: listening: a line sweeps over the stars`, /Playing \d+ stars/.test(await text("#listenbar-text")) && await page.$eval("#listen", (e) => !e.hidden && e.width > 0), await text("#listenbar-text"));
+  await shot("44-listen");
+  await wait(13500);
+  check(`${prefix}: listening: ends by itself and earns its badge`, (await page.$eval("#listen", (e) => e.hidden)) && await has("listen"));
+  await click("#listenbar-again"); await wait(300); await click("#listenbar-stop");
+  check(`${prefix}: listening: stops at once`, await page.evaluate(() => document.querySelector("#listen").hidden && document.querySelector("#listenbar").hidden));
+
+  await start("hologram");
+  const holo = await page.waitForFunction(() => document.querySelector("#hologram canvas"), { timeout: 20000 }).then(() => true).catch(() => false);
+  check(`${prefix}: hologram opens with its settings`, holo && /Pyramid/.test(await text("#hologram")));
+  await click('#hologram [data-h="start"]'); await wait(2500);
+  check(`${prefix}: hologram: badge once it starts`, await has("hologram")); await shot("45-hologram");
+  const lit = await page.evaluate(() => { const c = document.querySelector("#hologram canvas"), t = document.createElement("canvas"); t.width = t.height = 60; const x = t.getContext("2d"); x.drawImage(c, 0, 0, 60, 60); const d = x.getImageData(0, 0, 60, 60).data, q = [0, 0, 0, 0]; for (let j = 0; j < 60; j++) for (let i = 0; i < 60; i++) { const k = 4 * (j * 60 + i), l = d[k] + d[k + 1] + d[k + 2]; const u = i - 30, v = j - 30; q[Math.abs(u) > Math.abs(v) ? (u > 0 ? 0 : 1) : (v > 0 ? 2 : 3)] += l; } return q; });
+  check(`${prefix}: hologram: all four sides are lit`, lit.every((v) => v > 300), lit.join(" "));
+  await page.evaluate(() => window.starmap.closeHologram()); await wait(300);
+  check(`${prefix}: hologram closes and the map draws again`, await page.evaluate(() => !document.body.classList.contains("in-holo")));
+
+  await start("offline"); await wait(1200);
+  check(`${prefix}: offline: shows sizes to choose from`, (await fits("#offlinepanel")) && /MB/.test(await text("#offline-body")), (await text("#offline-body")).slice(0, 80));
+  await shot("46-offline");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => window.starmap.setView("objects")); await wait(1200);
+  const t = await page.evaluate(async () => { const l = [...document.querySelectorAll("img[src*='thumbs/']")]; await Promise.all(l.map((i) => { i.loading = "eager"; return i.decode().catch(() => {}); })); return [l.length, l.filter((i) => i.naturalWidth > 0).length]; });
+  check(`${prefix}: every famous object has its picture`, t[0] >= 30 && t[0] === t[1], t.join(" of "));
+  await page.evaluate(() => window.starmap.setView("planetarium"));
+}

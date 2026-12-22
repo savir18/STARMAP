@@ -87,7 +87,7 @@ body.red .brand .logo .star { fill: var(--accent); }
 .rail .tools { border-top: 1px solid var(--line); padding-top: 10px; }
 .rail button {
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 2px 7px; border-radius: 3px;
-  background: none; border: 1px solid transparent; color: var(--muted); font-size: .68rem; font-weight: 500;
+  background: none; border: 1px solid transparent; color: var(--muted); font-size: .66rem; font-weight: 500; letter-spacing: -.01em;
 }
 .rail button svg { width: 22px; height: 22px; }
 .rail button:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
@@ -869,6 +869,7 @@ body.quizzing .details { display: none !important; }
   border: 1px solid var(--gold); border-radius: 3px; font-size: .9rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); pointer-events: none;
 }
 .toast[hidden] { display: none; }
+body:has(.meteorbar:not([hidden])) .toast { top: 136px; } /* not on top of the bar with its buttons */
 .toast b { font: 500 .72rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); margin-right: 8px; }
 .toast.in { animation: toast-in .5s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-12px); } }
@@ -976,6 +977,32 @@ body.red .badge-say { background: #160000; }
 .toast > span:last-child { display: grid; }
 .toast-name { font: 200 1.35rem/1.1 "Antonio", "Arial Narrow", sans-serif; text-transform: uppercase; letter-spacing: .02em; }
 @keyframes medal-pop { 0% { transform: scale(.2) rotate(-200deg); opacity: 0; } 60% { transform: scale(1.18) rotate(8deg); opacity: 1; } 100% { transform: none; } }
+
+/* ---------------------------------------------------------------- the Moon, other worlds, listening */
+#moonpanel, #worldspanel { width: 340px; max-height: min(80vh, 680px); overflow-y: auto; }
+.moon-hero { display: flex; gap: 16px; align-items: center; margin: 4px 0 12px; }
+.moon-hero .moon { flex: none; width: 116px; height: 116px; filter: drop-shadow(0 0 18px rgba(228, 228, 221, .18)); }
+.moon-hero b { display: block; font: 200 1.5rem/1.1 "Antonio", "Arial Narrow", sans-serif; text-transform: uppercase; margin-bottom: 6px; }
+.moon-hero span { display: block; font-size: .84rem; color: var(--muted); line-height: 1.5; }
+.moon-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 0 0 12px; }
+.moon-facts dt { font-size: .74rem; color: var(--muted); } .moon-facts dd { margin: 0; font-size: .95rem; }
+.moon-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.moon-nav b { font-weight: 500; } .moon-nav button { width: 44px; min-height: 40px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); border-radius: 3px; font-size: 1.2rem; }
+.moon-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 12px; }
+.moon-grid i { font-style: normal; text-align: center; font-size: .7rem; color: var(--muted); }
+.moon-grid button { display: grid; justify-items: center; gap: 2px; padding: 5px 0 4px; min-height: 46px; border: 1px solid transparent; background: transparent; color: var(--muted); border-radius: 3px; font: inherit; font-size: .72rem; }
+.moon-grid svg { width: 22px; height: 22px; }
+.moon-grid button[aria-pressed=true] { border-color: var(--accent); color: var(--text); background: rgba(63, 208, 224, .08); }
+#moonpanel .intro-launch { width: 100%; }
+#worldspanel input { flex: 1; min-width: 0; min-height: 36px; background: rgba(255, 255, 255, .04); color: var(--text); border: 1px solid var(--line-strong); border-radius: 3px; font: inherit; padding: 0 8px; color-scheme: dark; }
+#worldspanel input[type=number] { flex: 0 0 76px; }
+.worlds { list-style: none; margin: 10px 0 0; padding: 0; display: grid; }
+.worlds li { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.worlds li > i { flex: none; width: 26px; height: 26px; margin-top: 2px; border-radius: 50%; background: radial-gradient(circle at 32% 30%, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 45%, color-mix(in srgb, var(--c) 25%, #000)); }
+.worlds b { display: block; font-weight: 500; } .worlds span, .worlds em { display: block; font-size: .82rem; line-height: 1.5; } .worlds strong { color: var(--gold); font-weight: 600; } .worlds em { font-style: normal; color: var(--muted); }
+.listen { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
+.listen[hidden] { display: none; }
+@media (max-width: 700px) { #moonpanel, #worldspanel { width: auto; } }
 
 /* ---------------------------------------------------------------- explore: birthday, meteors, maker */
 #birthpanel, #meteorpanel { width: 340px; max-height: min(80vh, 680px); overflow-y: auto; }
