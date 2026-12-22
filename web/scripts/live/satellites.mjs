@@ -32,7 +32,7 @@ export function compactSatellites(lists, now = new Date()) {
     const f = [o.MEAN_MOTION, o.ECCENTRICITY, o.INCLINATION, o.RA_OF_ASC_NODE, o.ARG_OF_PERICENTER, o.MEAN_ANOMALY, o.BSTAR, o.MEAN_MOTION_DOT, o.MEAN_MOTION_DDOT].map(num);
     if (f.some((x) => !Number.isFinite(x)) || !(f[0] > 0) || typeof o.EPOCH !== "string") continue;
     seen.add(id);
-    rows.push([String(o.OBJECT_NAME ?? "").trim(), id, String(o.OBJECT_ID ?? ""), o.EPOCH, ...f, category.get(id) ?? "other"]);
+    rows.push([String(o.OBJECT_NAME ?? "").trim(), id, String(o.OBJECT_ID ?? ""), o.EPOCH.slice(0, 23), ...f, category.get(id) ?? "other"]);
   }
   rows.sort((a, b) => a[1] - b[1]);
   return { updated: now.toISOString(), source: "CelesTrak (celestrak.org), GP data", fields: ["name", "norad", "intl", "epoch", "mm", "ecc", "inc", "raan", "argp", "ma", "bstar", "mmdot", "mmddot", "cat"], sats: rows };

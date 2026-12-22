@@ -1,0 +1,18 @@
+.nw { position: absolute; inset: 0; overflow-y: auto; padding: 0 clamp(16px, 4vw, 56px) 40px; }
+.pg-head.nw-head { position: sticky; padding-left: 0; padding-right: 0; background: linear-gradient(to bottom, #020409 70%, rgba(2, 4, 9, 0)); }
+.nw-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 72px); max-width: 1240px; }
+.nw h3 { margin: 0 0 6px; font: 500 1rem var(--font); color: var(--gold); }
+.nw-list { list-style: none; margin: 0; padding: 0; }
+.nw-list li { border-top: 1px solid var(--line); }
+.nw-list a { display: grid; gap: 3px; padding: 14px 0; text-decoration: none; color: var(--text); }
+.nw-list b { font-weight: 500; line-height: 1.35; }
+.nw-list a:hover b { color: var(--accent); }
+.nw-list span { color: var(--muted); font-size: .8rem; }
+.nw-launch li { display: grid; grid-template-columns: 1fr auto; gap: 16px; padding: 13px 0; }
+.nw-launch div { display: grid; gap: 2px; align-content: start; }
+.nw-launch b { font-size: .92rem; }
+.nw-when { text-align: right; }
+.nw-when b { font: 500 .92rem var(--mono); color: var(--accent); font-variant-numeric: tabular-nums; }
+.nw-list .none { padding: 14px 0; color: var(--muted); }
+.nw-foot { max-width: 70ch; margin: 28px 0 0; color: var(--muted); font-size: .78rem; line-height: 1.5; }
+@media (max-width: 760px) { .nw-cols { grid-template-columns: 1fr; } .nw-cols section:last-child { order: -1; } .nw-launch li:nth-child(n+6) { display: none; } }

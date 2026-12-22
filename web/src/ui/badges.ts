@@ -14,6 +14,9 @@ const GLYPH: Record<string, string> = {
   hidden: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="M15 15l5 5"/><path d="M10.5 8v5M8 10.5h5"/>',
   birthday: '<path d="M5 12h14v8H5z"/><path d="M5 15c2 1.5 3.5-1.5 5 0s3.5 1.5 5 0 2.5-1.5 4 0"/><path d="M12 12V8"/><path d="M12 4.5c1 1 1 2.3 0 3-1-.7-1-2 0-3z"/>',
   maker: '<circle cx="5" cy="18" r="1.4"/><circle cx="11" cy="9" r="1.4"/><circle cx="18" cy="14" r="1.4"/><path d="M5 18l6-9 7 5"/><path d="M15 3l3 3-6 6h-3v-3z"/>',
+  satellites: '<circle cx="12" cy="12" r="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-35 12 12)"/><circle cx="19.6" cy="6" r="1.4" fill="currentColor"/>',
+  planets: '<circle cx="5" cy="12" r="2.6"/><path d="M10 5.5a10 10 0 0 1 0 13M15 3.5a14 14 0 0 1 0 17"/><circle cx="11.7" cy="9.5" r="1.3"/><circle cx="17" cy="15.5" r="1.7"/>',
+  depth: '<circle cx="4" cy="12" r="1.8" fill="currentColor"/><path d="M5.5 11.4 11 6M5.6 12 20 9M5.5 12.8 15 18.5" stroke-dasharray="1.6 1.8"/><path d="M11.4 6 20 9l-5 9.5z"/>',
   scale: '<circle cx="12" cy="12" r="2"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9" stroke-dasharray="2 2"/>',
   meteor: '<circle cx="16.5" cy="7.5" r="2.5"/><path d="M14.7 9.3L4 20M12.5 7L6 13.5M17 12l-6.5 6.5"/>',
 };

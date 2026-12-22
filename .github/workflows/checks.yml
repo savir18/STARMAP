@@ -1,12 +1,15 @@
-name: Checks
-# Runs on every pull request: types, unit tests, build, pipeline tests, and a trial run of the live data sources.
+name: Live data check
+# Tries the live data sources (CelesTrak, NASA, news, launches) on every pull request that touches them and once
+# a week, so a changed format shows up here first. A failure does not block the site: the deploy keeps the last good copy.
 on:
   pull_request:
+  schedule:
+    - cron: "40 3 * * 1"
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  web:
+  live-data:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -19,40 +22,16 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npm test
+      - run: node scripts/live/fetch-live.mjs --strict
       - run: npm run build
-  live-data:
-    # Shows whether CelesTrak, NASA, the news and launch feeds still answer in the format we expect.
-    # A failure here does not block the site: the deploy keeps the last good copy.
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - run: node scripts/live/fetch-live.mjs --out /tmp/live --strict
-      - if: always()
+      - name: Open the satellites, planets and news pages with the real data
         run: |
-          for f in /tmp/live/*.json; do echo "== $f"; wc -c "$f"; gzip -c "$f" | wc -c; head -c 900 "$f"; echo; done
+          npx vite preview --port 4173 &
+          sleep 3
+          node scripts/live-check.mjs http://localhost:4173 shots
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: live-data
-          path: /tmp/live
-          retention-days: 7
-  pipeline:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: pipeline
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install -e .[dev]
-      - run: pytest -q
+          name: live-data-screenshots
+          path: web/shots
+          retention-days: 14

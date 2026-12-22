@@ -1,0 +1,13 @@
+/* Shared look of the full-screen pages (Satellites, Planetary systems, Space news). */
+.pg-head { position: absolute; z-index: 3; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+  padding: max(16px, env(safe-area-inset-top)) 20px 26px; pointer-events: none; background: linear-gradient(to bottom, rgba(2, 4, 9, .85), rgba(2, 4, 9, 0)); }
+.pg-head > * { pointer-events: auto; }
+.pg-head h2 { font: 200 clamp(2rem, 4.4vw, 3.1rem)/1 "Antonio", "Arial Narrow", sans-serif; text-transform: uppercase; margin: 0; letter-spacing: .01em; }
+.pg-sub { margin: 6px 0 0; color: var(--muted); font-size: .84rem; }
+.pg-close { flex: none; width: 40px; height: 40px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--glass); font-size: .95rem; }
+.pg-close:hover { border-color: var(--accent); color: var(--accent); }
+.pg-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 3px; background: rgba(255, 255, 255, .04); color: var(--text); font: 500 .86rem var(--font); text-decoration: none; }
+.pg-btn:hover { border-color: var(--accent); }
+.pg-btn.primary { background: var(--accent); border-color: var(--accent); color: #041015; }
+.pg-btn[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #1c1200; }
+body.red .page canvas { filter: grayscale(1) brightness(.75) sepia(1) hue-rotate(-50deg) saturate(7); }
