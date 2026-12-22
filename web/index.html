@@ -296,6 +296,7 @@
         <button class="tour-item" data-game="satellites"><b>Satellites around Earth</b><span>Where every satellite is right now, and when to see the ISS</span></button>
         <button class="tour-item" data-game="planets"><b>Planets of other stars</b><span>Visit thousands of real planetary systems</span></button>
         <button class="tour-item" data-game="scale"><b>Scale of the universe</b><span>Zoom from Earth to the edge of everything we can see</span></button>
+        <button class="tour-item" data-game="worlds"><b>You on other worlds</b><span>Your age, weight and next birthday on every planet</span></button>
         <button class="tour-item" data-game="depth"><b>Constellations in depth</b><span>See how far apart a constellation's stars really are</span></button>
         <button class="tour-item" data-goview="objects"><b>Famous objects</b><span>Stars, nebulae and galaxies as 3D models</span></button>
         <button class="tour-item" data-game="hologram"><b>Hologram</b><span>Make stars and galaxies float in the air with a phone and clear plastic</span></button>
@@ -311,6 +312,8 @@
       <div class="pp-list">
         <button class="tour-item" data-game="point"><b>Point your phone at the sky</b><span>Hold it up and see the stars behind it, named</span></button>
         <button class="tour-item" data-game="birthday"><b>Your birthday star</b><span>The star whose light left it the year you were born</span></button>
+        <button class="tour-item" data-game="moon"><b>The Moon tonight</b><span id="moon-status">Its phase today and all month, and when it rises</span></button>
+        <button class="tour-item" data-game="listen"><b>Listen to the sky</b><span>Every star in view plays a note: blue high, red low</span></button>
         <button class="tour-item" data-game="maker"><b>Make a constellation</b><span>Join stars into your own figure, then share it</span></button>
         <button class="tour-item" id="offline-open" data-icon="offline"><b>Take it offline</b><span id="offline-status">Download the sky and use it without internet</span></button>
       </div>
@@ -364,6 +367,19 @@
     <label class="narr-row">Born on <input type="date" id="birth-date" min="1900-01-01"></label>
     <button class="intro-launch" id="birth-go">Find my star <span aria-hidden="true">→</span></button>
     <div id="birth-out" class="birth-out" aria-live="polite"></div>
+  </div>
+
+  <div class="pop" id="moonpanel" hidden role="dialog" aria-labelledby="moon-title">
+    <h3 id="moon-title">The Moon tonight</h3>
+    <div id="moon-body"></div>
+  </div>
+
+  <div class="pop" id="worldspanel" hidden role="dialog" aria-labelledby="worlds-title">
+    <h3 id="worlds-title">You on other worlds</h3>
+    <p class="vr-intro">A year is one trip round the Sun, so your age depends on where you count it. Weight depends on how hard the ground pulls.</p>
+    <label class="narr-row">Born on <input type="date" id="worlds-date" min="1900-01-01"></label>
+    <label class="narr-row">On Earth it weighs <input type="number" id="worlds-kg" min="1" max="1000" step="1" value="10" inputmode="decimal"> kg</label>
+    <div id="worlds-body"></div>
   </div>
 
   <div class="pop" id="offlinepanel" hidden role="dialog" aria-labelledby="offline-title">
@@ -471,6 +487,8 @@
   </section>
 
   <div id="pointbar" class="meteorbar pointbar" hidden><i class="pointbar-dot" aria-hidden="true"></i><span id="pointbar-text">Hold your phone up to the sky</span><button id="pointbar-stop">Stop</button></div>
+  <canvas id="listen" class="listen" hidden aria-hidden="true"></canvas>
+  <div id="listenbar" class="meteorbar" hidden><span id="listenbar-text"></span><button id="listenbar-again">Play again</button><button id="listenbar-stop">Stop</button></div>
   <div id="meteorbar" class="meteorbar" hidden><span id="meteorbar-text"></span><button id="meteorbar-stop">Stop</button></div>
 
   <section id="quizcard" class="card quizcard" hidden aria-live="polite">

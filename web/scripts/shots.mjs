@@ -3,6 +3,7 @@
 import puppeteer from "puppeteer-core";
 import { mkdirSync, readFileSync } from "node:fs";
 import { checkPages } from "./page-checks.mjs";
+import { checkExtras } from "./extra-checks.mjs";
 
 const [url = "http://localhost:4173", out = "shots"] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
@@ -500,6 +501,7 @@ async function run(width, height, prefix) {
   await page.evaluate(() => document.querySelector('[data-view="planetarium"]').click()); await wait(400);
 
   await checkPages(page, { check, wait, out, prefix, url });
+  await checkExtras(page, { check, wait, out, prefix });
 
   // The map must survive heavy use. Browsers allow only so many 3D canvases and take away the oldest one's context
   // (the map's) when a page forgets to give its own back.
