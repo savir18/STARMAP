@@ -41,6 +41,9 @@ import { EQ_TO_GAL, lookAt, mat3MulVec } from "./astro/galactic";
 import { birthdayStars, decodeFigure, encodeFigure, spawnStreak, upcomingShowers, type MyFigure, type Shower, type Streak } from "./ui/fun";
 import { medalSvg } from "./ui/badges";
 import { LESSON_PLANS, worksheetHtml, type LessonPlan } from "./ui/teach";
+import { dateLocale, startI18n } from "./i18n/i18n";
+import { FIREBASE } from "./account/config";
+import type { AccountHandle, Who } from "./account/account";
 import { Pages, pageFromHash, type PageName } from "./ui/pages";
 import { figureShape, shareCard, type ShareCard } from "./ui/sharecard";
 import { describeLength, drawScale, STOPS as SCALE_STOPS, tAt, viewAt } from "./ui/scale";
@@ -476,7 +479,7 @@ function depthOffset(): void {
 addEventListener("resize", () => depthOffset());
 function syncDepth(side: boolean): void {
   $<HTMLElement>("#depth-earth").setAttribute("aria-pressed", String(!side)); $<HTMLElement>("#depth-side").setAttribute("aria-pressed", String(side));
-  $<HTMLElement>("#depth-earth").classList.toggle("primary", side); $<HTMLElement>("#depth-side").classList.toggle("primary", !side);
+  $<HTMLElement>("#depth-earth").classList.toggle("primary", !side); $<HTMLElement>("#depth-side").classList.toggle("primary", side);
 }
 function depthTo(side: boolean): void {
   if (!depth) return;
@@ -2356,11 +2359,11 @@ function findBirthStar(): void {
   const named = birthdayStars(all.filter((x) => x.proper), birth, new Date());
   const hits = named.length >= 2 ? named : birthdayStars(all, birth, new Date());
   if (!hits.length) { out.innerHTML = `<p class="vr-intro">No named star is close enough for that date. Try another.</p>`; return; }
-  const fmt = (d: Date) => d.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const fmt = (d: Date) => d.toLocaleDateString(dateLocale(), { month: "long", year: "numeric" });
   out.innerHTML = `<div class="birth-hero">${medalSvg("birthday", true)}<div><b>${esc(hits[0].name)}</b><span>${hits[0].ly.toFixed(1)} light-years away. The light reaching you tonight left it around ${fmt(hits[0].leftOn)}${hits[0].before ? ", just before you were born" : ", just after you were born"}.</span></div></div>
 <div class="pp-list">${hits.map((h) => `<button class="tour-item" data-bstar="${h.index}"><b>Show me ${esc(h.name)}</b><span>Light left ${fmt(h.leftOn)} · mag ${h.mag.toFixed(1)}</span></button>`).join("")}
 <button class="tour-item" data-bshare><b>Share a picture of it</b><span>A card to post or send, with your star on it</span></button>
-<button class="tour-item" data-bsky><b>The sky the night you were born</b><span>Your place, 9 pm on ${birth.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</span></button></div>`;
+<button class="tour-item" data-bsky><b>The sky the night you were born</b><span>Your place, 9 pm on ${birth.toLocaleDateString(dateLocale(), { day: "numeric", month: "long", year: "numeric" })}</span></button></div>`;
   earn("birthday");
 }
 $<HTMLButtonElement>("#birth-go").addEventListener("click", () => findBirthStar());
@@ -2385,6 +2388,49 @@ $<HTMLElement>("#birth-out").addEventListener("click", (e) => {
     dirty = true;
   }
 });
+
+// ---------------------------------------------------------------- account (Google sign-in; off until src/account/config.ts is filled in)
+{
+  const cfg = FIREBASE, box = $<HTMLElement>("#account"), SIGNED = "starmap.signedIn";
+  let acc: AccountHandle | null = null, who: Who | null = null, busy = false, asking = false, msg = "";
+  const render = () => {
+    box.innerHTML = who
+      ? `<p>Signed in as <b translate="no">${esc(who.name || who.email)}</b>. Your badges and constellations are saved to your account.</p>${asking
+        ? `<p>Delete your account and the saved copy? Badges on this device stay.</p><div class="card-actions"><button data-acc="erase">Yes, delete it</button><button data-acc="keep" class="primary">Keep it</button></div>`
+        : `<div class="card-actions"><button data-acc="out">Sign out</button><button data-acc="ask" class="ghost">Delete my account</button></div>`}`
+      : `<p>Sign in to keep your badges and constellations on all your devices. You don't need an account to use Starloom.</p><button class="pg-google" data-acc="in"${busy ? " disabled" : ""}>${busy ? "Opening Google…" : "Sign in with Google"}</button>`;
+    if (msg) box.insertAdjacentHTML("beforeend", `<p class="account-msg" role="status">${esc(msg)}</p>`);
+  };
+  const load = async (): Promise<AccountHandle> => (acc ??= (await import("./account/account")).connect(cfg!, (w) => {
+    who = w; asking = false; msg = "";
+    try { if (w) localStorage.setItem(SIGNED, "1"); else localStorage.removeItem(SIGNED); } catch { /* private mode */ }
+    render();
+  }, (p) => { logbook.adopt(p.badges, p.tallies); refreshPlayPanel(); renderLpMedals(); }));
+  if (cfg) {
+    box.hidden = false; render();
+    $<HTMLElement>("#lp-privacy").textContent = "No analytics and no ads. Signing in is optional; it saves your Google name, email and picture link, your badges and your constellations.";
+    box.addEventListener("click", async (e) => {
+      const a = (e.target as HTMLElement).closest<HTMLElement>("[data-acc]")?.dataset.acc;
+      if (!a || busy) return;
+      msg = "";
+      if (a === "ask" || a === "keep") { asking = a === "ask"; render(); return; }
+      busy = true; render();
+      try {
+        const h = await load();
+        if (a === "in") await h.signIn(); else if (a === "out") { await h.sync().catch(() => {}); await h.signOut(); } else await h.erase();
+      } catch (err) {
+        const { authMessage } = await import("./account/account");
+        msg = authMessage(String((err as { code?: string }).code ?? err)) ?? "";
+      }
+      busy = false; render();
+    });
+    try { if (localStorage.getItem(SIGNED)) void load().catch(() => { /* offline: progress stays here */ }); } catch { /* private mode */ }
+    // save when the page is put away, and now and then while it is open
+    const save = () => { void acc?.sync().catch(() => { /* tried again later */ }); };
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
+    setInterval(save, 60e3);
+  }
+}
 
 // ---------------------------------------------------------------- teacher mode
 const teachPanel = $<HTMLElement>("#teachpanel");
@@ -2477,13 +2523,13 @@ function renderCalendar(list: HTMLElement, filter: string, limit: number): numbe
   const shown = all.slice(0, limit);
   let month = "";
   list.innerHTML = shown.map((e) => {
-    const m = e.date.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    const m = e.date.toLocaleDateString(dateLocale(), { month: "long", year: "numeric" });
     const head = m !== month ? `<li class="cal-month">${m}</li>` : "";
     month = m;
     const days = Math.round((new Date(e.date).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400e3);
     const soon = days === 0 ? "Today" : days === 1 ? "Tomorrow" : days < 8 ? `In ${days} days` : "";
     return `${head}<li class="cal-item cal-${e.kind}${e.visible === false ? " cal-away" : ""}">
-<div class="cal-date"><b>${e.date.getDate()}</b><span>${e.date.toLocaleDateString("en-GB", { weekday: "short" })}</span></div>
+<div class="cal-date"><b>${e.date.getDate()}</b><span>${e.date.toLocaleDateString(dateLocale(), { weekday: "short" })}</span></div>
 <div class="cal-body"><span class="cal-tag"><i aria-hidden="true">${CAL_ICON[e.kind]}</i>${CAL_NAME[e.kind]}${soon ? ` · <em>${soon}</em>` : ""}</span><b>${esc(e.title)}</b><span class="cal-detail">${esc(e.detail)}</span>
 <span class="cal-actions"><button data-cal-see="${e.id}">See it in the sky</button><button data-cal-ics="${e.id}">Add to calendar</button></span></div></li>`;
   }).join("") || `<li class="cal-wait">Nothing of this kind in the next year.</li>`;
@@ -2512,7 +2558,7 @@ function seeEvent(id: string): void {
   if (ra !== undefined && dec !== undefined) goTo(ra, dec, settings.view === "horizon" ? 90 : 60);
   if (b) { selectedBody = b.name; renderDetails(); }
   if (e.kind === "meteor") { const s = upcomingShowers(new Date(e.date.getTime() - 86400e3)).find((x) => e.id.startsWith(`meteor-${x.shower.id}`)); if (s) watchShower(s.shower, s.peak); }
-  showToastText(`${e.title} · ${d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}${up || ra === undefined ? "" : " · below your horizon then"}`);
+  showToastText(`${e.title} · ${d.toLocaleString(dateLocale(), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}${up || ra === undefined ? "" : " · below your horizon then"}`);
   dirty = true;
 }
 function downloadIcs(id: string): void {
@@ -2536,7 +2582,7 @@ function renderLpCalendar(): void {
   $<HTMLButtonElement>("#lp-cal-more").hidden = total <= lpLimit;
   $<HTMLElement>("#lp-cal-where").textContent = `Eclipses, planets, meteor showers and the Moon for the next twelve months, worked out for ${placeName()}.`;
   const next = calEvents().find((e) => e.kind !== "moon");
-  if (next) $<HTMLElement>("#cal-status").textContent = `Next: ${next.title}, ${next.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+  if (next) $<HTMLElement>("#cal-status").textContent = `Next: ${next.title}, ${next.date.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}`;
 }
 document.querySelector(".cal-filters")!.addEventListener("click", (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-cal]");
@@ -2553,7 +2599,7 @@ pops.push([playBtn, meteorPanel]);
 function renderMeteors(): void {
   const now = new Date();
   $<HTMLElement>("#meteor-list").innerHTML = upcomingShowers(now).map(({ shower: s, peak, days }) => {
-    const when = days === 0 ? "Peaks tonight" : days === 1 ? "Peaks tomorrow night" : `Peaks ${peak.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · in ${days} days`;
+    const when = days === 0 ? "Peaks tonight" : days === 1 ? "Peaks tomorrow night" : `Peaks ${peak.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} · in ${days} days`;
     return `<button class="tour-item meteor-item" data-shower="${s.id}"><b>${s.name}${days <= 1 ? ' <i class="hot">SOON</i>' : ""}</b><span>${when} · up to ${s.zhr} an hour · ${s.speed} km/s</span><span class="meteor-note">From ${s.parent}. ${s.note}</span></button>`;
   }).join("");
 }
@@ -2574,7 +2620,7 @@ function watchShower(s: Shower, peak: Date): void {
   goTo(s.ra, s.dec, 110);
   meteors = { shower: s, streaks: [], last: 0 };
   const moon = Math.round(100 * Illumination(AeBody.Moon, d).phase_fraction);
-  $<HTMLElement>("#meteorbar-text").textContent = `${s.name} · ${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, 2 am · radiant marked · Moon ${moon}% lit${moon > 60 ? " (it will wash out the faint ones)" : ""}`;
+  $<HTMLElement>("#meteorbar-text").textContent = `${s.name} · ${d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}, 2 am · radiant marked · Moon ${moon}% lit${moon > 60 ? " (it will wash out the faint ones)" : ""}`;
   $<HTMLElement>("#meteorbar").hidden = false;
   earn("meteor");
   dirty = true;
@@ -2842,7 +2888,7 @@ $<HTMLButtonElement>("#quiz-next").addEventListener("click", () => {
 $<HTMLButtonElement>("#quiz-exit").addEventListener("click", () => endQuiz());
 $<HTMLButtonElement>("#quiz-share").addEventListener("click", async () => {
   if (!quiz) return;
-  const label = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const label = new Date().toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
   const text = quiz.run.shareText(label);
   const b = $<HTMLButtonElement>("#quiz-share");
   try { await navigator.clipboard.writeText(text); b.textContent = "Copied!"; } catch { b.textContent = "Couldn't copy"; }
@@ -2851,7 +2897,7 @@ $<HTMLButtonElement>("#quiz-share").addEventListener("click", async () => {
 $<HTMLButtonElement>("#quiz-card").addEventListener("click", () => {
   if (!quiz) return;
   const { run } = quiz, n = run.questions.length;
-  const day = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const day = new Date().toLocaleDateString(dateLocale(), { day: "numeric", month: "long", year: "numeric" });
   void sendCard({ kind: "daily", kicker: `Daily sky challenge · ${day}`, title: `${run.score} out of ${n}`,
     lines: [run.marks.map((m) => (m ? "✓" : "✗")).join("  "), run.score === n ? "A perfect score. Can you match it?" : "Five new questions every day. Can you beat me?"] },
     `I got ${run.score}/${n} on today's Starloom sky challenge.`);
@@ -3135,9 +3181,15 @@ async function start(): Promise<void> {
   intro.booted();
   markDataReady();
   // get both 3D viewers compiling in the background, so the first star or object opens without a wait
-  const idle = globalThis.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300));
+  // (a busy or slow device may never be "idle", so each waits at most a few seconds)
+  const idle = (f: () => void, timeout = 4000) => {
+    let done = false;
+    const once = () => { if (!done) { done = true; f(); } };
+    globalThis.requestIdleCallback?.(once);
+    setTimeout(once, "requestIdleCallback" in globalThis ? timeout : 300);
+  };
   idle(() => { ensureDetailViewer(); idle(() => gallery.prewarm()); });
-  idle(() => renderLpCalendar());
+  idle(() => renderLpCalendar(), 1500);
   (window as unknown as { starmap: unknown }).starmap = {
     cam, select, search: (q: string) => search(q, cat!, names),
     get selected() { return selected; }, get gmax() { return Math.max(cat?.gmax ?? 0, ...[...loadedTiles.values()].map((t) => t.entry.gmax)); },
@@ -3169,6 +3221,7 @@ async function start(): Promise<void> {
   dirty = true;
 }
 if (hasGl) start();
+void startI18n().catch((e) => console.warn("language", e)); // stays in English if the dictionary can't be loaded
 
 // Install as an app: Chrome and Edge offer a prompt; on iPhone it's Share → Add to Home Screen.
 {

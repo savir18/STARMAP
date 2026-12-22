@@ -1,4 +1,5 @@
 // "Space news": the latest headlines and the next rocket launches. Headlines link to the site that wrote them.
+import { dateLocale } from "../i18n/i18n";
 import "./page.css";
 import "./news.css";
 
@@ -13,7 +14,7 @@ export function since(then: Date, now: Date): string {
   if (m < 60) return `${Math.max(1, Math.round(m))} min ago`;
   if (m < 36 * 60) { const h = Math.round(m / 60); return `${h} ${h === 1 ? "hour" : "hours"} ago`; }
   const d = Math.round(m / 1440);
-  return d < 14 ? `${d} days ago` : then.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return d < 14 ? `${d} days ago` : then.toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
 }
 /** "2 d 4 h", "3 h 12 min", "12 min 05 s", or "any moment". */
 export function countdown(to: Date, now: Date): string {
@@ -31,8 +32,8 @@ export function newsHtml(items: NewsItem[], now: Date): string {
 export function launchHtml(items: Launch[], now: Date): string {
   return items.map((l) => {
     const t = new Date(l.at), [rocket, ...rest] = l.name.split(" | "), when = l.precise
-      ? t.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
-      : `around ${t.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+      ? t.toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+      : `around ${t.toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" })}`;
     return `<li><div><b>${esc(rest.join(" | ") || rocket)}</b><span>${rest.length ? `${esc(rocket)} · ` : ""}${esc(l.who)}</span><span>${esc(l.where)}</span></div><div class="nw-when"><b${l.precise ? ` data-to="${esc(l.at)}"` : ""}>${l.precise ? countdown(t, now) : "Soon"}</b><span>${when}</span><span>${esc(STATUS[l.status] ?? l.status)}</span></div></li>`;
   }).join("");
 }

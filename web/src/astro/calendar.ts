@@ -1,6 +1,7 @@
 // The space calendar: what happens in the sky over the coming months, worked out with
 // astronomy-engine (MIT): eclipses, Moon phases, seasons, oppositions, the best evenings for
 // Mercury and Venus, close meetings of planets and the Moon, and meteor-shower peaks.
+import { dateLocale } from "../i18n/i18n";
 import {
   AngleFromSun, Body, Equator, Horizon, Illumination, NextGlobalSolarEclipse, NextLocalSolarEclipse, NextLunarEclipse,
   NextMoonQuarter, Observer as AeObserver, SearchGlobalSolarEclipse, SearchLocalSolarEclipse, SearchLunarEclipse,
@@ -31,7 +32,7 @@ function sep(ra1: number, dec1: number, ra2: number, dec2: number): number {
   const c = Math.sin(dec1 * r) * Math.sin(dec2 * r) + Math.cos(dec1 * r) * Math.cos(dec2 * r) * Math.cos((ra1 - ra2) * r);
   return Math.acos(Math.min(1, Math.max(-1, c))) / r;
 }
-const fmtTime = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const fmtTime = (d: Date) => d.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
 
 /**
  * "Planet parades": stretches of days when four or five of the bright planets are up together in a dark sky.
@@ -45,7 +46,7 @@ export function lineUps(from: Date, days: number, latDeg: number, lonDeg: number
       if (run.length >= 2) {
         const best = run.reduce((a, b) => (b.up.length > a.up.length || (b.up.length === a.up.length && Math.min(...b.up.map((p) => p.alt)) > Math.min(...a.up.map((p) => p.alt))) ? b : a));
         const names = [...best.up].sort((a, b) => a.az - b.az).map((p) => p.name), lo = Math.min(...best.up.map((p) => p.az)), hi = Math.max(...best.up.map((p) => p.az));
-        const day = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+        const day = (d: Date) => d.toLocaleDateString(dateLocale(), { day: "numeric", month: "long" });
         out.push({ id: `lineup-${when}-${best.d.toISOString().slice(0, 10)}`, date: best.d, kind: "meeting", title: `${names.length === 5 ? "Five" : "Four"} planets line up in the ${when} sky`,
           detail: `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} are all up together, spread along a line across ${hi - lo > 100 ? "much of" : "part of"} the sky. Look about 40 minutes ${when === "evening" ? "after sunset" : "before sunrise"}, from about ${day(run[0].d)} to ${day(run[run.length - 1].d)}.`,
           look: { body: best.up.reduce((a, b) => (b.alt > a.alt ? b : a)).name } });

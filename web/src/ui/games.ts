@@ -166,6 +166,8 @@ export class Logbook {
     this.got = new Set(read("starmap.badges") ?? []);
     this.tallies = read("starmap.tallies") ?? {};
   }
+  /** Take on progress joined from another device. */
+  adopt(badges: string[], tallies: Record<string, string[]>): void { this.got = new Set(badges); this.tallies = { ...tallies }; }
   has(id: string): boolean { return this.got.has(id); }
   /** Earn a badge; true the first time. */
   unlock(id: string): boolean {

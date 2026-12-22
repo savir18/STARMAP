@@ -75,6 +75,7 @@
         <div class="lp-brand"><svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><ellipse cx="32" cy="50" rx="21" ry="6" fill="none" class="lc" stroke-opacity=".55" stroke-width="2"/><path d="M11 50 32 16 53 50" fill="none" class="lc" stroke-width="2.4" stroke-linejoin="round"/><circle cx="11" cy="50" r="3.8" class="lf"/><circle cx="53" cy="50" r="3.8" class="lf"/><path d="M32 4 35.3 11.7 43 15 35.3 18.3 32 26 28.7 18.3 21 15 28.7 11.7Z" class="star"/></svg><span>Starloom</span></div>
         <nav aria-label="Sections"><a href="#lp-idea"><span>01</span> Idea</a><a href="#lp-data"><span>02</span> Data</a><a href="#lp-how"><span>03</span> Gaia</a><a href="#lp-do"><span>04</span> Explore</a><a href="#lp-play"><span>05</span> Play</a><a href="#lp-cal"><span>06</span> Calendar</a><a href="#lp-built"><span>07</span> Credits</a></nav>
         <span class="intro-status">LOADING STAR DATA…</span>
+        <select class="lang-pick" aria-label="Language" translate="no"></select>
       </header>
       <div class="lp-strip">
         <div><b>Starloom</b><span>Star map · ESA Gaia DR4</span></div>
@@ -178,7 +179,9 @@
             <div><dt>Drawing</dt><dd>TypeScript and raw WebGL 2: the sky, the 3D space and the ray-marched nebulae.</dd></div>
             <div><dt>Sky maths</dt><dd>astronomy-engine for the Sun, Moon and planets; constellation lines from d3-celestial.</dd></div>
             <div><dt>Photos</dt><dd>Wikipedia and Wikimedia Commons, credited on each object.</dd></div>
-            <div><dt>Privacy</dt><dd>No accounts, no cookies, no analytics. It runs in your browser.<button class="lp-hidden" data-hidden="3" aria-label="Hidden star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 13.8 10.2 21 12 13.8 13.8 12 21 10.2 13.8 3 12 10.2 10.2Z"/></svg></button></dd></div>
+            <div><dt>Fresh every day</dt><dd>Satellite orbits from CelesTrak, planets from the NASA Exoplanet Archive, headlines from the Spaceflight News API and launches from Launch Library 2.</dd></div>
+            <div><dt>Earth</dt><dd>NASA Blue Marble and city-lights images; satellite positions with satellite.js; 3D pages with three.js.</dd></div>
+            <div><dt>Privacy</dt><dd><span id="lp-privacy">No accounts, no cookies, no analytics.</span> It runs in your browser.<button class="lp-hidden" data-hidden="3" aria-label="Hidden star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 13.8 10.2 21 12 13.8 13.8 12 21 10.2 13.8 3 12 10.2 10.2Z"/></svg></button></dd></div>
           </dl>
           <p>Star data: ESA/Gaia/DPAC. Starloom is open source: <a href="https://github.com/savir18/STARMAP" target="_blank" rel="noopener">github.com/savir18/STARMAP ↗</a></p>
         </div>
@@ -238,6 +241,7 @@
     <button data-toggle="galactic" class="frame-only">Galactic coordinates</button>
     <button data-toggle="red" class="phone-only">Red light (for observing)</button>
     <button id="help-2" class="phone-only plain">Help and shortcuts</button>
+    <label class="lang-row"><span>Language</span><select class="lang-pick" aria-label="Language" translate="no"></select></label>
   </div>
 
   <div class="pop wide" id="timepanel" hidden>
@@ -305,6 +309,7 @@
       <div class="pp-log-head"><span>Logbook</span><span><b id="badge-count">0</b> of <span id="badge-total">0</span> badges <button id="badge-share" class="link-btn" hidden>Share</button></span></div>
       <div class="pp-bar"><i id="badge-bar"></i></div>
       <ul id="badge-list" class="medals"></ul>
+      <div id="account" class="account" hidden></div>
     </div>
   </div>
 
@@ -473,7 +478,7 @@
     <div class="card-top"><span>Constellations in depth</span></div>
     <select id="depth-pick" aria-label="Constellation"></select>
     <p id="depth-text" aria-live="polite"></p>
-    <div class="card-actions"><button id="depth-earth" aria-pressed="true">From Earth</button><button id="depth-side" class="primary" aria-pressed="false">From the side</button><button id="depth-exit" class="ghost" aria-label="Close constellations in depth">✕</button></div>
+    <div class="card-actions"><button id="depth-earth" class="primary" aria-pressed="true">From Earth</button><button id="depth-side" aria-pressed="false">From the side</button><button id="depth-exit" class="ghost" aria-label="Close constellations in depth">✕</button></div>
   </section>
   <div class="hint" id="space-hint">Every star within 50 parsecs (163 light-years) of the Sun. Drag to turn, scroll or pinch to zoom.</div>
 

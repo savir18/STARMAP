@@ -1,5 +1,6 @@
 // "Satellites": the page around the 3D scene. Filters by orbit and by job, search, a card for the chosen
 // satellite with its next visible passes, and a clock that can run faster.
+import { dateLocale } from "../i18n/i18n";
 import "../ui/page.css";
 import "./view.css";
 import { findSats, launchYear, parseCatalog, periodMinutes, type OrbitClass, type Sat, type SatCatalog, type SatCategory } from "./catalog";
@@ -145,8 +146,8 @@ ${Math.abs(age) > 14 ? `<p class="sat-note">This orbit was measured ${Math.round
     setTimeout(() => {
       if (closed || !scene || scene.sats[scene.selected] !== s) return;
       const ps = nextPasses(s, p.lat, p.lon, new Date(), 7, 3);
-      const day = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-      const hm = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+      const day = (d: Date) => d.toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" });
+      const hm = (d: Date) => d.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
       box.innerHTML = `<h4>See it from ${esc(p.name)}</h4>${ps.length
         ? `<ol>${ps.map((x) => `<li><b>${day(x.start)}, ${hm(x.start)}</b><span>${x.from} to ${x.to} · up to ${Math.round(x.maxAlt)}° high · ${Math.max(1, Math.round((x.end.getTime() - x.start.getTime()) / 60e3))} min</span></li>`).join("")}</ol>
 <p>${BRIGHT.has(s.norad) ? "Look for a steady light crossing the sky, with no blinking." : "Most satellites are faint: you may need binoculars for this one."} Times are on your device's clock.</p>`
@@ -195,7 +196,7 @@ ${Math.abs(age) > 14 ? `<p class="sat-note">This orbit was measured ${Math.round
   const clock = () => {
     if (!scene) return;
     const d = new Date(scene.time);
-    const s = d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: scene.speed === 1 || scene.speed === 0 ? "2-digit" : undefined });
+    const s = d.toLocaleString(dateLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: scene.speed === 1 || scene.speed === 0 ? "2-digit" : undefined });
     if (s !== lastClock) { q("[data-clock]").textContent = lastClock = s; q('[data-speed="1"]').setAttribute("aria-pressed", String(scene.speed === 1 && Math.abs(scene.time - Date.now()) < 60e3)); }
     const t = performance.now();
     if (mark && scene.selected >= 0) scene.at(scene.selected, mark.at);

@@ -1,0 +1,45 @@
+# Architecture
+
+A static site: no server of our own. GitHub Actions builds it, adds the data and puts it on GitHub Pages.
+
+```
+Gaia archive ──(pipeline/, run by hand)──> site-data branch ─┐
+CelesTrak, NASA, news, launches ──(daily, in the deploy)─────┼─> web/dist ──> GitHub Pages ──> browser
+web/ (TypeScript, Vite) ─────────────────────────────────────┘
+```
+
+## Folders
+
+| Folder | What lives there |
+|---|---|
+| `pipeline/starmap_data/` | Python: Gaia pulls, quality rules, Hipparcos fill, export |
+| `web/src/astro/` | Pure maths: coordinates, time, planets, the space calendar. No DOM, no WebGL |
+| `web/src/data/` | Loading star files and tiles, search, famous objects |
+| `web/src/render/` | The hand-written WebGL2 drawing: sky, nearby stars, object models, labels; `depth.ts` is constellations in depth |
+| `web/src/sat/` | Satellites: `catalog.ts` (orbits), `passes.ts` (when you can see one), `scene.ts` (3D), `view.ts` (page) |
+| `web/src/worlds/` | Planetary systems: `data.ts`, `scene.ts`, `view.ts` |
+| `web/src/three/stage.ts` | The 3D stage those two share: camera, controls, star backdrop, labels |
+| `web/src/ui/` | Panels, tours, games, title page, phone VR, headset (`webxr.ts`), news, teacher mode |
+| `web/src/ui/pages.ts` | Opens the full-screen pages, one at a time, each with its own link |
+| `web/src/i18n/` | Languages |
+| `web/src/account/` | Optional Google sign-in |
+| `web/src/app.ts` | Wires it together: state, input, the frame loop |
+| `web/scripts/live/` | Fetching and shrinking the daily data |
+
+## Two ways of drawing
+
+The sky and the nearby stars use hand-written WebGL2, because they draw millions of points and need exact control. Satellites, planetary systems and the headset view use three.js, which handles cameras, controllers and textures.
+
+three.js (about 140 KB compressed), the satellite code, the language files and Firebase are separate files, downloaded only when needed. The first visit doesn't pay for them.
+
+## Decisions worth knowing
+
+**Satellites move smoothly without recalculating every frame.** Working out 17,000 positions takes far longer than one frame. `scene.ts` recalculates a slice each frame for a moment slightly ahead, and the graphics card moves every dot on from its last known position using its speed and Earth's gravity.
+
+**Coordinates.** Satellites and planets use the Earth-centred, star-fixed frame with z to the north; three.js wants y up. `toScene()` in `stage.ts` is the only place that converts. The nearby-stars view uses galactic coordinates, in parsecs.
+
+**Full-screen pages** cover the map. While one is open the map gets no keys, and `Esc` closes the innermost thing first.
+
+**Progress** (badges, constellations, scores) lives in the browser's `localStorage` under `starmap.*`. An account, if switched on, only copies some of it.
+
+**Offline.** `public/sw.js` tries the network first and falls back to its saved copy.

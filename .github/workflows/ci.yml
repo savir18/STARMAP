@@ -28,8 +28,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - name: Browser check (screenshots + UI flow)
+      - name: Browser check (screenshots + UI flow, with sample live data)
         run: |
+          node scripts/live/sample.mjs dist/data
           npx vite preview --port 4173 &
           sleep 3
           node scripts/shots.mjs http://localhost:4173 shots
