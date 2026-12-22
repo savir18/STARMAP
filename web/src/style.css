@@ -627,7 +627,7 @@ body.intro-open .pointer-readout { display: none; }
 .lp-kicker { display: flex; align-items: center; gap: 8px; margin: 0 0 20px; font-size: .72rem; color: var(--dim); }
 .lp-kicker i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
 .lp-h1 { margin: 0; font: 100 clamp(3.4rem, 9vw, 8.6rem)/.98 var(--cond); text-transform: uppercase; letter-spacing: .005em; }
-.lp-h1 > span { display: block; overflow: hidden; padding-bottom: .16em; margin-bottom: -.12em; }
+.lp-h1 > span { display: block; overflow: hidden; padding: .16em 0; margin: -.14em 0; }
 .lp-h1 > span > span { display: block; animation: lp-rise 1s cubic-bezier(.2, .8, .2, 1) both; }
 .lp-h1 > span:nth-child(2) > span { animation-delay: .1s; }
 @keyframes lp-rise { from { transform: translateY(105%); } }
@@ -1283,4 +1283,4 @@ body.touring .hub, body.intro-open .hub { display: none; }
   .hub ul.medals { grid-template-columns: repeat(3, 1fr); }
 }
 
-.ov-info .ov-sky { display: flex; width: 100%; justify-content: center; margin: 8px 0 0; }
+.ov-info .ov-sky { display: flex; width: 100%; align-items: center; justify-content: center; margin: 8px 0 0; }

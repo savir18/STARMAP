@@ -2541,11 +2541,12 @@ async function openHologramMode(first = "globe"): Promise<void> {
   if (holo) return;
   try {
     const m = await import("./ui/hologram");
-    const word: Record<string, string> = { star: "Stars", system: "Star systems", cluster: "Clusters", nebula: "Nebulae", galaxy: "Galaxies", simulation: "Simulations" };
+    gallery.hide(); // its model would go on being drawn underneath
+    const word: Record<string, string> = { star: "Stars", system: "Star systems", blackhole: "Black holes", cluster: "Clusters", nebula: "Nebulae", galaxy: "Galaxies", simulation: "Simulations" };
     holo = m.openHologram($<HTMLElement>("#hologram"), {
       first,
       subjects: [{ id: "globe", name: "The whole sky as a globe", group: "The sky", scene: async () => skyGlobe() }, { id: "nearby", name: "Stars near the Sun", group: "The sky", scene: nearbyModel },
-        ...["galaxy", "nebula", "cluster", "star", "system", "simulation"].flatMap((k) => FAMOUS.filter((f) => f.kind === k).map((f) => ({ id: f.id, name: f.name, group: word[k], scene: () => sceneFor(f) })))],
+        ...["blackhole", "galaxy", "nebula", "cluster", "star", "system", "simulation"].flatMap((k) => FAMOUS.filter((f) => f.kind === k).map((f) => ({ id: f.id, name: f.name, group: word[k], scene: () => sceneFor(f) })))],
       closed: () => { holo = null; if (settings.view === "objects") gallery.show(); document.body.classList.remove("in-holo"); dirty = true; },
       started: () => earn("hologram"),
       toast: (t) => showToastText(t),
@@ -3480,6 +3481,8 @@ async function start(): Promise<void> {
       tracker.up = [0, 0, 1];
       tracker.live = true;
     },
+    /** Tests: in phone VR, look by mouse again, at a height above (or below) the horizon. */
+    vrTilt(lat: number) { tracker.live = false; cam.centre = { lon: cam.centre.lon, lat }; dirty = true; },
     get page() { return pages.current ? { name: pages.current, ...(pages.handle?.state() ?? {}) } : null; }, pages,
     get headset() { return headset?.state() ?? null; }, endHeadset: () => headset?.end(), headsetDo: (id: string) => headset?.act(id),
     get depth() { return depth ? { name: depth.d.name, stars: depth.d.stars.length, side: depth.side } : null; }, openDepth,

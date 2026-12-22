@@ -342,12 +342,10 @@ async function run(width, height, prefix) {
   check(`${prefix}: in phone VR, looking at a star opens its card`, vrState.vr?.locked === up.n && vrState.half, JSON.stringify(vrState));
   await page.screenshot({ path: `${out}/${prefix}-11v-vr.png` });
   // looking down brings up the menu; holding the gaze on an item does it
-  const down = (id) => page.evaluate((x) => { const c = window.starmap.cam; if (!x) { c.centre = { lon: c.centre.lon, lat: -45 }; return; } }, id);
-  await down(); await wait(300);
+  await page.evaluate(() => window.starmap.vrTilt(-45)); await wait(300);
   const menu = await page.evaluate(() => window.starmap.vr.menu);
   check(`${prefix}: in phone VR, looking down opens the menu`, menu?.includes("exit") && menu.some((m) => m.startsWith("tour:")), JSON.stringify(menu));
-  const lon0 = await page.evaluate(() => window.starmap.cam.centre.lon);
-  await page.evaluate((l) => { window.starmap.cam.centre = { lon: l, lat: -37 }; }, lon0); // the middle of the top row: the second tour
+  await page.evaluate(() => window.starmap.vrTilt(-37)); // the middle of the top row: the second tour
   await wait(500); await page.screenshot({ path: `${out}/${prefix}-11w-vr-menu.png` }); await wait(1400);
   const onTour = await page.evaluate(() => window.starmap.vr);
   check(`${prefix}: holding the gaze on a tour starts it`, onTour?.stop === 0 && onTour.menu?.includes("stop"), JSON.stringify(onTour));

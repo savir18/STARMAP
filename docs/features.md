@@ -2,6 +2,15 @@
 
 Direct links go after the site address, for example `https://savir18.github.io/STARMAP/#satellites`.
 
+The bar on the left (at the bottom on a phone) has two parts: the ways of seeing the sky, and four tabs.
+
+| Tab | Holds | Link |
+|---|---|---|
+| **Discover** | Satellites, planets, famous objects, hologram, VR, calendar, news, your sky, offline use | `#discover` |
+| **Learn** | Tours, Sky school, things to try, teachers' plans, narration voice | `#learn` |
+| **Games** | Daily challenge, star hunt and quizzes | `#games` |
+| **Badges** | Your logbook and profile | `#badges` |
+
 ## The sky
 
 | Feature | Where | Link |
@@ -49,7 +58,12 @@ About 6,500 confirmed planets from the NASA Exoplanet Archive, grouped by star. 
 What is not real, and is said on the page: stars and planets are drawn bigger than life; very spread-out systems have their gaps squeezed; planets start at made-up points of their orbits; surface colours are a guess from size and temperature.
 
 ### Objects (`#objects`)
-Thirty-one famous stars, clusters, nebulae and galaxies in 3D beside their photographs, with two simulations: Andromeda meeting the Milky Way, and Betelgeuse exploding.
+Thirty-two famous stars, clusters, nebulae, galaxies and black holes in 3D beside their photographs, with two simulations: Andromeda meeting the Milky Way, and Betelgeuse exploding. The pictures on the cards are the models themselves.
+
+Black holes (Sagittarius A*, M87* and Gaia BH3) bend the light of the stars behind them. The first two have a glowing disc of gas, brighter on the side that turns towards you. The bending follows the simple formula for light passing a mass; it is not a full simulation of relativity.
+
+### Hologram (`?play=hologram`)
+Any object, the whole sky or the nearby stars, laid out for a clear plastic pyramid, a three-sided box, one leaning sheet, or a see-through display. It gives the sizes to cut, a pattern to print and a video to save. See [hologram.md](hologram.md) for what you need.
 
 ### Scale of the universe (`?play=scale`)
 Twelve narrated steps from Earth to the observable universe, or a free slider.
@@ -61,12 +75,15 @@ Twelve narrated steps from Earth to the observable universe, or a free slider.
 
 ## Learn and play
 
-Open **Play** in the left bar, or use the tiles on the title page.
+In the **Learn**, **Games** and **Badges** tabs, and on the title page.
 
 - Guided tours and four Sky school lessons, read aloud if you like
 - Daily challenge, constellation quiz, higher or lower, light time machine, star hunt
 - Your birthday star, meteor showers, make your own constellation
-- 38 badges, kept in the logbook. Tap one to see how to earn it and how far along you are. The violet ones are rare
+- **The Moon tonight** (`?play=moon`): its phase now and on every day of a month, rising and setting for your place, the next full and new Moon, and a button that shows it in the sky. South of the equator it is drawn the other way up, as you see it
+- **You on other worlds** (`?play=worlds`): your age and next birthday on each planet, what something weighs there and how high you would jump
+- **Listen to the sky** (`?play=listen`): a line sweeps over the stars in view and each plays a note. Blue stars are high, red ones low, bright ones loud
+- 43 badges, kept in the logbook. Tap one to see how to earn it and how far along you are. The violet ones are rare
 - A profile with a name, an emblem and a rank, once [Google sign-in](accounts.md) is switched on
 - Share cards: a picture of your birthday star, score, constellation, badges or profile
 
@@ -75,13 +92,24 @@ Open **Play** in the left bar, or use the tiles on the title page.
 ## Phones and headsets
 
 - **Point your phone at the sky** names what is behind the phone.
-- **Phone VR** shows one picture per eye for a VR box. Set the eye distance, field of view and lens correction to suit the box.
-- **VR headset**: in a headset's own browser, open Virtual reality (bottom of Tours) and choose "Enter with the headset". You stand under a dome of the real sky. Point at a star for its name; the thumbstick moves time; the trigger hides the constellation lines.
-- **Install** it from the title page. After one visit it also works offline, with whatever was loaded before.
+- **Phone VR** shows one picture per eye for a VR box. Pick the kind of box (cardboard, plastic, or no lenses), then fine-tune the eye distance, field of view and lens correction. Look at a star for a moment to learn its name; look down for a menu that starts and steers a tour, moves time or goes back.
+- **VR headset**: in a headset's own browser, open **Discover → Virtual reality** and choose "Enter with the headset". You stand under a dome of the real sky with the Milky Way. Point at a star for its name; the thumbstick moves time. A menu at waist height starts guided tours, lights up constellations and opens a room of nearby stars you can walk around.
+
+## Offline
+
+**Discover → Take it offline** (`?play=offline`) downloads the site for use with no internet.
+
+| Size | Stars | About |
+|---|---|---|
+| Light | brightest 62,000 | 12 MB |
+| Standard | 475,000 | 37 MB |
+| Everything | 3.1 million | 195 MB |
+
+A download can be stopped and goes on where it left off. It is checked file by file, and small updates are fetched by themselves. Satellites, news and launches stay as they were at the last connection, and Wikipedia's text and photos need the internet. **Install the app** (in the same place, and on the title page) gives it an icon of its own. Without the download, pages you have already opened still work offline.
 
 ## Languages
 
-English, Hindi and Spanish, chosen at the top of the title page or under Layers. Tours, lessons, object articles and names drawn on the sky are still in English.
+English, Hindi, Bengali, Tamil, Telugu, Spanish, French, German and Portuguese, chosen at the top of the title page or under Layers. Tour stories, lessons, object articles and names drawn on the sky are still in English. The translations were written by an AI and need checking by native speakers: see [languages.md](languages.md).
 
 ## Keyboard
 
