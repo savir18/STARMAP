@@ -373,6 +373,42 @@ async function run(width, height, prefix) {
   await clickEl("#tour-exit");
   await wait(200);
 
+  // explore: birthday star, meteor showers, your own constellation (saved as a link)
+  await clickEl("#hunt-btn");
+  await wait(300);
+  await clickEl('[data-game="birthday"]');
+  await wait(300);
+  await page.evaluate(() => { document.querySelector("#birth-date").value = "2001-12-01"; });
+  await clickEl("#birth-go");
+  await wait(400);
+  const bstar = await page.$eval(".birth-hero b", (e) => e.textContent).catch(() => null);
+  check(`${prefix}: birthday star found for a 25-year-old`, !!bstar, bstar);
+  await clickEl("#hunt-btn"); await wait(200);
+  await clickEl("#hunt-btn"); await wait(300);
+  await clickEl('[data-game="meteors"]');
+  await wait(300);
+  await clickEl("[data-shower]");
+  await wait(1500);
+  check(`${prefix}: watching a meteor shower marks its radiant`, await page.evaluate(() => !document.querySelector("#meteorbar").hidden && /radiant/.test(document.querySelector("#meteorbar-text").textContent)));
+  await page.screenshot({ path: `${out}/${prefix}-12f-meteors.png` });
+  await clickEl("#meteorbar-stop");
+  await clickEl("#hunt-btn"); await wait(300);
+  await clickEl('[data-game="maker"]');
+  await wait(800);
+  await page.evaluate(() => { window.starmap.cam.setMode("planetarium"); window.starmap.cam.lookAtRaDec(84, 2); window.starmap.cam.fovDeg = 50; window.starmap.redraw(); });
+  await wait(500);
+  for (const n of ["Betelgeuse", "Bellatrix", "Rigel"]) {
+    const at = await page.evaluate((n) => window.starmap.starScreen(n), n);
+    if (at) { await page.mouse.click(at.x, at.y); await wait(200); }
+  }
+  const made = await page.$eval("#maker-count", (e) => e.textContent);
+  await clickEl("#maker-save");
+  await wait(500);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("starmap.mine") ?? "[]").length);
+  check(`${prefix}: a home-made constellation joins stars and is saved`, made === "3 stars" && saved >= 1, `${made}, ${saved} saved`);
+  await page.screenshot({ path: `${out}/${prefix}-12g-maker.png` });
+  await wait(4500); // let the badge notes clear
+
   // star hunt
   await clickEl("#hunt-btn");
   await wait(300);

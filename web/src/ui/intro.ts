@@ -24,7 +24,7 @@ function safeStorage(): Storage | null {
 /** "3052326" → "3,052,326" */
 export const thousands = (n: number): string => Math.round(n).toLocaleString("en-US");
 
-export type IntroAction = "launch" | "map" | "objects" | "tour" | "hunt" | "vr" | "tonight" | "space" | "time" | "find";
+export type IntroAction = "launch" | "map" | "objects" | "tour" | "hunt" | "vr" | "game" | "tonight" | "space" | "time" | "find";
 
 /** One dot of the halftone sky globe: screen offset from the centre (in radii), size and brightness (0..1). */
 export interface GlobeDot { x: number; y: number; v: number }
@@ -69,13 +69,13 @@ export class Intro {
   /** Called when the visitor has found every hidden star. */
   onAllHidden: (() => void) | null = null;
 
-  constructor(private el: HTMLElement, private onAction: (a: IntroAction) => void) {
+  constructor(private el: HTMLElement, private onAction: (a: IntroAction, arg?: string) => void) {
     this.launchBtn = el.querySelector<HTMLButtonElement>("[data-intro=launch]")!;
     this.globe = el.querySelector<HTMLCanvasElement>(".lp-globe");
     el.addEventListener("click", (e) => {
       const t = e.target as HTMLElement;
       const b = t.closest<HTMLElement>("[data-intro]");
-      if (b) { this.choose(b.dataset.intro as IntroAction); return; }
+      if (b) { this.choose(b.dataset.intro as IntroAction, b.dataset.arg); return; }
       const a = t.closest<HTMLAnchorElement>('a[href^="#lp-"]');
       if (a) { // in-page links scroll the entry page without touching the address (the hash picks the map view)
         e.preventDefault();
@@ -262,9 +262,9 @@ export class Intro {
     if (s) { s.textContent = text; s.classList.toggle("ready", ready); }
   }
 
-  private choose(a: IntroAction): void {
+  private choose(a: IntroAction, arg?: string): void {
     this.hide();
-    this.onAction(a);
+    this.onAction(a, arg);
   }
 }
 

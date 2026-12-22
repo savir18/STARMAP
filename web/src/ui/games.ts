@@ -147,6 +147,9 @@ export const BADGES: Badge[] = [
   { id: "witness", name: "Cosmic witness", how: "Watch both simulations to the end" },
   { id: "light", name: "Time traveller", how: "Get 3 light time machine questions right" },
   { id: "hidden", name: "Sharp eyes", how: "Find all three hidden stars on the entry page" },
+  { id: "birthday", name: "Born under a star", how: "Find your birthday star" },
+  { id: "meteor", name: "Shooting star", how: "Watch a meteor shower" },
+  { id: "maker", name: "Star maker", how: "Make and save your own constellation" },
 ];
 
 type Store = Pick<Storage, "getItem" | "setItem">;
