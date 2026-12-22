@@ -1,10 +1,24 @@
 {
-  "name": "Starloom",
+  "name": "Starloom: 3D star map",
   "short_name": "Starloom",
-  "description": "An interactive star map built from ESA's Gaia catalogue.",
+  "description": "An interactive 3D star map of 7 million real stars from ESA's Gaia, with tours, games and a space calendar.",
+  "id": "./",
   "start_url": "./#tonight",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#05070d",
   "theme_color": "#05070d",
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "categories": ["education", "science"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Tonight's sky", "url": "./#tonight" },
+    { "name": "Daily challenge", "url": "./?play=daily#planetarium" },
+    { "name": "Space calendar", "url": "./?play=calendar#planetarium" }
+  ]
 }
