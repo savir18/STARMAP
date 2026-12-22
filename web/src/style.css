@@ -905,6 +905,9 @@ body.quizzing .details { display: none !important; }
 .vr-fit span { display: flex; align-items: center; gap: 6px; }
 .vr-fit button { width: 34px; height: 34px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); border-radius: 3px; font-size: 1.1rem; cursor: pointer; }
 .vr-fit output { min-width: 56px; text-align: center; font: 400 .85rem var(--mono); }
+.vr-viewers { display: flex; gap: 6px; }
+.vr-fit .vr-viewers button { flex: 1; width: auto; min-height: 38px; height: auto; padding: 4px 6px; font: 500 .78rem/1.2 var(--font); }
+.vr-fit .vr-viewers button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 #vrsheet .intro-launch { width: 100%; margin-top: 6px; }
 
 #vr { position: fixed; inset: 0; z-index: 60; background: #000; touch-action: none; }
