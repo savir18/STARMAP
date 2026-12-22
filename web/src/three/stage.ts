@@ -176,6 +176,9 @@ export class Stage {
       }
     });
     this.renderer.dispose();
+    // Give the WebGL context back now. dispose() alone leaves it to the garbage collector, and phones allow about
+    // eight: past that the browser kills the oldest one, which is the star map's.
+    this.renderer.forceContextLoss();
   }
 }
 

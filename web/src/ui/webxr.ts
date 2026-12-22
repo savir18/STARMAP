@@ -161,6 +161,7 @@ export async function startHeadset(o: XrOptions): Promise<XrHandle> {
     gl.setAnimationLoop(null);
     scene.traverse((x) => { const mm = x as THREE.Mesh; mm.geometry?.dispose?.(); const mt = mm.material as THREE.SpriteMaterial | undefined; mt?.map?.dispose?.(); mt?.dispose?.(); });
     gl.dispose();
+    gl.forceContextLoss(); // hand the WebGL context back (see Stage.dispose)
     o.onEnd();
   };
   session.addEventListener("end", finish);

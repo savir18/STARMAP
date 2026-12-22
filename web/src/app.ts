@@ -98,15 +98,44 @@ let flight: { f: Flight; start: number; to: number } | null = null;
 let atStar = -1;          // the star the 3D camera has flown to (-1 = the Sun)
 let warp = 0;
 let hasGl = true;
-try {
+function makeRenderers(): void {
   renderer = new StarRenderer(glCanvas);
   space = new SpaceRenderer(renderer.gl);
   space.tex = () => renderer.glowTexture;
-} catch {
+}
+try { makeRenderers(); } catch {
   hasGl = false;
   status.textContent = "Your browser doesn't support WebGL2, which Starloom needs to draw the stars. Try a recent Chrome, Edge, Firefox or Safari.";
 }
 const overlay = new Overlay(ovCanvas);
+
+// A browser may take the map's WebGL context away: too many 3D canvases, low memory, or a phone that slept.
+// Everything on the graphics card is gone then, so when it comes back all of it is built again.
+let milkyWay: Parameters<StarRenderer["setMilkyWay"]>[0] | null = null;
+let glLost = false;
+glCanvas.addEventListener("webglcontextlost", (e) => {
+  e.preventDefault(); // asks the browser to give it back
+  glLost = true;
+  setTimeout(() => { if (glLost && document.visibilityState === "visible") offerReload(); }, 3000);
+});
+glCanvas.addEventListener("webglcontextrestored", () => {
+  try {
+    makeRenderers();
+    if (cat) renderer.setCatalog(cat);
+    if (milkyWay) renderer.setMilkyWay(milkyWay);
+    for (const [k, t] of loadedTiles) renderer.setChunk(k, t.cat);
+    if (near) space.setStars(near);
+    farSet = 0;
+    glLost = false;
+    status.textContent = "";
+    dirty = true;
+  } catch { offerReload(); }
+});
+document.addEventListener("visibilitychange", () => { if (glLost && document.visibilityState === "visible") setTimeout(() => { if (glLost) offerReload(); }, 2000); });
+function offerReload(): void {
+  status.innerHTML = `<p>The sky stopped drawing.</p><button class="status-btn">Bring it back</button>`;
+  status.querySelector("button")!.addEventListener("click", () => location.reload());
+}
 
 let cat: Catalog | null = null;
 let manifest: Manifest | null = null;
@@ -267,6 +296,7 @@ function frame(): void {
     dirty = true;
     if (st.done) { atStar = flight.to; flight = null; warp = 0; spaceCam.fovy = 55; updateHud(); renderDetails(); }
   }
+  if (glLost) { requestAnimationFrame(frame); return; }
   if (settings.view === "space") stepSpace(now, dtMs);
   if (settings.view === "objects") { requestAnimationFrame(frame); return; }
   if (dirty && settings.view === "space") {
@@ -546,6 +576,7 @@ let detailViewer: { canvas: HTMLCanvasElement; labels: HTMLCanvasElement; viewer
 
 /** The details card's 3D viewer, made once (also ahead of time, while the page is idle). */
 function ensureDetailViewer(): typeof detailViewer {
+  if (detailViewer?.viewer.lost) { detailViewer.viewer.dispose(); detailViewer = null; }
   if (detailViewer || !webgl2Available()) return detailViewer;
   const canvas = document.createElement("canvas");
   canvas.className = "depict";
@@ -3150,7 +3181,7 @@ async function start(): Promise<void> {
     .then((j) => { if (j) { tileSet = new TileSet(j, TILE_BUDGET); dirty = true; } })
     .catch(() => { /* no tiles: the site uses the single deeper band if there is one */ });
   fetch(`${DATA}/milkyway.json`).then((r) => (r.ok ? r.json() : null))
-    .then((d) => { if (d) { renderer.setMilkyWay(d); dirty = true; } })
+    .then((d) => { if (d) { milkyWay = d; renderer.setMilkyWay(d); dirty = true; } })
     .catch(() => { /* the glow is optional */ });
   const model = (f: string) => fetch(`./models/${f}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   // Gaia's extra measurements (1.4 MB) wait until the stars themselves have arrived

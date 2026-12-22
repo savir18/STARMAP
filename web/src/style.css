@@ -1140,3 +1140,5 @@ body.in-depth .deep [data-depth] { color: var(--accent); background: var(--accen
 html[lang="hi"] * { letter-spacing: 0 !important; }
 html[lang="hi"] :is(.lp-h1, .lp-h2, .pg-head h2, .scale-card h2, .sat-card h3) { line-height: 1.32; font-weight: 400; }
 html[lang="hi"] .lp-h1 span { padding-top: .1em; padding-bottom: .22em; margin-bottom: -.1em; }
+.status p { margin: 0 0 12px; }
+.status-btn { padding: 11px 18px; border: 1px solid var(--accent); border-radius: 3px; background: var(--glass-strong); color: var(--text); }
