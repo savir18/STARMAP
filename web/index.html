@@ -41,7 +41,10 @@
   </script>
   <meta name="claude:search" content="An interactive star map in the browser, like a small planetarium app. Drag and zoom an all-sky chart, switch to a planetarium or tonight's sky for a chosen place and time, search stars and planets, click a star for its details, and run time forward along stellar proper motion. Dark night-sky look with constellation lines and a red night-vision mode." />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Starloom" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./src/style.css" />
 </head>
@@ -70,7 +73,7 @@
     <div class="lp">
       <header class="lp-nav">
         <div class="lp-brand"><svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><ellipse cx="32" cy="50" rx="21" ry="6" fill="none" class="lc" stroke-opacity=".55" stroke-width="2"/><path d="M11 50 32 16 53 50" fill="none" class="lc" stroke-width="2.4" stroke-linejoin="round"/><circle cx="11" cy="50" r="3.8" class="lf"/><circle cx="53" cy="50" r="3.8" class="lf"/><path d="M32 4 35.3 11.7 43 15 35.3 18.3 32 26 28.7 18.3 21 15 28.7 11.7Z" class="star"/></svg><span>Starloom</span></div>
-        <nav aria-label="Sections"><a href="#lp-idea"><span>01</span> The idea</a><a href="#lp-data"><span>02</span> The data</a><a href="#lp-how"><span>03</span> How Gaia measures</a><a href="#lp-do"><span>04</span> Explore</a><a href="#lp-built"><span>05</span> Built with</a></nav>
+        <nav aria-label="Sections"><a href="#lp-idea"><span>01</span> Idea</a><a href="#lp-data"><span>02</span> Data</a><a href="#lp-how"><span>03</span> Gaia</a><a href="#lp-do"><span>04</span> Explore</a><a href="#lp-play"><span>05</span> Play</a><a href="#lp-cal"><span>06</span> Calendar</a><a href="#lp-built"><span>07</span> Credits</a></nav>
         <span class="intro-status">LOADING STAR DATA…</span>
       </header>
       <div class="lp-strip">
@@ -92,13 +95,14 @@
             <button data-intro="tonight">Tonight's sky</button><button data-intro="objects">Objects in 3D</button>
             <button data-intro="tour">Guided tour</button><button data-intro="hunt">Play &amp; learn</button><button data-intro="vr">Phone VR</button>
           </div>
+          <button class="lp-install" id="lp-install" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg> Install the app</button>
           <a class="lp-scroll" href="#lp-idea">Read the idea <span aria-hidden="true">↓</span></a>
         </div>
       </div>
       <div class="lp-ticker" aria-hidden="true"><div><span>Betelgeuse<i aria-hidden="true">✦</i></span><span>Sirius<i aria-hidden="true">✦</i></span><span>Andromeda Galaxy<i aria-hidden="true">✦</i></span><span>Pleiades<i aria-hidden="true">✦</i></span><span>Orion Nebula<i aria-hidden="true">✦</i></span><span>Gaia BH3<i aria-hidden="true">✦</i></span><span>Vega<i aria-hidden="true">✦</i></span><span>Crab Nebula<i aria-hidden="true">✦</i></span><span>Proxima Centauri<i aria-hidden="true">✦</i></span><span>Whirlpool Galaxy<i aria-hidden="true">✦</i></span><span>Eta Carinae<i aria-hidden="true">✦</i></span><span>Pillars of Creation<i aria-hidden="true">✦</i></span><span>Betelgeuse<i aria-hidden="true">✦</i></span><span>Sirius<i aria-hidden="true">✦</i></span><span>Andromeda Galaxy<i aria-hidden="true">✦</i></span><span>Pleiades<i aria-hidden="true">✦</i></span><span>Orion Nebula<i aria-hidden="true">✦</i></span><span>Gaia BH3<i aria-hidden="true">✦</i></span><span>Vega<i aria-hidden="true">✦</i></span><span>Crab Nebula<i aria-hidden="true">✦</i></span><span>Proxima Centauri<i aria-hidden="true">✦</i></span><span>Whirlpool Galaxy<i aria-hidden="true">✦</i></span><span>Eta Carinae<i aria-hidden="true">✦</i></span><span>Pillars of Creation<i aria-hidden="true">✦</i></span></div></div>
 
       <section id="lp-idea" class="lp-sec">
-        <p class="lp-label rv">[ 01 / 06 ] · The idea</p>
+        <p class="lp-label rv">[ 01 / 07 ] · The idea</p>
         <h2 class="lp-h2 rv">A map of the sky made from measurements, not drawings.</h2>
         <div class="lp-cols rv">
           <p>Most star maps show a few thousand bright stars, drawn where they appear from Earth. Starloom starts from the measurements instead: the position, distance, colour and motion that ESA's Gaia space telescope recorded for each star.</p>
@@ -107,7 +111,7 @@
       </section>
 
       <section id="lp-data" class="lp-sec">
-        <p class="lp-label rv">[ 02 / 06 ] · The data</p>
+        <p class="lp-label rv">[ 02 / 07 ] · The data</p>
         <h2 class="lp-h2 rv">One spacecraft, seven million stars.</h2>
         <dl class="lp-stats rv rv-kids">
           <div><dt>Stars on the map</dt><dd data-count="7296421">7,296,421</dd><span>Gaia DR4, down to magnitude 13</span></div>
@@ -121,7 +125,7 @@
       </section>
 
       <section id="lp-how" class="lp-sec lp-how">
-        <p class="lp-label rv">[ 03 / 06 ] · How Gaia measures a star</p>
+        <p class="lp-label rv">[ 03 / 07 ] · How Gaia measures a star</p>
         <div class="lp-how-grid">
           <div>
             <h2 class="lp-h2 rv">Look from two places. Measure the shift.</h2>
@@ -142,20 +146,31 @@
       </section>
 
       <section id="lp-do" class="lp-sec">
-        <p class="lp-label rv">[ 04 / 06 ] · Explore</p>
+        <p class="lp-label rv">[ 04 / 07 ] · Explore</p>
         <h2 class="lp-h2 rv">Eight ways in.</h2>
         <ol class="lp-feats rv rv-kids"><li><button data-intro="map"><span class="lp-n">01</span><b>Sky map</b><span class="lp-d">The whole sky on one page, with constellations, the Milky Way and every star Gaia measured down to magnitude 13.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tonight"><span class="lp-n">02</span><b>Tonight's sky</b><span class="lp-d">Your own horizon, for your place and time, with what's worth looking at after dark.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="space"><span class="lp-n">03</span><b>3D neighbourhood</b><span class="lp-d">Leave Earth and fly among the stars within 160 light-years, placed by their measured distances.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="objects"><span class="lp-n">04</span><b>Objects in 3D</b><span class="lp-d">Thirty-one famous stars, clusters, nebulae and galaxies as models you can turn, beside their real photographs, plus two simulations: Andromeda meeting the Milky Way, and Betelgeuse exploding.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="time"><span class="lp-n">05</span><b>Time travel</b><span class="lp-d">Run the sky 100,000 years forward or back and watch the constellations drift apart.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="tour"><span class="lp-n">06</span><b>Guided tours</b><span class="lp-d">Short flights through the sky's highlights, our stellar neighbours and the life of a star.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="hunt"><span class="lp-n">07</span><b>Play &amp; learn</b><span class="lp-d">Short sky lessons, a constellation quiz, a daily challenge, the star hunt and badges to collect.</span><span class="lp-go" aria-hidden="true">→</span></button></li><li><button data-intro="find"><span class="lp-n">08</span><b>Find stars</b><span class="lp-d">Filter seven million stars by brightness, distance, colour and motion.</span><span class="lp-go" aria-hidden="true">→</span></button></li></ol>
       </section>
 
       <section id="lp-play" class="lp-sec">
-        <p class="lp-label rv">[ 05 / 06 ] · Play</p>
+        <p class="lp-label rv">[ 05 / 07 ] · Play</p>
         <h2 class="lp-h2 rv">Learn the sky by playing.</h2>
         <div class="lp-tiles rv rv-kids"><button class="lp-tile" data-intro="game" data-arg="daily"><span class="lp-tile-n">01</span><b>Daily challenge</b><span>Five new questions every day. Share your score.</span></button><button class="lp-tile" data-intro="game" data-arg="con"><span class="lp-tile-n">02</span><b>Constellation quiz</b><span>The map flies to a shape. Name it.</span></button><button class="lp-tile" data-intro="game" data-arg="compare"><span class="lp-tile-n">03</span><b>Higher or lower</b><span>Which star is farther, bigger, hotter, brighter?</span></button><button class="lp-tile" data-intro="game" data-arg="light"><span class="lp-tile-n">04</span><b>Light time machine</b><span>When did a star's light set off on its trip to you?</span></button><button class="lp-tile" data-intro="game" data-arg="hunt"><span class="lp-tile-n">05</span><b>Star hunt</b><span>Find the named star on the map before the hints run out.</span></button><button class="lp-tile" data-intro="game" data-arg="lessons"><span class="lp-tile-n">06</span><b>Sky school</b><span>Four short lessons, each with a quick check.</span></button><button class="lp-tile" data-intro="game" data-arg="birthday"><span class="lp-tile-n">07</span><b>Your birthday star</b><span>The star whose light left it the year you were born.</span></button><button class="lp-tile" data-intro="game" data-arg="meteors"><span class="lp-tile-n">08</span><b>Meteor showers</b><span>When the next one peaks, and where to look.</span></button><button class="lp-tile" data-intro="game" data-arg="maker"><span class="lp-tile-n">09</span><b>Make a constellation</b><span>Join stars into your own figure and share it.</span></button><button class="lp-tile" data-intro="vr"><span class="lp-tile-n">10</span><b>Phone VR</b><span>Slide your phone into a VR box and stand inside the sky.</span></button></div>
         <div class="lp-medals rv"><p><b id="lp-badge-count">0</b> of <span id="lp-badge-total">0</span> badges collected</p><div id="lp-medal-row"></div></div>
       </section>
 
+      <section id="lp-cal" class="lp-sec">
+        <p class="lp-label rv">[ 06 / 07 ] · Space calendar</p>
+        <h2 class="lp-h2 rv">What's coming up in the sky.</h2>
+        <p class="lp-cal-where rv" id="lp-cal-where">Eclipses, planets, meteor showers and the Moon, worked out for your place.</p>
+        <div class="cal-filters rv" role="group" aria-label="Show">
+          <button data-cal="all" aria-pressed="true">All</button><button data-cal="eclipse" aria-pressed="false">Eclipses</button><button data-cal="planet" aria-pressed="false">Planets</button><button data-cal="meeting" aria-pressed="false">Close meetings</button><button data-cal="meteor" aria-pressed="false">Meteors</button><button data-cal="moon" aria-pressed="false">Moon</button><button data-cal="season" aria-pressed="false">Seasons</button>
+        </div>
+        <ol class="cal-list" id="lp-cal-list" aria-live="polite"><li class="cal-wait">Working out the sky…</li></ol>
+        <button class="cal-more" id="lp-cal-more" hidden>Show the whole year</button>
+      </section>
+
       <section id="lp-built" class="lp-sec">
-        <p class="lp-label rv">[ 06 / 06 ] · Built with</p>
+        <p class="lp-label rv">[ 07 / 07 ] · Built with</p>
         <h2 class="lp-h2 rv">Open data, open code, nothing tracked.</h2>
         <div class="lp-built rv">
           <dl>
@@ -275,6 +290,8 @@
     <div class="pp-list">
       <button class="tour-item" data-game="birthday"><b>Your birthday star</b><span>The star whose light left it the year you were born</span></button>
       <button class="tour-item" data-game="meteors"><b>Meteor showers</b><span id="meteor-status">When the next one peaks, and where to look</span></button>
+      <button class="tour-item" data-game="point"><b>Point your phone at the sky</b><span>Hold it up and see the stars behind it, named</span></button>
+      <button class="tour-item" data-game="calendar"><b>Space calendar</b><span id="cal-status">Eclipses, planets and meteor showers ahead</span></button>
       <button class="tour-item" data-game="maker"><b>Make a constellation</b><span>Join stars into your own figure, then share it</span></button>
       <div id="mine-list" class="mine-list"></div>
     </div>
@@ -291,6 +308,11 @@
     <label class="narr-row">Born on <input type="date" id="birth-date" min="1900-01-01"></label>
     <button class="intro-launch" id="birth-go">Find my star <span aria-hidden="true">→</span></button>
     <div id="birth-out" class="birth-out" aria-live="polite"></div>
+  </div>
+
+  <div class="pop" id="calpanel" hidden role="dialog" aria-labelledby="cal-title">
+    <h3 id="cal-title">Space calendar</h3>
+    <ol class="cal-list" id="cal-list"></ol>
   </div>
 
   <div class="pop" id="meteorpanel" hidden role="dialog" aria-labelledby="meteor-title">
@@ -365,6 +387,7 @@
     </div>
   </section>
 
+  <div id="pointbar" class="meteorbar pointbar" hidden><i class="pointbar-dot" aria-hidden="true"></i><span id="pointbar-text">Hold your phone up to the sky</span><button id="pointbar-stop">Stop</button></div>
   <div id="meteorbar" class="meteorbar" hidden><span id="meteorbar-text"></span><button id="meteorbar-stop">Stop</button></div>
 
   <section id="quizcard" class="card quizcard" hidden aria-live="polite">

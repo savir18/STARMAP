@@ -1015,3 +1015,45 @@ body.making #gl, body.making #overlay { cursor: crosshair; }
   .lp-medal { width: 64px; }
   .lp-medal .medal { width: 46px; height: 46px; }
 }
+
+/* ---------------------------------------------------------------- space calendar */
+.lp-cal-where { color: var(--dim); max-width: 60ch; line-height: 1.55; margin: 14px 0 22px; }
+.cal-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+.cal-filters button { min-height: 34px; padding: 0 14px; border: 1px solid var(--hair, var(--line)); background: transparent; color: var(--ink, var(--text)); border-radius: 999px; font: 400 .74rem var(--mono); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: border-color .2s, background .2s; }
+.cal-filters button[aria-pressed="true"] { border-color: var(--accent); background: rgba(63, 208, 224, .1); color: var(--accent); }
+.cal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.cal-month { font: 400 .72rem var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); padding: 22px 0 8px; border-bottom: 1px solid var(--hair, var(--line)); }
+.cal-item { display: grid; grid-template-columns: 64px 1fr; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--hair, var(--line)); animation: fade .45s ease-out both; }
+.cal-date { display: grid; justify-items: center; align-content: start; }
+.cal-date b { font: 200 2.4rem/1 "Antonio", "Arial Narrow", sans-serif; }
+.cal-date span { font: 400 .7rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim, var(--muted)); }
+.cal-body { display: grid; gap: 4px; }
+.cal-body > b { font-size: 1.05rem; }
+.cal-tag { font: 400 .68rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim, var(--muted)); }
+.cal-tag i { font-style: normal; margin-right: 6px; color: var(--accent); }
+.cal-tag em { font-style: normal; color: #f0bd52; }
+.cal-eclipse .cal-tag i, .cal-meteor .cal-tag i { color: #f0bd52; }
+.cal-detail { color: var(--dim, var(--muted)); line-height: 1.5; font-size: .92rem; }
+.cal-away { opacity: .7; }
+.cal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.cal-actions button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong, var(--hair)); background: transparent; color: var(--ink, var(--text)); border-radius: 3px; font: inherit; font-size: .8rem; cursor: pointer; transition: border-color .2s; }
+.cal-actions button:first-child { border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent); }
+.cal-actions button:hover { border-color: var(--accent); }
+.cal-wait { padding: 20px 0; color: var(--dim, var(--muted)); }
+.cal-more { margin-top: 18px; min-height: 40px; padding: 0 18px; border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 3px; font: 400 .76rem var(--mono); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+.cal-more[hidden] { display: none; }
+#calpanel { width: 380px; max-height: min(80vh, 700px); overflow-y: auto; }
+#calpanel .cal-item { grid-template-columns: 46px 1fr; gap: 10px; padding: 12px 0; }
+#calpanel .cal-date b { font-size: 1.7rem; }
+#calpanel .cal-detail { font-size: .82rem; }
+#calpanel .cal-month { padding-top: 14px; }
+@media (max-width: 700px) { .cal-item { grid-template-columns: 48px 1fr; gap: 12px; } .cal-date b { font-size: 1.9rem; } #calpanel { width: auto; } }
+.lp-install { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; min-height: 40px; padding: 0 16px; border: 1px solid color-mix(in srgb, #f0bd52 60%, transparent); background: rgba(240, 189, 82, .08); color: #f0bd52; border-radius: 3px; font: 400 .76rem var(--mono); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+.lp-install[hidden] { display: none; }
+.lp-install svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pointbar { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.pointbar-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: lp-pulse 1.6s ease-in-out infinite; flex: none; }
+body.pointing #overlay { cursor: default; }
+body.pointing .locator, body.pointing #locator { display: none; }
+body.pointing::after { content: ""; position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 1.5px solid var(--accent); border-radius: 50%; pointer-events: none; z-index: 5; opacity: .85; }
+body.pointing .topbar .search, body.pointing .place-chips, body.pointing #find { visibility: hidden; }

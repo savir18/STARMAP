@@ -37,6 +37,17 @@ async function run(width, height, prefix) {
   const launchFocused = await page.evaluate(() => document.activeElement?.dataset?.intro === "launch");
   check(`${prefix}: launch button has focus`, launchFocused);
   await page.screenshot({ path: `${out}/${prefix}-0-intro.png` });
+  // the space calendar and the Play section on the title page
+  await page.waitForFunction(() => document.querySelectorAll("#lp-cal-list .cal-item").length > 0, { timeout: 15000 }).catch(() => {});
+  const lpCal = await page.$$eval("#lp-cal-list .cal-item", (l) => l.length);
+  check(`${prefix}: title page has the space calendar`, lpCal === 10, `${lpCal} events`);
+  await page.evaluate(() => document.querySelector('[data-cal="eclipse"]').click());
+  await wait(200);
+  const ecl = await page.$$eval("#lp-cal-list .cal-item", (l) => l.every((x) => x.classList.contains("cal-eclipse")) && l.length > 0);
+  check(`${prefix}: calendar filters to eclipses`, ecl);
+  await page.evaluate(() => document.querySelector('[data-cal="all"]').click());
+  check(`${prefix}: title page has 10 play tiles and the badge shelf`, await page.evaluate(() => document.querySelectorAll(".lp-tile").length === 10 && document.querySelectorAll("#lp-medal-row .medal").length >= 14));
+  check(`${prefix}: the app can be installed (manifest with PNG icons)`, await page.evaluate(async () => { const m = await fetch("manifest.webmanifest").then((r) => r.json()); return m.icons.some((i) => i.sizes === "512x512") && m.display === "standalone"; }));
   await page.keyboard.press("Escape");
   await wait(600);
   check(`${prefix}: Escape closes the title screen`, await page.$eval("#intro", (e) => e.hidden));
@@ -408,6 +419,31 @@ async function run(width, height, prefix) {
   check(`${prefix}: a home-made constellation joins stars and is saved`, made === "3 stars" && saved >= 1, `${made}, ${saved} saved`);
   await page.screenshot({ path: `${out}/${prefix}-12g-maker.png` });
   await wait(4500); // let the badge notes clear
+
+  // point your phone at the sky: the head tracker steers the map; what's in the middle is named
+  await clickEl("#hunt-btn"); await wait(300);
+  await clickEl('[data-game="point"]');
+  await wait(300);
+  await page.evaluate(() => window.starmap.vrAim(279.23, 38.78)); // Vega
+  await wait(900);
+  const pt = await page.evaluate(() => window.starmap.pointing);
+  check(`${prefix}: pointing the phone at Vega names it`, !!pt && /Vega/.test(pt.label), JSON.stringify(pt));
+  await page.screenshot({ path: `${out}/${prefix}-12h-point.png` });
+  await clickEl("#pointbar-stop");
+  await wait(300);
+  check(`${prefix}: stopping pointing restores the map`, await page.evaluate(() => !window.starmap.pointing && !window.starmap.cam.perspective));
+
+  // space calendar inside the map
+  await clickEl("#hunt-btn"); await wait(300);
+  await clickEl('[data-game="calendar"]');
+  await wait(600);
+  const calN = await page.$$eval("#cal-list .cal-item", (l) => l.length);
+  check(`${prefix}: space calendar lists the coming events`, calN >= 10, `${calN} events`);
+  await clickEl("#cal-list [data-cal-see]");
+  await wait(1200);
+  check(`${prefix}: "See it in the sky" moves the sky to the event`, await page.evaluate(() => document.querySelector("#calpanel").hidden && !/now/.test(document.querySelector("#place-text").textContent)));
+  await page.evaluate(() => document.querySelector("#now").click());
+  await wait(300);
 
   // star hunt
   await clickEl("#hunt-btn");
