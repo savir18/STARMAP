@@ -64,6 +64,7 @@ export async function checkPages(page, { check, wait, out, prefix, url }) {
   s = await state();
   check(`${prefix}: planets: opens on TRAPPIST-1 with seven worlds`, s.system === "TRAPPIST-1" && s.planets === 7, JSON.stringify(s));
   await shot("24-planets");
+  check(`${prefix}: planets: the famous systems are all there by name`, s.missing.length === 0, s.missing.join(", "));
   const d0 = s.days; await wait(500);
   check(`${prefix}: planets: they move`, (await state()).days > d0);
   await click("[data-planet]:nth-child(4)"); await wait(2300);

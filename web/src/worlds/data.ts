@@ -6,7 +6,9 @@ export interface Planet {
   temperate: boolean;
 }
 export interface System {
-  name: string; ra: number | null; dec: number | null; ly: number | null; teff: number | null; srad: number | null; smass: number | null; vmag: number | null;
+  name: string;
+  /** The archive's own name for the star, when a better-known one is shown. */
+  aka: string; ra: number | null; dec: number | null; ly: number | null; teff: number | null; srad: number | null; smass: number | null; vmag: number | null;
   lum: number | null; planets: Planet[];
 }
 export interface Worlds { updated: Date; systems: System[]; planetCount: number }
@@ -60,7 +62,7 @@ export function parseWorlds(j: any): Worlds {
     let s = by.get(host);
     if (!s) {
       const pc = n("pc");
-      s = { name: host, ra: n("ra"), dec: n("dec"), ly: pc === null ? null : pc * 3.26156, teff: n("teff"), srad: n("srad"), smass: n("smass"), vmag: n("vmag"), lum: luminosity(n("teff"), n("srad")), planets: [] };
+      s = { name: KNOWN_AS[host] ?? host, aka: host, ra: n("ra"), dec: n("dec"), ly: pc === null ? null : pc * 3.26156, teff: n("teff"), srad: n("srad"), smass: n("smass"), vmag: n("vmag"), lum: luminosity(n("teff"), n("srad")), planets: [] };
       by.set(host, s);
     }
     const period = n("period"), smass = n("smass");
@@ -76,6 +78,9 @@ export function parseWorlds(j: any): Worlds {
   for (const s of systems) s.planets.sort((a, b) => (a.au ?? 1e9) - (b.au ?? 1e9) || a.name.localeCompare(b.name));
   return { updated: new Date(j.updated), systems, planetCount: j.planets.length };
 }
+
+/** Stars the archive lists under a name few people would search for. */
+const KNOWN_AS: Record<string, string> = { "KOI-351": "Kepler-90" };
 
 const dist = (s: System) => s.ly ?? 1e9;
 const first = (s: System) => Math.min(...s.planets.map((p) => p.year ?? 9999));
@@ -98,7 +103,7 @@ export function findSystems(all: System[], q: string, max = 60): System[] {
   const hits: [number, System][] = [];
   for (const s of all) {
     const n = norm(s.name);
-    const k = n === t ? 0 : s.planets.some((p) => norm(p.name) === t) ? 1 : n.startsWith(t) ? 2 : n.includes(t) ? 3 : -1;
+    const k = n === t || norm(s.aka) === t || s.planets.some((p) => norm(p.name).replace(/ [a-z]$/, "") === t) ? 0 : s.planets.some((p) => norm(p.name) === t) ? 1 : n.startsWith(t) ? 2 : n.includes(t) ? 3 : -1;
     if (k >= 0) hits.push([k, s]);
   }
   return hits.sort((a, b) => a[0] - b[0] || dist(a[1]) - dist(b[1])).slice(0, max).map((h) => h[1]);

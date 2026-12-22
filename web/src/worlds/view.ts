@@ -12,7 +12,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const int = (n: number) => Math.round(n).toLocaleString("en-GB");
 const lyText = (ly: number | null) => (ly === null ? "distance not known" : `${ly < 100 ? ly.toFixed(1) : int(ly)} light-years`);
 const starWord = (t: number | null) => (t === null ? "star" : t < 3900 ? "small red star" : t < 5300 ? "orange star" : t < 6000 ? "star like the Sun" : t < 7500 ? "yellow-white star" : "hot white star");
-const NOTE: Record<string, string> = {
+export const NOTE: Record<string, string> = {
   "TRAPPIST-1": "Seven rocky worlds, all closer to their star than Mercury is to the Sun. From one of them, its neighbours would look as big as our Moon.",
   "Proxima Cen": "The nearest star to the Sun has planets, and one of them gets the right warmth for water.",
   "51 Peg": "The first planet found around a star like the Sun, in 1995. The discovery won a Nobel Prize.",
@@ -158,5 +158,5 @@ ${METHODS[p.method] ? `<div class="sat-passes"><h4>How it was found</h4><p>${MET
     setList(!phone);
     void load();
   } catch (e) { console.warn("planets", e); q("[data-sub]").textContent = "This device can't show 3D graphics right now."; }
-  return { close, openSystem, state: () => ({ ready: host.classList.contains("ready"), system: sys?.name ?? null, planets: scene?.worlds.length ?? 0, selected: scene && scene.selected >= 0 ? scene.worlds[scene.selected].planet.name : null, days: scene?.days ?? 0, squeezed: scene?.squeezed ?? false, listed: rows.length }) };
+  return { close, openSystem, state: () => ({ missing: all ? Object.keys(NOTE).filter((n) => !all!.systems.some((s) => s.name === n)) : [], ready: host.classList.contains("ready"), system: sys?.name ?? null, planets: scene?.worlds.length ?? 0, selected: scene && scene.selected >= 0 ? scene.worlds[scene.selected].planet.name : null, days: scene?.days ?? 0, squeezed: scene?.squeezed ?? false, listed: rows.length }) };
 }
