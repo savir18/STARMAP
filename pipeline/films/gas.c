@@ -101,3 +101,9 @@ static void *march_job(void *p) { J *j = p; const int n = j->n, w = j->w, h = j-
 static void go(J t, void *(*f)(void *)) { pthread_t h[TH]; J a[TH]; for (int i = 0; i < TH; i++) { a[i] = t; a[i].id = i; pthread_create(&h[i], 0, f, &a[i]); } for (int i = 0; i < TH; i++) pthread_join(h[i], 0); }
 void gas_fill(uint8_t *g, int n, int kind) { J t = { .n = n, .kind = kind, .g = g }; go(t, fill_job); }
 void gas_march(const uint8_t *g, int n, const float *m, float focal, int w, int h, float *out) { int next = 0; light_unit = 8.f / 65025; dust_unit = 32.f / 65025; J t = { .n = n, .next = &next, .g = (uint8_t *)g, .m = m, .focal = focal, .w = w, .h = h, .out = out }; go(t, march_job); }
+/* The sky behind, dimmed by the dust (gas[3]: how much gets through), plus the light of the gas. `half` is added to the sky and emptied. */
+typedef struct { float *buf, *half; const float *gas; size_t from, to; float light; } C;
+static void *compose_job(void *p) { C *j = p; for (size_t i = j->from; i < j->to; i++) for (int c = 0; c < 3; c++) { size_t k = 3 * i + c;
+    j->buf[k] = (j->buf[k] + j->half[k]) * clampf(j->gas[4 * i + 3], 0, 1) + fmaxf(j->gas[4 * i + c], 0) * j->light; j->half[k] = 0; } return 0; }
+void gas_compose(float *buf, float *half, const float *gas, int w, int h, float light) { pthread_t t[TH]; C a[TH]; size_t n = (size_t)w * h;
+  for (int i = 0; i < TH; i++) { a[i] = (C){ buf, half, gas, n * i / TH, n * (i + 1) / TH, light }; pthread_create(&t[i], 0, compose_job, &a[i]); } for (int i = 0; i < TH; i++) pthread_join(t[i], 0); }

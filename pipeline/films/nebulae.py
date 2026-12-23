@@ -41,6 +41,7 @@ def library() -> ctypes.CDLL:
     lib = ctypes.CDLL(str(so))
     lib.gas_fill.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
     lib.gas_march.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_float, ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
+    lib.gas_compose.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_float]
     return lib
 
 
@@ -68,9 +69,7 @@ class Nebula:
         c.clear()
         c.lens(self.bg, self.bgc, self.bga, eye, (0, 0, 0), up=(0, 1, 0), fov=fov, gain=0.5 * c.k ** 2, power=0.6, size=1.35, dim=0)
         buf = np.ctypeslib.as_array(first_buffer(c.film), (c.h, c.w, 3)); half = np.ctypeslib.as_array(films.ctypes.cast(c.film, films.ctypes.POINTER(Two)).contents.buf[1], (c.h, c.w, 3))
-        buf += half; half[:] = 0
-        buf *= np.clip(gas[..., 3:], 0, 1)                                      # stars behind the dust are dimmed
-        light = np.maximum(gas[..., :3], 0) * g["light"]; buf += light
+        self.lib.gas_compose(ptr(buf), ptr(half), ptr(gas), c.w, c.h, g["light"])  # stars behind the dust are dimmed
         if g.get("beams"): self.beams(c, buf, turn)
         if self.stars:
             p = f32([s[0] for s in self.stars]); col = f32([[0.72, 0.85, 1.0] if s[2] == "blue" else [1, 0.9, 0.78] for s in self.stars]); a = f32([s[1] for s in self.stars])
