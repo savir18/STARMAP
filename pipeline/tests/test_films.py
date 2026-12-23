@@ -65,3 +65,14 @@ def test_the_camera_sees_left_as_left(lib):
     c.lens(films.f32([[0, 1, 0]]), films.f32([[1, 1, 1]]), films.f32([1]), (-10, 0, 0), (0, 0, 0))
     x, y, depth = c.at((0, 1, 0))
     assert x < 480 and y == pytest.approx(270) and depth == pytest.approx(10)
+
+
+def test_sizes_are_written_into_the_website():
+    import pack
+    text = '  { id: "a", title: "A", seconds: 0, mb: { hd: 0, uhd: 0 },\n  { id: "tour-b", title: "B", seconds: 7, mb: { hd: 1, uhd: 2 }, say: "" },'
+    got = pack.fill_films(text, {"a": (40, 21, 76), "tour-b": (99, 30, 90)})
+    assert 'seconds: 40, mb: { hd: 21, uhd: 76 }' in got and 'seconds: 99, mb: { hd: 30, uhd: 90 }' in got
+    assert pack.fill_films(got, {"a": (40, 21, 76)}) == got
+    ts = "export const VIDEO_MB: Record<string, number> = {};\nexport const x = 1;"
+    assert pack.fill_objects(ts, {"m31": 26, "sim-x": 3}) == 'export const VIDEO_MB: Record<string, number> = { m31: 26, "sim-x": 3 };\nexport const x = 1;'
+    assert pack.fill_objects(pack.fill_objects(ts, {"m31": 26}), {"m31": 1}).startswith("export const VIDEO_MB: Record<string, number> = { m31: 1 };")
