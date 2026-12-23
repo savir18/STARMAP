@@ -37,4 +37,21 @@ for (const at of [...["#map", "#planetarium", "#tonight", "#3d", "#objects", "#d
   const cam = await page.evaluate(() => { const c = window.starmap.cam; return [c.fovDeg, c.centre.lon, c.centre.lat].every(Number.isFinite); }); check("zoomed and turned as far as it goes: the camera stays sane", cam && !page.errors.length, page.errors[0]);
   const back = await usable(page); check("and the map still works", !back, back); await page.done();
 }
+// a picture of exactly 300 pixels, the width of a new canvas, was once drawn at twice its height
+for (const size of [300, 301]) {
+  const page = await open(browser, { viewport: { width: size, height: size } });
+  await page.evaluate(() => { window.starmap.start("hologram"); });
+  await page.waitForFunction(() => window.starmap.hologram, { timeout: 30000 });
+  await page.evaluate(() => {
+    document.querySelector('#hologram [data-layout="flat"]').click();
+    for (const [k, v] of [["scale", 1], ["subject", "sun"]]) { const e = document.querySelector(`#hologram [data-h="${k}"]`); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }
+    document.querySelector('#hologram [data-h="start"]').click();
+  });
+  await page.waitForFunction(() => window.starmap.hologram.ready && window.starmap.hologram.subject === "sun", { timeout: 30000 }).catch(() => {}); await wait(1200);
+  const [wide, high] = await page.evaluate(() => {
+    const c = document.querySelector(".holo-out"), { width: w, height: h } = c, d = c.getContext("2d").getImageData(0, 0, w, h).data, lit = (x, y) => d[(y * w + x) * 4] > 150;
+    return [Array.from({ length: w }, (_, x) => lit(x, h >> 1)).filter(Boolean).length, Array.from({ length: h }, (_, y) => lit(w >> 1, y)).filter(Boolean).length];
+  });
+  check(`the Sun is round in a ${size}-pixel hologram`, wide > 50 && Math.abs(wide - high) < wide * 0.1, `${wide} × ${high}`); await page.done();
+}
 await browser.close(); end();
