@@ -153,7 +153,7 @@ class Galaxy:
     def shade(self, eye):
         """What is left of each star's light. The line from star to eye is followed to where it meets the sheet of dust."""
         E = (eye @ self.turn / self.g["radius"]).astype(np.float32); up = math.copysign(1.0, float(E[1])); y = self.y * up
-        s = -y / (abs(float(E[1])) - y); s = np.clip(s, 0, 1)  # 0: on our side already
+        s = -y / np.where(np.abs(abs(float(E[1])) - y) < 1e-6, 1e-6, abs(float(E[1])) - y); s = np.clip(s, 0, 1)  # 0: on our side already
         px, pz = self.flat[:, 0] + s * (E[0] - self.flat[:, 0]), self.flat[:, 1] + s * (E[2] - self.flat[:, 1])
         k = (self.M - 1) / (2 * self.SPAN)
         i, j = ((px + self.SPAN) * k).astype(np.int32).clip(0, self.M - 1), ((pz + self.SPAN) * k).astype(np.int32).clip(0, self.M - 1)
