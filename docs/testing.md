@@ -46,6 +46,7 @@ Results go to `stress-out/`: one JSON file for each test, and a screenshot of ea
 | `layout` | On small phones and phones held sideways, tall panels ran off the top | Panels scroll |
 | `access` | Closing a panel lost the keyboard's place, and panels had no close button | They have one, and go back to where you were |
 | `inputs` | A misspelt name, or "north star", found nothing | Search knows other names and offers the nearest spelling |
+| filming the README pictures | A hologram picture of exactly 300 pixels was stretched to twice its height | Its height is checked as well as its width |
 | reading the keys | Ctrl+C turned off the constellation lines | Shortcuts ignore Ctrl, Alt and Cmd |
 
 ## What machines can't tell

@@ -11,7 +11,7 @@ See [docs/architecture.md](docs/architecture.md) for how the code is laid out an
 - Keep `astro/` free of DOM and WebGL so it stays easy to test.
 - Gaia `source_id` is a 64-bit integer: keep it as `int64` in Python and `bigint` in TypeScript.
 - Star positions in the data are at the release epoch (`ref_epoch` in `manifest.json`). Never hard-code an epoch.
-- Run `node web/scripts/shots.mjs` against `npx vite preview` before opening a pull request that changes the UI.
+- Run `node web/scripts/shots.mjs` against `npx vite preview` before opening a pull request that changes the UI. For anything larger, run `npm run stress` too ([docs/testing.md](docs/testing.md)).
 
 ## Good first tasks
 

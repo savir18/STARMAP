@@ -134,7 +134,7 @@ export function openHologram(host: HTMLElement, o: HologramOptions): Hologram {
     p.faces.forEach((f, k) => {
       if (!all && k !== turn % p.faces.length) return;
       viewer!.yaw = yaw + f.yaw; viewer!.draw(now);
-      const v = views[k]; if (v.width !== src.width) v.width = v.height = src.width;
+      const v = views[k]; if (v.width !== src.width || v.height !== src.width) v.width = v.height = src.width;
       const c = v.getContext("2d")!; c.clearRect(0, 0, v.width, v.height); c.drawImage(src, 0, 0);
       // fade to nothing at the rim: a hard edge would give the sheet away
       const m = v.width / 2, g = c.createRadialGradient(m, m, m * 0.72, m, m, m); g.addColorStop(0, "#000"); g.addColorStop(1, "transparent"); c.globalCompositeOperation = "destination-in"; c.fillStyle = g; c.fillRect(0, 0, v.width, v.height); c.globalCompositeOperation = "source-over";
