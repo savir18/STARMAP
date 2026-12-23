@@ -11,11 +11,13 @@
     "preview": "vite preview",
     "test": "vitest run",
     "sample-data": "node scripts/live/sample.mjs",
-    "live-data": "node scripts/live/fetch-live.mjs"
+    "live-data": "node scripts/live/fetch-live.mjs",
+    "stress": "node scripts/stress/run.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@types/three": "^0.188.0",
+    "axe-core": "^4.14.1",
     "happy-dom": "^21.0.4",
     "iwer": "^2.9.2",
     "puppeteer-core": "^23.11.1",

@@ -52,3 +52,11 @@ describe("days in a row", () => {
     expect(bestStreak(["junk", "20261222", "20261222"])).toBe(1);
   });
 });
+
+describe("a damaged logbook", () => {
+  const from = (badges: string, tallies: string) => new Logbook({ getItem: (k) => (k === "starmap.badges" ? badges : tallies), setItem: () => {} });
+  it("opens whatever was saved, and keeps what is still good", () => {
+    for (const junk of ["12345", "{}", "[]", "null", '"hello"', "[null]", '{"a":[1,', '{"objects":7}']) { const l = from(junk, junk); expect(l.has("first-tour")).toBe(false); expect(l.tally("objects", "m1")).toBe(1); }
+    const l = from('["first-tour",7,null]', '{"objects":["m1",3]}'); expect(l.has("first-tour")).toBe(true); expect(l.counted("objects")).toBe(1);
+  });
+});

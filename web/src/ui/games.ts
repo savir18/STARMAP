@@ -214,8 +214,10 @@ export class Logbook {
   private tallies: Record<string, string[]>;
   constructor(private store: Store | null = safeStore()) {
     const read = (k: string) => { try { return JSON.parse(store?.getItem(k) ?? "null"); } catch { return null; } };
-    this.got = new Set(read("starmap.badges") ?? []);
-    this.tallies = read("starmap.tallies") ?? {};
+    // what was saved may come from an older version or be damaged: keep only what has the right shape
+    const texts = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []), t = read("starmap.tallies");
+    this.got = new Set(texts(read("starmap.badges")));
+    this.tallies = t && typeof t === "object" && !Array.isArray(t) ? Object.fromEntries(Object.entries(t).map(([k, v]) => [k, texts(v)])) : {};
   }
   /** Take on progress joined from another device. */
   adopt(badges: string[], tallies: Record<string, string[]>): void { this.got = new Set(badges); this.tallies = { ...tallies }; }

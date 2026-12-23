@@ -9,7 +9,7 @@
 .wo-side .wo-toggle { display: none; }
 .wo-pane { height: 100%; display: flex; flex-direction: column; gap: 10px; }
 .wo-search { height: 40px; flex: none; padding: 0 12px; background: var(--glass); border: 1px solid var(--line-strong); border-radius: 3px; outline: none; font-size: .88rem; }
-.wo-search:focus { border-color: var(--accent); }
+.wo-search:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .wo-presets { display: flex; flex-wrap: wrap; gap: 5px; flex: none; }
 .wo-presets button { min-height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--glass); color: var(--muted); font-size: .8rem; }
 .wo-presets button:hover { color: var(--text); }

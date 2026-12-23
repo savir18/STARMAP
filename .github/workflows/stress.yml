@@ -1,0 +1,41 @@
+# The long tests: a monkey at the controls, hours of use, bad internet, every screen size and language.
+# Once a week, and by hand from the Actions tab.
+name: Stress tests
+on:
+  schedule:
+    - cron: "17 21 * * 6"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: ["inputs storage", "network access soak", "layout", "monkey"]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Try to break it
+        run: |
+          node scripts/live/sample.mjs dist/data
+          node scripts/offline-list.mjs
+          npx vite preview --port 4173 &
+          sleep 3
+          npm run stress -- ${{ matrix.tests }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: stress-${{ strategy.job-index }}
+          path: web/stress-out
