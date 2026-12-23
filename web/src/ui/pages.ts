@@ -13,6 +13,8 @@ export interface PageDeps {
   /** Show a place in the sky map (after the page closes). */
   goTo: (ra: number, dec: number, label: string) => void;
   opened: (p: PageName) => void;
+  /** Something happened on a page that can count towards a badge. */
+  did: (badge: string, item?: string) => void;
   closed: () => void;
 }
 interface Open { close: () => void; state: () => Record<string, unknown> }
@@ -44,8 +46,8 @@ export class Pages {
     try { history.replaceState(null, "", `#${p}`); } catch { /* some hosts do not allow it */ }
     const d = this.deps, base = { data: d.data, place: d.place, onClose: () => this.done() };
     try {
-      const make = p === "satellites" ? await import("../sat/view").then((m) => () => m.openSatellites(h, { ...base, textures: "./earth", backdrop: d.backdrop() }))
-        : p === "planets" ? await import("../worlds/view").then((m) => () => m.openWorlds(h, { ...base, backdrop: d.backdrop(), goTo: (ra, dec, l) => { this.handle?.close(); d.goTo(ra, dec, l); } }))
+      const make = p === "satellites" ? await import("../sat/view").then((m) => () => m.openSatellites(h, { ...base, textures: "./earth", backdrop: d.backdrop(), did: d.did }))
+        : p === "planets" ? await import("../worlds/view").then((m) => () => m.openWorlds(h, { ...base, did: d.did, backdrop: d.backdrop(), goTo: (ra, dec, l) => { this.handle?.close(); d.goTo(ra, dec, l); } }))
         : await import("./news").then((m) => () => m.openNews(h, base));
       if (this.current !== p) return; // closed while it was loading
       h.innerHTML = "";

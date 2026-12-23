@@ -4,7 +4,7 @@ import { cleanProgress, mergeProgress, readProgress, sameProgress, writeProgress
 class Mem { m = new Map<string, string>(); getItem(k: string) { return this.m.get(k) ?? null; } setItem(k: string, v: string) { this.m.set(k, v); } removeItem(k: string) { this.m.delete(k); } }
 let store: Mem;
 beforeEach(() => { store = new Mem(); });
-const P = (p: Partial<Progress>): Progress => ({ badges: [], tallies: {}, mine: [], huntBest: 0, ...p });
+const P = (p: Partial<Progress>): Progress => ({ badges: [], tallies: {}, mine: [], huntBest: 0, profile: null, ...p });
 
 describe("progress that follows an account", () => {
   it("joins two devices without losing anything", () => {
@@ -49,5 +49,63 @@ describe("deleting a constellation while signed in", () => {
   it("stays deleted, while one made elsewhere still arrives", () => {
     const base = P({ mine: ["A", "B"] }), here = P({ mine: ["A"] }), cloud = P({ mine: ["A", "B", "C"] });
     expect(mergeProgress(cloud, here, base).mine).toEqual(["A", "C"]);
+  });
+});
+
+import { cleanName, cleanProfile, COLOURS, EMBLEMS, emblemSvg, rank, RANKS, type Profile } from "../src/account/profile";
+import { Syncer } from "../src/account/sync";
+const ME: Profile = { name: "Asha", emblem: "comet", colour: "gold", con: "Ori", since: "2026-12-22", at: 100 };
+describe("a profile", () => {
+  it("keeps only what belongs in it", () => {
+    expect(cleanProfile({ ...ME, email: "a@b.c", at: "5" })).toEqual({ ...ME, at: 5 });
+    expect(cleanProfile({ ...ME, emblem: "constructor", colour: "red;x", con: "<b>", since: "soon", at: -1 })).toMatchObject({ emblem: "star", colour: "teal", con: "", at: 0 });
+    for (const bad of [null, 5, "x", {}, { ...ME, name: "  \u200b " }]) expect(cleanProfile(bad)).toBeNull();
+  });
+  it("has a tidy name of at most 24 characters, in any script", () => {
+    expect(cleanName("  Star\n\u202eGazer  ")).toBe("Star Gazer");
+    expect(cleanName("सावित्री")).toBe("सावित्री");
+    expect([...cleanName("🚀".repeat(40))]).toHaveLength(24);
+  });
+  it("goes with the account: the latest change wins, and the first day is kept", () => {
+    const old = P({ profile: ME }), now = P({ profile: { ...ME, name: "Asha R", since: "2027-01-05", at: 200 } });
+    for (const m of [mergeProgress(old, now), mergeProgress(now, old)]) expect(m.profile).toEqual({ ...ME, name: "Asha R", at: 200 });
+    expect(mergeProgress(P({}), old).profile).toEqual(ME);
+    expect(sameProgress(old, now)).toBe(false);
+  });
+  it("is not handed to the next person who signs in on the same browser", () => {
+    writeProgress(store, P({ profile: ME }), "u1");
+    expect(readProgress(store, "u1").profile).toEqual(ME);
+    expect(readProgress(store, "u2").profile).toBeNull(); expect(readProgress(store).profile).toBeNull();
+  });
+  it("ranks rise with badges", () => {
+    expect(rank(0)).toEqual({ name: RANKS[0][1], next: { name: RANKS[1][1], need: 3 } });
+    expect(rank(14).name).toBe("Star hopper"); expect(rank(15).name).toBe("Navigator"); expect(rank(99).next).toBeNull();
+  });
+  it("every emblem and colour draws", () => { for (const e in EMBLEMS) for (const c in COLOURS) expect(emblemSvg(e, c)).toContain(COLOURS[c].hex); });
+});
+describe("syncing with the account", () => {
+  const cloudOf = (m: Map<string, Progress>) => ({ puts: 0, down: false, async get(u: string) { if (this.down) throw new Error("offline"); return m.get(u) ?? null; }, async put(u: string, p: Progress) { if (this.down) throw new Error("offline"); this.puts++; m.set(u, structuredClone(p)); } });
+  it("carries badges and the profile from one device to another", async () => {
+    const m = new Map<string, Progress>(), cloud = cloudOf(m), b = new Mem();
+    writeProgress(store, P({ badges: ["daily"], profile: ME }), "u1"); b.setItem("starmap.badges", '["ride"]');
+    const one = new Syncer(store, cloud, () => {}); one.use("u1"); await one.sync();
+    let told = 0; const two = new Syncer(b, cloud, () => { told++; }); two.use("u1"); await two.sync();
+    expect(told).toBe(1); expect(readProgress(b, "u1")).toMatchObject({ profile: ME }); expect(readProgress(b).badges.sort()).toEqual(["daily", "ride"]);
+    const n = cloud.puts; await two.sync(); await two.sync(); expect(cloud.puts).toBe(n); // nothing new, nothing sent
+    await one.sync(true); expect(readProgress(store).badges.sort()).toEqual(["daily", "ride"]);
+  });
+  it("takes the profile off a device on signing out, but not before it is saved", async () => {
+    const cloud = cloudOf(new Map()), s = new Syncer(store, cloud, () => {}); s.use("u1");
+    writeProgress(store, P({ profile: ME }), "u1");
+    cloud.down = true; await s.leave(); expect(readProgress(store, "u1").profile).toEqual(ME);
+    cloud.down = false; await s.leave(); expect(store.getItem("starmap.profile")).toBeNull();
+  });
+  it("saves nothing when someone signs out in the middle", async () => {
+    const m = new Map<string, Progress>(), cloud = cloudOf(m), s = new Syncer(store, cloud, () => {}); s.use("u1");
+    const going = s.sync(); s.use(null); await going; expect(m.size).toBe(0);
+  });
+  it("two syncs at once do the work once", async () => {
+    const cloud = cloudOf(new Map()), s = new Syncer(store, cloud, () => {}); s.use("u1");
+    await Promise.all([s.sync(), s.sync(), s.sync()]); expect(cloud.puts).toBe(1);
   });
 });

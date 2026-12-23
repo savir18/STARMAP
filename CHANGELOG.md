@@ -2,6 +2,15 @@
 
 ## December 2026
 
+### Planets, badges and profiles (#20)
+- **Planetary systems** redrawn: rocky, icy, molten, ocean and banded planets, a glowing star, trails, a "Side by side" view, our own Solar System, planet names explained, and what it would be like to stand there
+- **Badges**: 38, up from 19, in groups, with rare ones; tap one to see how to earn it and how far along you are
+- **Profiles**, for when Google sign-in is switched on: name, emblem, colour, favourite constellation, rank and numbers. The Firestore rules changed
+- Fixed: a medal could show without its gold when it appeared twice on the page
+
+### Map fix (#19)
+- Fixed: the star map and planetarium could go blank after opening the 3D pages a few times, mostly on phones
+
 ### Satellites, 3D, languages and VR (#18)
 - **Satellites**: every active satellite around a real Earth, by orbit (LEO, MEO, GEO, HEO) and by job, with search, visible passes, "Above me now", ride-along and faster time
 - **Planetary systems**: planets of other stars in motion, with the zone for liquid water

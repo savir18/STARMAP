@@ -9,7 +9,7 @@ export interface Backdrop { dir: Float32Array; mag: Float32Array; rgb: Uint32Arr
 /** Astronomy uses z for north; three.js uses y for up. */
 export const toScene = (x: number, y: number, z: number, out = new THREE.Vector3()): THREE.Vector3 => out.set(x, z, -y);
 
-export interface Tag { el: HTMLElement; at: THREE.Vector3; hideBehind?: number; off?: boolean; w?: number }
+export interface Tag { el: HTMLElement; at: THREE.Vector3; hideBehind?: number; off?: boolean; w?: number; centred?: boolean }
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -135,7 +135,7 @@ export class Stage {
       t.el.style.visibility = show ? "visible" : "hidden";
       if (p && show) {
         t.w ??= t.el.offsetWidth;
-        const flip = p.x + t.w + 12 > this.width && p.x < this.width; // no room on the right: put it on the left
+        const flip = !t.centred && p.x + t.w + 12 > this.width && p.x < this.width; // no room on the right: put it on the left
         t.el.style.transform = `translate(${(flip ? p.x - t.w - 16 : p.x).toFixed(1)}px, ${p.y.toFixed(1)}px)`;
       }
     }

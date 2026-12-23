@@ -47,7 +47,7 @@ async function run(width, height, prefix) {
   const ecl = await page.$$eval("#lp-cal-list .cal-item", (l) => l.every((x) => x.classList.contains("cal-eclipse")) && l.length > 0);
   check(`${prefix}: calendar filters to eclipses`, ecl);
   await page.evaluate(() => document.querySelector('[data-cal="all"]').click());
-  check(`${prefix}: title page has 12 play tiles and the badge shelf`, await page.evaluate(() => document.querySelectorAll(".lp-tile").length === 12 && document.querySelectorAll("#lp-medal-row .medal").length >= 14));
+  check(`${prefix}: title page has 12 play tiles and the badge shelf`, await page.evaluate(() => document.querySelectorAll(".lp-tile").length === 12 && document.querySelectorAll("#lp-medal-row .medal").length >= 38));
   check(`${prefix}: the app can be installed (manifest with PNG icons)`, await page.evaluate(async () => { const m = await fetch("manifest.webmanifest").then((r) => r.json()); return m.icons.some((i) => i.sizes === "512x512") && m.display === "standalone"; }));
   await page.keyboard.press("Escape");
   await wait(600);
@@ -365,11 +365,18 @@ async function run(width, height, prefix) {
   const badge = await page.evaluate(() => (localStorage.getItem("starmap.badges") ?? "").includes("daily"));
   check(`${prefix}: daily challenge runs five questions and scores them`, answered === 5 && /out of 5/.test(final ?? "") && badge, `${answered} answered, "${final}", badge ${badge}`);
   await page.screenshot({ path: `${out}/${prefix}-12b-daily-done.png` });
+  check(`${prefix}: today counts towards the badges for playing often`, await page.evaluate(() => JSON.parse(localStorage.getItem("starmap.tallies")).days?.length === 1));
   await clickEl("#quiz-next");
   await wait(200);
   check(`${prefix}: quiz closes`, await page.$eval("#quizcard", (e) => e.hidden));
   await clickEl("#hunt-btn");
   await wait(300);
+  await clickEl('#badge-list [data-badge="systems10"]');
+  check(`${prefix}: tapping a badge tells how to earn it, and how far you are`, /Visit 10 planetary systems.*of 10/.test((await page.$eval("#badge-say", (e) => e.textContent)) ?? ""));
+  await page.evaluate(() => document.querySelector('#badge-list [data-badge="systems10"]').scrollIntoView({ block: "center" })); await wait(100);
+  check(`${prefix}: the line about a badge stays in sight`, await page.evaluate(() => { const r = document.querySelector("#badge-say").getBoundingClientRect(), p = document.querySelector("#playpanel").getBoundingClientRect(); return r.top >= p.top - 1 && r.bottom < p.bottom; }));
+  await page.screenshot({ path: `${out}/${prefix}-12d-badges.png` });
+  check(`${prefix}: the badge shelf fits its panel`, await page.$eval("#playpanel", (e) => e.scrollWidth <= e.clientWidth + 1));
   await clickEl('[data-game="con"]');
   await wait(2500);
   const conQ = await page.$eval("#quiz-prompt", (e) => e.textContent);

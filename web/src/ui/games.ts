@@ -1,4 +1,5 @@
 // "Play & learn": quick quiz games built from the real sky data. Pure logic; the app draws them.
+import { TOURS } from "./tour";
 
 export type Rand = () => number;
 
@@ -134,28 +135,73 @@ export class QuizRun {
 }
 
 // ---------------------------------------------------------------- logbook (badges)
-export interface Badge { id: string; name: string; how: string }
-export const BADGES: Badge[] = [
-  { id: "first-tour", name: "Tour guide", how: "Finish a guided tour" },
-  { id: "scholar", name: "Sky scholar", how: "Finish all four Sky school lessons" },
-  { id: "student", name: "First lesson", how: "Finish a Sky school lesson" },
-  { id: "hunter", name: "Star hunter", how: "Score 6 or more in Star hunt" },
-  { id: "con-ace", name: "Constellation ace", how: "Name 5 constellations in a row" },
-  { id: "daily", name: "Daily stargazer", how: "Finish a daily challenge" },
-  { id: "perfect", name: "Perfect night", how: "Get 5 out of 5 in a daily challenge" },
-  { id: "explorer", name: "Explorer", how: "Open 10 objects in 3D" },
-  { id: "witness", name: "Cosmic witness", how: "Watch both simulations to the end" },
-  { id: "light", name: "Time traveller", how: "Get 3 light time machine questions right" },
-  { id: "hidden", name: "Sharp eyes", how: "Find all three hidden stars on the entry page" },
-  { id: "birthday", name: "Born under a star", how: "Find your birthday star" },
-  { id: "meteor", name: "Shooting star", how: "Watch a meteor shower" },
-  { id: "maker", name: "Star maker", how: "Make and save your own constellation" },
-  { id: "satellites", name: "Orbit watcher", how: "Open the satellites around Earth" },
-  { id: "planets", name: "World hunter", how: "Visit another star's planets" },
-  { id: "depth", name: "Depth finder", how: "See a constellation from the side" },
-  { id: "vr", name: "Stargazer in VR", how: "Stand under the stars with a VR headset" },
-  { id: "scale", name: "Cosmic zoom", how: "Zoom out to the edge of the universe" },
+/** `goal`: which tally counts towards it, and how many different things it takes. */
+export interface Badge { id: string; name: string; how: string; group: "learn" | "play" | "explore" | "orbit" | "sky"; goal?: [string, number]; rare?: true }
+export const BADGE_GROUPS: { id: Badge["group"]; name: string }[] = [
+  { id: "learn", name: "Tours and lessons" }, { id: "play", name: "Games" }, { id: "explore", name: "Exploring" }, { id: "orbit", name: "Satellites and planets" }, { id: "sky", name: "Your sky" },
 ];
+export const BADGES: Badge[] = [
+  { id: "first-tour", name: "Tour guide", how: "Finish a guided tour", group: "learn" },
+  { id: "grand-tour", name: "Grand tour", how: "Finish every guided tour", group: "learn", goal: ["tours", TOURS.length], rare: true },
+  { id: "student", name: "First lesson", how: "Finish a Sky school lesson", group: "learn" },
+  { id: "scholar", name: "Sky scholar", how: "Finish all four Sky school lessons", group: "learn" },
+  { id: "daily", name: "Daily stargazer", how: "Finish a daily challenge", group: "play" },
+  { id: "perfect", name: "Perfect night", how: "Get 5 out of 5 in a daily challenge", group: "play" },
+  { id: "streak3", name: "Three in a row", how: "Finish the daily challenge three days running", group: "play" },
+  { id: "streak7", name: "A week of stars", how: "Finish the daily challenge seven days running", group: "play", rare: true },
+  { id: "regular", name: "Regular", how: "Finish 15 daily challenges", group: "play", goal: ["days", 15] },
+  { id: "hunter", name: "Star hunter", how: "Find a star in Star hunt", group: "play" },
+  { id: "eagle", name: "Eagle eyes", how: "Score 600 or more in Star hunt", group: "play" },
+  { id: "con-ace", name: "Constellation ace", how: "Name 5 constellations in a row", group: "play" },
+  { id: "light", name: "Time traveller", how: "Get 3 light time machine questions right", group: "play", goal: ["light", 3] },
+  { id: "explorer", name: "Explorer", how: "Open 10 objects in 3D", group: "explore", goal: ["objects", 10] },
+  { id: "witness", name: "Cosmic witness", how: "Watch both simulations to the end", group: "explore", goal: ["sims", 2] },
+  { id: "depth", name: "Depth finder", how: "See a constellation from the side", group: "explore" },
+  { id: "depth5", name: "Deep thinker", how: "See 5 constellations from the side", group: "explore", goal: ["depths", 5] },
+  { id: "scale", name: "Cosmic zoom", how: "Zoom out to the edge of the universe", group: "explore" },
+  { id: "deep-time", name: "Deep time", how: "Travel 100,000 years into the past or future", group: "explore" },
+  { id: "reader", name: "Up to date", how: "Open the space news", group: "explore" },
+  { id: "satellites", name: "Orbit watcher", how: "Open the satellites around Earth", group: "orbit" },
+  { id: "orbits", name: "All the way up", how: "Look at all four kinds of orbit", group: "orbit", goal: ["orbits", 4] },
+  { id: "station", name: "Station spotter", how: "Find the International Space Station", group: "orbit" },
+  { id: "ride", name: "Ride along", how: "Fly behind a satellite", group: "orbit" },
+  { id: "planets", name: "World hunter", how: "Visit another star's planets", group: "orbit" },
+  { id: "systems10", name: "Planet collector", how: "Visit 10 planetary systems", group: "orbit", goal: ["systems", 10] },
+  { id: "goldilocks", name: "Just right", how: "Find a planet with the right warmth for water", group: "orbit" },
+  { id: "sizes", name: "Line-up", how: "Put a star's planets side by side", group: "orbit" },
+  { id: "birthday", name: "Born under a star", how: "Find your birthday star", group: "sky" },
+  { id: "meteor", name: "Shooting star", how: "Watch a meteor shower", group: "sky" },
+  { id: "maker", name: "Star maker", how: "Make and save your own constellation", group: "sky" },
+  { id: "planner", name: "Sky planner", how: "Add a sky event to your calendar", group: "sky" },
+  { id: "night", name: "Dark adapted", how: "Switch on the red night light", group: "sky" },
+  { id: "sharer", name: "Postcard from space", how: "Share a picture card", group: "sky" },
+  { id: "polyglot", name: "Many tongues", how: "Use Starloom in another language", group: "sky" },
+  { id: "vr", name: "Stargazer in VR", how: "Stand under the stars with a VR headset", group: "sky" },
+  { id: "hidden", name: "Sharp eyes", how: "Find all three hidden stars on the entry page", group: "sky" },
+  { id: "collector", name: "Treasure chest", how: "Earn 25 other badges", group: "sky", rare: true },
+];
+/** How many other badges the treasure chest takes. */
+export const COLLECTOR = 25;
+export interface BadgeState { got: boolean; done: number; goal: number }
+export function badgeState(l: Logbook, id: string): BadgeState {
+  const b = BADGES.find((x) => x.id === id)!, got = l.has(id);
+  const goal = b.goal?.[1] ?? (id === "collector" ? COLLECTOR : 1);
+  const done = id === "collector" ? BADGES.filter((x) => x.id !== id && l.has(x.id)).length : b.goal ? l.counted(b.goal[0]) : 0;
+  return { got, done: got ? goal : Math.min(done, goal), goal };
+}
+/** The badge that is closest to being earned, once it has been started. */
+export function nextBadge(l: Logbook): Badge | null {
+  let best: Badge | null = null, top = 0;
+  for (const b of BADGES) { const s = badgeState(l, b.id), part = s.goal > 1 && !s.got ? s.done / s.goal : 0; if (part > top) { top = part; best = b; } }
+  return best;
+}
+/** The longest run of days in a row, from days written as 20261222. */
+export function bestStreak(days: string[]): number {
+  const n = [...new Set(days.filter((d) => /^\d{8}$/.test(d)).map((d) => Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6)) / 86400e3))].sort((a, b) => a - b);
+  let best = 0, run = 0;
+  n.forEach((d, i) => { run = i && d === n[i - 1] + 1 ? run + 1 : 1; best = Math.max(best, run); });
+  return best;
+}
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 export class Logbook {
@@ -181,6 +227,13 @@ export class Logbook {
     const list = (this.tallies[key] ??= []);
     if (!list.includes(item)) { list.push(item); this.save(); }
     return list.length;
+  }
+  items(key: string): string[] { return this.tallies[key] ?? []; }
+  counted(key: string): number { return this.items(key).length; }
+  /** Count something towards a badge with a goal; true when that has just completed it. */
+  toward(id: string, item: string): boolean {
+    const goal = BADGES.find((b) => b.id === id)?.goal;
+    return !!goal && !this.has(id) && this.tally(goal[0], item) >= goal[1];
   }
   get count(): number { return this.got.size; }
   private save(): void {
