@@ -63,4 +63,4 @@ You need gcc, ffmpeg and Python with numpy, Pillow, OpenCV, fonttools and brotli
 - The branch **`films`** holds the videos: `web/` (1080p films), `4k/` (4K films), `objects/` (4K videos of the objects) and `pictures/`. It shares no history with the code.
 - The website build copies `web/` into the site. The 4K files are too big for GitHub Pages, so their buttons fetch them from the branch.
 - GitHub takes files up to 100 MB. A new film has to stay under that.
-- To add one: write a class in `films.py`, render it, put the files on the `films` branch, a poster in `web/public/films/`, and an entry in `web/src/ui/films.ts`. For an object, add its size to `web/src/data/uhd-files.ts`.
+- To add one: write a class in `films.py`, render it, put a poster in `web/public/films/` and an entry in `web/src/ui/films.ts`, then run `python pack.py FILMS OBJECTS PICTURES OUT`. It lays the files out as the `films` branch wants them and writes their lengths and sizes into the website's lists.

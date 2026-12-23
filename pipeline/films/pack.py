@@ -79,7 +79,7 @@ def main() -> None:
         to = out / "pictures" / f"starloom-{p.stem}-4k.jpg"
         shutil.copyfile(p, to) if p.suffix == ".jpg" else im.save(to, quality=93, subsampling=0)
         # the card on the website: the middle of the picture, without the caption
-        im.crop((372, 80, 3468, 2015)).resize((640, 400), Image.LANCZOS).save(WEB / "public/thumbs" / f"{p.stem}.webp", quality=84, method=6)
+        im.crop((608, 260, 3232, 1900)).resize((640, 400), Image.LANCZOS).save(WEB / "public/thumbs" / f"{p.stem}.webp", quality=84, method=6)
     print(done, sizes, sep="\n")
 
 
