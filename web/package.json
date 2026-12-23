@@ -32,6 +32,7 @@
     "@fontsource/michroma": "^5.3.1",
     "astronomy-engine": "^2.1.19",
     "firebase": "^13.5.1",
+    "mediabunny": "^1.66.8",
     "satellite.js": "^6.0.2",
     "three": "^0.188.0"
   },

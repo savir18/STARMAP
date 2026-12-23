@@ -1,4 +1,5 @@
 /** A small animated picture of what kind of object this is: stars by type and size, planets, deep-sky objects. */
+import { pixelRatio } from "../render/quality";
 
 export type StarKind = "main sequence" | "giant" | "supergiant" | "white dwarf" | "star";
 const M_SUN_G = 4.67;
@@ -53,7 +54,7 @@ const reduceMotion = () => typeof matchMedia === "function" && matchMedia("(pref
 export function animate(canvas: HTMLCanvasElement, d: Depiction): () => void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return () => {};
-  const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+  const dpr = pixelRatio();
   const w = canvas.clientWidth || 280, h = canvas.clientHeight || 140;
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

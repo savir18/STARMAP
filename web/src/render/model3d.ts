@@ -1,6 +1,7 @@
 // A small WebGL2 viewer for one object at a time: ray-traced star surfaces with boiling
 // granulation, limb darkening, spots and glow; additive point clouds for clusters, nebulae and
 // galaxies; rings for scale. Drag to turn, scroll or pinch to zoom; it turns slowly on its own.
+import { pixelRatio } from "./quality";
 import { sphereAt, teffToRgb, type Cloud, type Scene, type V3 } from "./scene";
 
 const SPHERE_VS = `#version 300 es
@@ -14,6 +15,10 @@ void main() {
   vWorld = p;
   gl_Position = uViewProj * vec4(p, 1.0);
 }`;
+
+/** How much fine detail the shaders work out: 0 for the live view, 1 for videos (and 4K quality), 2 for 4K pictures. */
+export type Detail = 0 | 1 | 2;
+const detail = (src: string, d: Detail): string => src.replace("precision highp float;", `precision highp float;\nconst int OCT = ${[5, 6, 8][d]};\nconst int STEPS = ${[72, 96, 170][d]};\nconst float FINE = ${d ? "1.0" : "0.0"};`);
 
 const SPHERE_FS = `#version 300 es
 precision highp float;
@@ -29,7 +34,7 @@ float noise(vec3 x) {
   return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
-float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * noise(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
+float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < OCT - 1; i++) { s += a * noise(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
 
 void main() {
   vec3 rd = normalize(vWorld - uEye);
@@ -103,6 +108,7 @@ void main() {
   float ang = atan(dot(cp, vec3(0.0, 1.0, 0.0)), dot(cp, vec3(1.0, 0.0, 0.0)));
   float rays = 0.55 + 0.45 * noise(vec3(ang * 3.0, uTime * 0.15, 0.0));
   float glow = uGlow * (exp(-(d - 1.0) * 3.2) * 0.75 + exp(-(d - 1.0) * 0.9) * 0.18 * rays);
+  glow *= 1.0 - smoothstep(2.4, 4.1, d);        // gone before the edge of the square it is drawn on
   vec3 loops = vec3(0.0);
   if (uHot < 0.4 && d < 1.2) {                 // prominences: loops of gas standing off the edge
     vec3 e = normalize(cp); vec3 at = vec3(dot(e, vec3(0.0, 1.0, 0.0)), dot(e, vec3(1.0, 0.0, 0.0)), 0.0);
@@ -122,7 +128,7 @@ void main() {
   vec3 p = vec3(c * pos.x - s * pos.z, pos.y, s * pos.x + c * pos.z);
   vec4 clip = uViewProj * vec4(p, 1.0);
   gl_Position = clip;
-  gl_PointSize = clamp(size * uScale / max(clip.w, 0.001), 1.0, 64.0);
+  gl_PointSize = clamp(size * uScale / max(clip.w, 0.001), 1.0, 64.0 * max(1.0, uScale / 1500.0));
   float dim = clamp(size * uScale / max(clip.w, 0.001), 0.0, 1.0);
   vCol = col * max(dim, 0.25);
 }`;
@@ -171,25 +177,28 @@ float noise(vec3 x) {
   return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
-float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * noise(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
-float ridged(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { float n = 1.0 - abs(noise(p) * 2.0 - 1.0); s += a * n * n; p = p * 2.1 + 7.3; a *= 0.5; } return s; }
+float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < OCT; i++) { s += a * noise(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
+float ridged(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < OCT; i++) { float n = 1.0 - abs(noise(p) * 2.0 - 1.0); s += a * n * n; p = p * 2.1 + 7.3; a *= 0.5; } return s; }
 
 void field(vec3 p, out vec3 emit, out float dust) {
   emit = vec3(0.0); dust = 0.0;
   float r = length(p);
+  // small eddies: the gas is stirred, so nothing keeps a straight edge up close
+  vec3 st = FINE * (vec3(noise(p * 9.0), noise(p * 9.0 + 31.0), noise(p * 9.0 + 57.0)) - 0.5);
   if (uKind < 0.5) {                       // emission nebula, lit from inside (Orion)
     float n = fbm(p * 2.3 + vec3(0.0, 0.0, uTime * 0.01));
     float shape = smoothstep(1.0, 0.3, r * (0.8 + 0.5 * fbm(p * 1.1 + 4.0)));   // ragged outline
     float d = shape * pow(n, 2.0) * 3.0 * (1.0 + 2.5 * exp(-r * r * 6.0));      // brightest near the stars
     vec3 ha = vec3(1.0, 0.24, 0.34), o3 = vec3(0.35, 0.95, 0.85);
     emit = mix(mix(vec3(1.0, 0.95, 0.85), o3, smoothstep(0.03, 0.18, r)), ha, smoothstep(0.2, 0.65, r)) * d;
-    float lanes = smoothstep(0.55, 0.72, fbm(p * 2.6 + 23.0)) * shape * smoothstep(0.22, 0.5, r);
+    emit *= mix(1.0, 0.35 + 2.1 * pow(ridged(p * 3.4 + st * 0.5 + 5.0), 1.5), FINE);
+    float lanes = smoothstep(0.55, 0.72, fbm(p * 2.6 + st * 0.12 + 23.0)) * shape * smoothstep(0.22, 0.5, r);
     dust = lanes * 4.5 * smoothstep(-0.2, 0.3, p.z + p.x * 0.3);
   } else if (uKind < 1.5) {                // planetary nebula: barrel-shaped shell seen end-on
     // a short open tube along y: bright walls, an almost empty middle
     float rc = length(p.xz);
     float ends = smoothstep(0.55, 0.25, abs(p.y));
-    float n = 0.5 + 0.8 * fbm(p * 7.0);
+    float n = 0.5 + 0.8 * fbm(p * 7.0); n *= mix(1.0, 0.45 + 1.7 * pow(ridged(p * vec3(6.0, 2.5, 6.0) + st * 0.4), 1.4), FINE);
     float wall = exp(-pow((rc - 0.58) / 0.12, 2.0)) * ends * n;
     emit = mix(vec3(0.3, 0.9, 0.95), vec3(1.0, 0.3, 0.22), smoothstep(0.5, 0.7, rc)) * wall * 1.3;
     emit += vec3(0.3, 0.45, 0.9) * exp(-rc * rc * 9.0) * ends * 0.18;
@@ -199,7 +208,8 @@ void field(vec3 p, out vec3 emit, out float dust) {
     vec3 q = p * vec3(0.7, 1.0, 1.0);
     float rr = length(q);
     float body = smoothstep(1.0, 0.75, rr);
-    float fil = pow(ridged(q * 3.2), 3.0) * body;
+    float fil = pow(ridged(q * 3.2 + st * 0.25), 3.0) * body;
+    fil = mix(fil, fil * 0.9 + 1.5 * pow(ridged(q * 6.5 + st * 0.3 + 3.0), 5.0) * body, FINE);
     emit = mix(vec3(1.0, 0.35, 0.15), vec3(1.0, 0.75, 0.35), noise(q * 5.0)) * fil * 2.2;
     emit += vec3(0.35, 0.5, 1.0) * exp(-rr * rr * 3.5) * 0.3 * body;
     dust = fil * 0.6;
@@ -212,14 +222,14 @@ void field(vec3 p, out vec3 emit, out float dust) {
       float y = p.y + 0.85;
       if (y > 0.0 && y < h + 0.15) {
         float taper = w * (1.0 - 0.45 * y / h) * (y > h ? 1.0 - (y - h) / 0.15 : 1.0);
-        float dxz = length(vec2(p.x - x0 + 0.05 * sin(y * 4.0 + float(k)), p.z)) + 0.07 * (fbm(p * 8.0) - 0.5);
+        float dxz = length(vec2(p.x - x0 + 0.05 * sin(y * 4.0 + float(k)), p.z)) + 0.07 * (fbm(p * 8.0) - 0.5) + FINE * 0.05 * (ridged(p * 7.0 + st * 0.3) - 0.5);
         col = max(col, smoothstep(taper, taper * 0.55, dxz));
       }
     }
     float edge = col * (1.0 - col) * 4.0;
     dust = col * 14.0;
     emit = vec3(1.0, 0.62, 0.32) * edge * 1.6;
-    float bg = fbm(p * 1.7 + 3.0) * smoothstep(1.1, 0.2, length(p.xy * vec2(0.8, 0.7))) * smoothstep(0.5, -0.6, p.z);
+    float bg = mix(1.0, 0.4 + 1.5 * ridged(p * 3.0 + st * 0.4), FINE) * fbm(p * 1.7 + 3.0) * smoothstep(1.1, 0.2, length(p.xy * vec2(0.8, 0.7))) * smoothstep(0.5, -0.6, p.z);
     emit += mix(vec3(0.2, 0.75, 0.65), vec3(0.95, 0.75, 0.45), fbm(p * 2.2 + 5.0)) * bg * 1.1 * (1.0 - col);
   } else if (uKind < 4.5) {                // galaxy: disc in the object's xz plane
     float R = length(p.xz), z = p.y, th = atan(p.z, p.x) - uTime * uSpin;
@@ -230,6 +240,7 @@ void field(vec3 p, out vec3 emit, out float dust) {
     float arm = pow(0.5 + 0.5 * cos(ph), 4.0);
     float lane = pow(0.5 + 0.5 * cos(ph + 0.75), 10.0);
     float clump = 0.55 + 0.9 * fbm(p * 9.0);
+    clump = mix(clump, 0.18 + 2.0 * pow(ridged(vec3(p.x, p.y * 0.4, p.z) * 8.0 + st * 0.5), 1.6) + 0.5 * fbm(p * 22.0), FINE);
     float disk = exp(-R / 0.36) * exp(-abs(z) / 0.045) * 1.8;
     float bsz = max(uP.z, 0.01);
     float bulge = exp(-length(p * vec3(1.0, 1.0 + 0.5 * step(0.01, barR), 1.0)) / bsz) * pow(0.1 / bsz, 1.5);
@@ -237,12 +248,13 @@ void field(vec3 p, out vec3 emit, out float dust) {
     vec3 young = mix(vec3(0.75, 0.82, 1.0), vec3(0.5, 0.68, 1.0), uQ.w), old = vec3(1.0, 0.84, 0.6);
     emit = old * (bulge * 2.6 + bar * 1.2) + mix(old * 0.55, young, arm) * disk * (0.25 + 1.8 * arm) * clump;
     emit += vec3(1.0, 0.3, 0.5) * arm * smoothstep(0.7, 0.85, fbm(p * 16.0)) * disk * 6.0;
-    dust = uP.w * lane * smoothstep(0.06, 0.18, R) * exp(-R / 0.42) * exp(-abs(z) / 0.016) * (0.5 + fbm(p * 11.0));
-    if (uQ.y > 0.0) dust += uQ.z * exp(-pow((R - uQ.y) / 0.06, 2.0)) * exp(-abs(z) / 0.014) * (0.6 + 0.8 * fbm(p * 13.0));
+    dust = uP.w * lane * smoothstep(0.06, 0.18, R) * exp(-R / 0.42) * exp(-abs(z) / 0.016) * (0.5 + fbm(p * 11.0)) * mix(1.0, 0.3 + 2.2 * ridged(vec3(p.x, 0.0, p.z) * 13.0 + st * 0.5), FINE);
+    dust += FINE * uP.w * 0.35 * smoothstep(0.62, 0.8, ridged(vec3(p.x, 0.0, p.z) * 10.0 + st + 40.0)) * exp(-R / 0.42) * exp(-abs(z) / 0.016) * smoothstep(0.08, 0.2, R); // thin spurs between the arms
+    if (uQ.y > 0.0) dust += uQ.z * exp(-pow((R - uQ.y) / 0.06, 2.0)) * exp(-abs(z) / 0.014) * (0.6 + 0.8 * fbm(p * 13.0)) * mix(1.0, 0.45 + 1.4 * ridged(vec3(p.x * 9.0, p.y * 20.0, p.z * 9.0) + st), FINE);
   } else {                                 // bipolar lobes of dust lit by the star between them
     vec3 q = p; q.y = abs(q.y) - 0.48;
     float rr = length(q * vec3(1.0, 0.85, 1.0));
-    float m = fbm(p * 9.0);
+    float m = fbm(p * 9.0); m = mix(m, m * 0.6 + 0.5 * ridged(q * 7.0 + st * 0.5), FINE);
     float shell = exp(-pow((rr - 0.4) / 0.06, 2.0)) * (0.3 + 1.4 * m * m);
     emit = mix(vec3(0.75, 0.38, 0.2), vec3(1.0, 0.85, 0.65), m) * shell * 2.2 * (1.2 - abs(p.y));
     float skirt = exp(-abs(p.y) / 0.03) * smoothstep(0.75, 0.1, length(p.xz)) * fbm(p * 9.0);
@@ -259,7 +271,7 @@ void main() {
   float bb = dot(o, d), c = dot(o, o) - 1.44, h = bb * bb - c;   // bounding sphere radius 1.2
   if (h <= 0.0) { frag = vec4(0.0); return; }
   float t0 = max(0.0, -bb - sqrt(h)), t1 = -bb + sqrt(h);
-  const int N = 72;
+  const int N = STEPS;
   float dt = (t1 - t0) / float(N);
   float t = t0 + dt * hash(vec3(gl_FragCoord.xy, uTime));
   vec3 col = vec3(0.0); float T = 1.0;
@@ -395,7 +407,7 @@ function checkProgram(gl: WebGL2RenderingContext, p: WebGLProgram): void {
   throw new Error(log || gl.getProgramInfoLog(p) || "shader");
 }
 
-export interface ViewerOptions { interactive?: boolean; labels?: HTMLCanvasElement | null; red?: boolean }
+export interface ViewerOptions { /** Fine detail in the shaders (see Detail). */ detail?: Detail; interactive?: boolean; labels?: HTMLCanvasElement | null; red?: boolean }
 
 export class ModelViewer {
   private gl: WebGL2RenderingContext;
@@ -418,6 +430,10 @@ export class ModelViewer {
   private scene: Scene | null = null;
   /** Draw a square of this many pixels, whatever size the canvas is on the page (hologram mode). */
   sized: number | null = null;
+  /** Keep the distance as set, even in a simulation that moves the camera. */
+  held = false;
+  /** Draw exactly this many pixels, for pictures and videos (`shoot`). `scale` sizes the labels. */
+  exact: { w: number; h: number; scale: number } | null = null;
   /** Turn by itself. */
   turns = true;
   /** Smoothed time between drawings, in milliseconds. */
@@ -436,10 +452,10 @@ export class ModelViewer {
     if (!gl) throw new Error("WebGL2 is not available");
     this.gl = gl;
     this.red = !!opts.red;
-    this.sphereProg = compile(gl, SPHERE_VS, SPHERE_FS);
+    this.sphereProg = compile(gl, SPHERE_VS, detail(SPHERE_FS, opts.detail ?? 0));
     this.pointProg = compile(gl, POINT_VS, POINT_FS);
     this.lineProg = compile(gl, LINE_VS, LINE_FS);
-    this.volProg = compile(gl, VOLUME_VS, VOLUME_FS);
+    this.volProg = compile(gl, VOLUME_VS, detail(VOLUME_FS, opts.detail ?? 0));
     this.photoProg = compile(gl, PHOTO_VS, PHOTO_FS);
     this.ready = this.whenCompiled();
     this.quad = gl.createVertexArray()!;
@@ -624,6 +640,11 @@ export class ModelViewer {
   private lastDraw = 0;
   private sinceRes = 0;
 
+  /** Seconds since the scene began. */
+  get age(): number { return (performance.now() - this.t0) / 1000; }
+  /** Draws one exact moment, `t` seconds after the scene began, from the side `yaw`. */
+  shoot(t: number, yaw: number): void { this.yaw = yaw; this.draw(this.t0 + t * 1000); }
+
   draw(now = performance.now()): void {
     const s = this.scene, gl = this.gl, cv = this.canvas;
     if (!s || !this.isReady) return;
@@ -633,11 +654,11 @@ export class ModelViewer {
     if (gap > 0 && gap < 250) this.frameMs = this.frameMs * 0.9 + gap * 0.1;
     if (++this.sinceRes > 12) { this.sinceRes = 0; this.res = nextRes(this.res, this.frameMs); }
     // ray-marched volumes are costly per pixel: draw those scenes at most at 1.25× pixel density
-    const dpr = Math.min(s.volume ? 1.25 : 2, globalThis.devicePixelRatio || 1) * this.res;
+    const ex = this.exact, dpr = ex ? ex.scale : pixelRatio(s.volume ? 1.25 : 2) * this.res;
     const full = this.sized && Math.max(64, Math.round(this.sized * Math.min(1, this.res)));
-    const w = full || Math.max(1, Math.round(cv.clientWidth * dpr)), h = full || Math.max(1, Math.round(cv.clientHeight * dpr));
+    const w = ex?.w || full || Math.max(1, Math.round(cv.clientWidth * dpr)), h = ex?.h || full || Math.max(1, Math.round(cv.clientHeight * dpr));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    const reduce = this.reduce?.matches ?? false;
+    const reduce = !ex && (this.reduce?.matches ?? false);
     const dt = (now - this.t0) / 1000;
     const t = reduce ? 0 : dt * (s.timeScale ?? 1);
     if (this.photoMode && this.photo) {
@@ -646,7 +667,7 @@ export class ModelViewer {
       this.pitch = Math.max(-0.5, Math.min(0.5, this.pitch));
     } else if (this.turns && !reduce && now - this.lastInput > 2500) this.yaw += ((s.autoSpin ?? 1.2) / 60) * 2 * Math.PI / 60;
     // a simulation can ask the camera to pull back or close in; the viewer's own zoom wins for a few seconds
-    if (s.camDist && now - this.lastInput > 3000) this.dist += (s.camDist - this.dist) * Math.min(1, gap * 0.0025);
+    if (s.camDist && now - this.lastInput > 3000 && !(ex && this.held)) this.dist += (s.camDist - this.dist) * Math.min(1, gap * 0.0025);
 
     const eye = this.eye();
     const fwd = norm(sub([0, 0, 0], eye));
@@ -697,14 +718,16 @@ export class ModelViewer {
         const a = t * b.turns * Math.PI * 2, tl = (b.tilt * Math.PI) / 180;
         const dir: V3 = [Math.sin(tl) * Math.cos(a), Math.cos(tl), Math.sin(tl) * Math.sin(a)];
         const pts: number[] = [];
-        for (const sg of [1, -1]) for (let k = 0; k < 18; k++) {
-          const off = (k - 8.5) * 0.004 * b.length;
+        const lines = Math.max(18, Math.ceil(h / 45));
+        for (const sg of [1, -1]) for (let k = 0; k < lines; k++) {
+          const off = (k / (lines - 1) - 0.5) * 0.068 * b.length;
           pts.push(b.at[0], b.at[1], b.at[2], b.at[0] + sg * dir[0] * b.length + off, b.at[1] + sg * dir[1] * b.length, b.at[2] + sg * dir[2] * b.length - off);
         }
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.DYNAMIC_DRAW);
         const c = tint([0.55, 0.75, 1]);
         gl.blendFunc(gl.ONE, gl.ONE);
-        gl.uniform4f(gl.getUniformLocation(this.lineProg, "uColor"), c[0] * 0.12, c[1] * 0.12, c[2] * 0.12, 0);
+        const f = 0.12 * 18 / lines * Math.max(1, h / 1400);
+        gl.uniform4f(gl.getUniformLocation(this.lineProg, "uColor"), c[0] * f, c[1] * f, c[2] * f, 0);
         gl.drawArrays(gl.LINES, 0, pts.length / 3);
       }
     }
@@ -799,14 +822,23 @@ export class ModelViewer {
     gl.uniform1f(U("uSpin"), ((v.spin ?? 0) / 60) * 2 * Math.PI);
     gl.uniform4fv(U("uP"), v.p ?? [2, 1.6, 0.12, 1]);
     gl.uniform4fv(U("uQ"), v.q ?? [0, 0, 0, 0.5]);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (!this.exact) { gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; }
+    // a 4K picture of thick gas can take a graphics card longer than the system lets one job run: do it in tiles
+    const { w, h } = this.exact, nx = 8, ny = 6;
+    gl.enable(gl.SCISSOR_TEST);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const x = Math.floor(i * w / nx), y = Math.floor(j * h / ny);
+      gl.scissor(x, y, Math.ceil((i + 1) * w / nx) - x, Math.ceil((j + 1) * h / ny) - y);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.flush();
+    }
+    gl.disable(gl.SCISSOR_TEST);
   }
 
   private drawLabels(vp: Mat4, w: number, h: number, dpr: number, t: number): void {
     const cv = this.opts.labels;
     if (!cv || !this.scene) return;
     // text is always drawn at the screen's full sharpness, even while the model itself is drawn softer to keep up
-    dpr = Math.min(2, globalThis.devicePixelRatio || 1); w = Math.max(1, Math.round(this.canvas.clientWidth * dpr)); h = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
+    if (!this.exact) { dpr = pixelRatio(); w = Math.max(1, Math.round(this.canvas.clientWidth * dpr)); h = Math.max(1, Math.round(this.canvas.clientHeight * dpr)); }
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const ctx = cv.getContext("2d")!;
     ctx.clearRect(0, 0, w, h);

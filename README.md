@@ -35,7 +35,7 @@
 | **Go 3D** | Nearby stars, constellations from the side, every tracked satellite, planets of other stars, 32 famous objects from nebulae to black holes, and one zoom from Earth to the edge of the universe |
 | **Know what's coming** | A space calendar, the Moon's phases, meteor showers, satellite passes over you, rocket launches and space news |
 | **Learn and play** | Guided tours, lessons, quizzes, a daily challenge, 43 badges, and lesson plans with worksheets for teachers |
-| **Watch** | [Five films](docs/films.md) made from the star data, to watch or download in 4K |
+| **Watch in 4K** | [Films](docs/films.md) made from the star data, the guided tours, and every 3D object, to watch or download |
 | **Take it further** | Phone VR, VR headsets, [holograms](docs/hologram.md) with a phone and clear plastic, and a download for use with no internet |
 | **Read it in your language** | English, Hindi, Bengali, Tamil, Telugu, Spanish, French, German, Portuguese |
 
@@ -54,7 +54,7 @@ Every feature is described in [docs/features.md](docs/features.md).
 You need Node 22.
 
 ```bash
-git clone --single-branch https://github.com/savir18/STARMAP.git   # the code only: other branches hold 1 GB of stars and films
+git clone --single-branch https://github.com/savir18/STARMAP.git   # the code only: other branches hold over 1 GB of stars and films
 cd STARMAP/web
 npm install
 npm run sample-data   # made-up satellites, planets and news, so those pages work offline
@@ -93,7 +93,7 @@ Speak Hindi, Bengali, Tamil, Telugu, Spanish, French, German or Portuguese? The 
 
 ## Credits
 
-Stars: ESA/Gaia/DPAC, Hipparcos (van Leeuwen 2007). Constellation lines and deep-sky objects: d3-celestial (BSD-3-Clause, Olaf Frohn). Satellites: CelesTrak. Exoplanets: NASA Exoplanet Archive. News and launches: Spaceflight News API and Launch Library 2 (The Space Devs). Earth images: NASA. Sky maths: astronomy-engine (MIT, Don Cross). Orbits: satellite.js (MIT). 3D pages: three.js (MIT). Preview star data: HYG database (CC BY-SA 4.0).
+Stars: ESA/Gaia/DPAC, Hipparcos (van Leeuwen 2007). Constellation lines and deep-sky objects: d3-celestial (BSD-3-Clause, Olaf Frohn). Satellites: CelesTrak. Exoplanets: NASA Exoplanet Archive. News and launches: Spaceflight News API and Launch Library 2 (The Space Devs). Earth images: NASA. Sky maths: astronomy-engine (MIT, Don Cross). Orbits: satellite.js (MIT). 3D pages: three.js (MIT). Video files: Mediabunny (MPL-2.0). Preview star data: HYG database (CC BY-SA 4.0).
 
 ## Licence
 

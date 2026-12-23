@@ -2,10 +2,14 @@
 
 ## December 2026
 
-### Films (#23)
-- **Films page** (`#films`): five films rendered from the Gaia data, to watch in 1080p or download in 4K. The Milky Way meeting Andromeda with 3 million stars, 3.5 million neighbours of the Sun going twice round the galaxy, a flight out of the solar neighbourhood, and two films of the sky in motion
-- The program that makes them is in `pipeline/films`; [docs/films.md](docs/films.md) says what is measured and what is not
-- The README tells you to clone one branch, which skips 1 GB of stars and films
+### Films and 4K (#23)
+- **Films page** (`#films`): five films rendered from the Gaia data, to watch in 1080p or download in 4K: the Milky Way meeting Andromeda with 3 million stars, 3.5 million neighbours of the Sun going twice round the galaxy, a flight out of the solar neighbourhood, and two films of the sky in motion
+- **Tours as 4K films**: the three guided tours, filmed through the real sky, with a cut to the 3D model at each stop
+- **Every 3D object in 4K**: a picture of each and a video of nearly all, with new renderers for galaxies, star clusters and nebulae that show far more than a browser can draw live
+- **4K quality** setting for the whole site, and "Save this view" as a 4K picture for the sky and for any object
+- Bigger Wikipedia photos, sharper pictures on the object cards, and star glows that no longer end in a square
+- How it is all made, and what is measured and what is not: [docs/films.md](docs/films.md)
+- The README tells you to clone one branch, which skips more than 1 GB of stars and films
 
 ### Stress tests and what they found (#22)
 - **Stress tests** (`npm run stress`): random tapping, opening everything over and over, broken data files, full or damaged storage, odd input, eight screen sizes in nine languages, and accessibility. They run every Saturday. See [docs/testing.md](docs/testing.md)

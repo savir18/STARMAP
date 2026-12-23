@@ -1,5 +1,6 @@
 // "Where am I?": a mini map of the whole sky showing the part on screen, a plain-words readout of
 // where the view points, and, in 3D, a top-down map of the neighbourhood around the Sun.
+import { pixelRatio } from "../render/quality";
 import { EQ_TO_GAL, mat3MulVec, mat3Transpose } from "../astro/galactic";
 import { mollweide } from "../astro/projections";
 import { DEG, radecToVec, vecToRadec, type Vec3 } from "../astro/vec";
@@ -86,7 +87,7 @@ export class Locator {
   private prep(): { ctx: CanvasRenderingContext2D; w: number; h: number } | null {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return null;
-    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    const dpr = pixelRatio();
     if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) { this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr); }
     const ctx = this.canvas.getContext("2d")!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
