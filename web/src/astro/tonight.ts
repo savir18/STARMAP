@@ -14,9 +14,11 @@ export interface Tonight {
 const PLANETS: [string, Body][] = [["Mercury", Body.Mercury], ["Venus", Body.Venus], ["Mars", Body.Mars], ["Jupiter", Body.Jupiter], ["Saturn", Body.Saturn]];
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
-function phaseName(angle: number): string {
-  const names = ["New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous", "Full Moon", "Waning Gibbous", "Last Quarter", "Waning Crescent"];
-  return names[Math.round(angle / 45) % 8];
+/** The name of a phase angle (0 new, 180 full). The four main phases are moments, so each name covers about a day either side. */
+export function phaseName(angle: number): string {
+  const a = ((angle % 360) + 360) % 360, main = ["New Moon", "First Quarter", "Full Moon", "Last Quarter"], q = Math.round(a / 90);
+  if (Math.abs(a - q * 90) <= 9) return main[q % 4];
+  return ["Waxing Crescent", "Waxing Gibbous", "Waning Gibbous", "Waning Crescent"][Math.floor(a / 90)];
 }
 
 const t = (x: { date: Date } | null) => (x ? x.date : null);

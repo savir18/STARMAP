@@ -1,0 +1,21 @@
+name: Something is wrong
+description: A bug, a mistake in the sky, or something that looks broken
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      placeholder: I searched for Vega and the card stayed empty.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: The steps, or the link from the address bar. A screenshot helps.
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: Pixel 7, Chrome
+    validations: { required: true }

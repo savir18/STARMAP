@@ -54,6 +54,27 @@ export function blend(a: Vec3, b: Vec3, k: number): Vec3 {
   return [v[0] / n, v[1] / n, v[2] / n];
 }
 
+/** How much of a new sensor reading to take, by how far the head has turned since the last one (degrees): steady when
+ *  someone holds still on a star, with no lag when they look round quickly. */
+export const smoothing = (deg: number): number => Math.min(1, 0.12 + 0.3 * deg);
+
+/** The menu on the floor: look down and it is there, wherever you face. */
+export const MENU_BELOW = -28;
+export interface MenuItem { id: string; label: string }
+export function gazeMenu(items: MenuItem[], lon: number, perRow = 3): (MenuItem & { lon: number; lat: number })[] {
+  return items.map((it, i) => {
+    const row = Math.floor(i / perRow), n = Math.min(perRow, items.length - row * perRow), lat = -37 - row * 15, col = (i % perRow) - (n - 1) / 2;
+    return { ...it, lat, lon: lon - (col * 21) / Math.cos(lat * D) };
+  });
+}
+
+/** Common viewers: distance between the lenses, field of view and lens correction. */
+export const VIEWERS: { id: string; name: string; set: VrSettings }[] = [
+  { id: "cardboard", name: "Cardboard", set: { eyeMm: 60, fov: 80, lens: 2 } },
+  { id: "box", name: "Plastic VR box", set: { eyeMm: 63, fov: 90, lens: 3 } },
+  { id: "plain", name: "No lenses", set: { eyeMm: 63, fov: 85, lens: 0 } },
+];
+
 /** `lens`: how strongly to pre-bend the picture against the lenses, 0 (off) to 3. */
 export interface VrSettings { eyeMm: number; fov: number; lens: number }
 export const LENS_NAMES = ["Off", "Light", "Medium", "Strong"];
@@ -103,7 +124,11 @@ export class HeadTracker {
       }
       const look = yawed(v.look, this.yaw), up = yawed(v.up, this.yaw);
       if (!this.live) { this.look = look; this.up = up; this.live = true; }
-      else { this.look = blend(this.look, look, 0.55); this.up = blend(this.up, up, 0.55); }
+      else {
+        const turned = Math.acos(Math.max(-1, Math.min(1, this.look[0] * look[0] + this.look[1] * look[1] + this.look[2] * look[2]))) / D;
+        const k = smoothing(turned);
+        this.look = blend(this.look, look, k); this.up = blend(this.up, up, k);
+      }
       this.changed = true;
     };
   }
@@ -170,6 +195,26 @@ export function drawCard(ctx: CanvasRenderingContext2D, x: number, y: number, ma
   ctx.font = "400 13px 'Inter', system-ui, sans-serif";
   shown.forEach((l, i) => ctx.fillText(l, x, y + 46 + i * 18));
   ctx.restore();
+}
+
+/** A menu item in one eye, filling up while it is looked at. */
+export function drawButton(ctx: CanvasRenderingContext2D, x: number, y: number, label: string, part: number, accent: string): void {
+  ctx.save();
+  ctx.font = "600 14px 'Inter', system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const w = 116, lines = ctx.measureText(label).width > w - 16 ? split(label) : [label], h = 46;
+  ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 6);
+  ctx.fillStyle = "rgba(4, 10, 16, .88)"; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.fillStyle = accent; ctx.globalAlpha = 0.35; ctx.fillRect(x - w / 2, y - h / 2, w * part, h); ctx.restore();
+  ctx.strokeStyle = accent; ctx.lineWidth = part ? 2 : 1; ctx.globalAlpha = part ? 1 : 0.6; ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.fillStyle = "rgba(235, 243, 250, .96)";
+  lines.forEach((l, i) => ctx.fillText(l, x, y + (i - (lines.length - 1) / 2) * 17, w - 10));
+  ctx.restore();
+}
+/** Breaks a label into two lines near its middle. */
+function split(t: string): string[] {
+  const w = t.split(" "); let best = 1, d = Infinity;
+  for (let i = 1; i < w.length; i++) { const e = Math.abs(w.slice(0, i).join(" ").length - t.length / 2); if (e < d) { d = e; best = i; } }
+  return w.length < 2 ? [t] : [w.slice(0, best).join(" "), w.slice(best).join(" ")];
 }
 
 // ---------------------------------------------------------------- lens correction

@@ -19,7 +19,7 @@ web/ (TypeScript, Vite) ──────────────────�
 | `web/src/sat/` | Satellites: `catalog.ts` (orbits), `passes.ts` (when you can see one), `scene.ts` (3D), `view.ts` (page) |
 | `web/src/worlds/` | Planetary systems: `data.ts`, `scene.ts`, `view.ts` |
 | `web/src/three/stage.ts` | The 3D stage those two share: camera, controls, star backdrop, labels |
-| `web/src/ui/` | Panels, tours, games, title page, phone VR, headset (`webxr.ts`), news, teacher mode |
+| `web/src/ui/` | Panels, tabs (`hub.ts`), tours, games, title page, phone VR, headset (`webxr.ts`), hologram, offline, news, teacher mode |
 | `web/src/ui/pages.ts` | Opens the full-screen pages, one at a time, each with its own link |
 | `web/src/i18n/` | Languages |
 | `web/src/account/` | Optional Google sign-in: `panel.ts` (what people see), `profile.ts`, `sync.ts`, `progress.ts`, and `account.ts` (the only file that knows Firebase) |
@@ -42,4 +42,8 @@ three.js (about 140 KB compressed), the satellite code, the language files and F
 
 **Progress** (badges, constellations, scores) lives in the browser's `localStorage` under `starmap.*`. An account, if switched on, only copies some of it.
 
-**Offline.** `public/sw.js` tries the network first and falls back to its saved copy.
+**Offline.** `scripts/offline-list.mjs` writes `offline.json` at the end of a build: every file, its size, its hash and which of the three download sizes it belongs to. `src/ui/offline.ts` downloads what is missing or changed into the `starloom-pack` cache. `public/sw.js` serves star tiles from there first, built files (their names change with their content) from any cache, and everything else from the network with its saved copy as the fallback.
+
+**Objects are drawn once, used three times.** `ModelViewer` (`render/model3d.ts`) draws an object on its page, on the hologram's four sides, and for the card pictures made by `scripts/thumbs.mjs`.
+
+**Tours in VR** share one small state machine, `ui/vrguide.ts`, between the phone and the headset, so both can be tested without either.

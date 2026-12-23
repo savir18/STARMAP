@@ -1,0 +1,14 @@
+name: Fix a translation
+description: Some text sounds wrong in your language
+labels: [translation]
+body:
+  - type: input
+    id: language
+    attributes: { label: Language }
+    validations: { required: true }
+  - type: textarea
+    id: text
+    attributes:
+      label: What it says now, and what it should say
+      placeholder: "Now: …  Better: …"
+    validations: { required: true }

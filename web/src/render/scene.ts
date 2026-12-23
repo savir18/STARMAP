@@ -14,6 +14,7 @@ export interface Sphere {
   label?: string;
   planet?: V3;       // a planet: this colour, lit by the scene's first star
   blackHole?: boolean;
+  disc?: number;     // a black hole's disc of hot gas: brightness, default none
   pulse?: { amp: number; period: number }; // radius swells by ±amp (fraction) every period seconds
 }
 export interface Cloud {
