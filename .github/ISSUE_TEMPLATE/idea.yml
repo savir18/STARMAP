@@ -1,0 +1,9 @@
+name: An idea
+description: Something you would like Starloom to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do, and why?
+    validations: { required: true }

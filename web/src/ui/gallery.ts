@@ -5,8 +5,8 @@ import { teffToRgb, type Scene } from "../render/scene";
 import { fetchWiki, wikiImage } from "../data/wiki";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-const KINDS: [ObjectKind | "all", string][] = [["all", "All"], ["star", "Stars"], ["system", "Star systems"], ["cluster", "Clusters"], ["nebula", "Nebulae"], ["galaxy", "Galaxies"], ["simulation", "Simulations"]];
-const KIND_WORD: Record<ObjectKind, string> = { star: "Star", system: "Star system", cluster: "Star cluster", nebula: "Nebula", galaxy: "Galaxy", simulation: "Simulation" };
+const KINDS: [ObjectKind | "all", string][] = [["all", "All"], ["star", "Stars"], ["system", "Star systems"], ["blackhole", "Black holes"], ["cluster", "Clusters"], ["nebula", "Nebulae"], ["galaxy", "Galaxies"], ["simulation", "Simulations"]];
+const KIND_WORD: Record<ObjectKind, string> = { star: "Star", system: "Star system", blackhole: "Black hole", cluster: "Star cluster", nebula: "Nebula", galaxy: "Galaxy", simulation: "Simulation" };
 
 const CLUSTER_DATA: Record<string, string> = { pleiades: "pleiades.json", hyades: "hyades.json" };
 const clusterCache = new Map<string, Promise<ClusterData | undefined>>();
@@ -30,7 +30,7 @@ export function sceneFor(f: Famous, base = "./models"): Promise<Scene> {
 }
 
 function swatch(f: Famous): string {
-  const s = f.kind === "star" || f.kind === "system" ? f.scene() : null;
+  const s = f.kind === "star" || f.kind === "system" || f.kind === "blackhole" ? f.scene() : null;
   if (s?.spheres.some((x) => x.blackHole)) return "radial-gradient(circle at 50% 50%, #000 0 11%, #ffcf8a 13%, rgba(255,160,80,.35) 19%, transparent 40%), radial-gradient(circle at 70% 40%, #ffe7b0 0 3%, transparent 6%)";
   if (s?.spheres.some((x) => x.planet)) return "radial-gradient(circle at 42% 50%, #fff 0 2%, #ff8a50 8%, rgba(255,120,60,.3) 18%, transparent 30%), radial-gradient(circle at 66% 46%, #8fb0e0 0 2.5%, transparent 4%), radial-gradient(circle at 75% 56%, #9fc0a0 0 2%, transparent 3.5%)";
   if (s && s.spheres.length) {
@@ -107,6 +107,7 @@ export class Gallery {
       const t = e.target as HTMLElement;
       if (t.closest("[data-act=back]")) this.close();
       if (t.closest("[data-act=sky]") && this.current) this.onSky(this.current);
+      if (t.closest("[data-act=holo]") && this.current) { this.viewer?.stop(); this.onHolo?.(this.current.id); }
       if (t.closest("[data-act=play]")) this.setPlaying(!this.playing);
       if (t.closest("[data-act=speed]")) {
         this.speed = this.speed >= 4 ? 1 : this.speed * 2;
@@ -120,7 +121,7 @@ export class Gallery {
   private renderGrid(): void {
     this.grid.innerHTML = FAMOUS.filter((f) => this.filter === "all" || f.kind === this.filter).map((f) => `
 <button class="ov-card" data-id="${f.id}">
-  <span class="orb" style="background:${swatch(f)}"></span>
+  <span class="orb" style="background:${swatch(f)}"><img src="./thumbs/${f.id}.webp" alt="" width="320" height="200" loading="lazy" onerror="this.remove()"></span>
   <span class="kind">${KIND_WORD[f.kind]}</span>
   <b>${esc(f.name)}</b>
   <span class="tag">${esc(f.tagline)}</span>
@@ -133,6 +134,7 @@ export class Gallery {
   /** Told about each object opened and each simulation watched to the end (for the logbook). */
   onOpen: ((id: string) => void) | null = null;
   onSimEnd: ((id: string) => void) | null = null;
+  onHolo: ((id: string) => void) | null = null;
 
   // ---------------------------------------------------------------- simulation playback
   private sim: Scene["timeline"] | null = null;
@@ -211,7 +213,7 @@ export class Gallery {
 <dl>${f.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
 <p class="note"></p>
 <figure class="ov-photo" hidden><img alt="" /><figcaption>The real thing. <a target="_blank" rel="noopener">Photo and credit on Wikipedia ↗</a></figcaption></figure>
-${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}`;
+${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}<button class="ov-sky ov-holo" data-act="holo">See it as a hologram</button>`;
     if (f.kind !== "simulation") void this.showPhoto(f);
     if (!webgl2Available()) { this.viewerBox.querySelector(".ov-hint")!.textContent = "3D needs WebGL 2, which this browser lacks."; return; }
     if (this.viewer?.lost) { // the browser took its context away: start again on fresh canvases
@@ -241,7 +243,7 @@ ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : 
 
   /** The real photograph from the object's Wikipedia article (live; needs a connection). */
   private async showPhoto(f: Famous): Promise<void> {
-    const kind = f.kind === "star" || f.kind === "system" ? "star" : "dso";
+    const kind = f.kind === "star" || f.kind === "system" || f.kind === "blackhole" ? "star" : "dso";
     const w = await fetchWiki([f.wiki ?? f.name, f.name], f.id === "sun" ? "planet" : kind).catch(() => null);
     if (!w?.image || this.current !== f) return;
     // a bigger copy made by Wikipedia's API; the summary's own small thumbnail is the fallback

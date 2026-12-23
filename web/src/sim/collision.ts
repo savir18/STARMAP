@@ -76,9 +76,10 @@ export class GalaxyCollision {
       this.v.set([this.cv[o] + vx, this.cv[o + 1] + vy, this.cv[o + 2] + vz], 3 * i);
       // colours: the Milky Way a cool blue-white, Andromeda warmer; bulges yellow
       const col = bulge ? [1, 0.85, 0.6] : g ? [1, 0.78, 0.62] : [0.65, 0.8, 1];
-      const k = 0.5 + 0.5 * r();
+      // most are drawn as points; a fifth as wide, faint puffs that add up to the glow of the stars too many to draw
+      const puff = !bulge && r() < 0.2, k = (0.5 + 0.5 * r()) * (puff ? 0.03 : bulge ? 0.045 : 0.3) * Math.min(1, Math.pow(3200 / n, 0.35));
       this.colour.set([col[0] * k, col[1] * k, col[2] * k], 3 * i);
-      this.size[i] = bulge ? 0.05 : 0.035 + r() * 0.03;
+      this.size[i] = puff ? 0.42 : bulge ? 0.12 : 0.035 + r() * 0.04;
     }
     this.store();
   }

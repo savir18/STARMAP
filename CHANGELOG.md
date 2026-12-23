@@ -2,6 +2,18 @@
 
 ## December 2026
 
+### Tabs, offline, holograms and more languages (#21)
+- **Tabs**: Discover, Learn, Games and Badges, each with its own link, in place of one long Play menu
+- **Take it offline**: download the site in one of three sizes and use it with no internet; stops and starts, checks each file and keeps itself up to date
+- **Hologram**: any object, the sky or the nearby stars laid out for a clear pyramid, a box or a leaning sheet, with a pattern to print and a video to save
+- **VR**: a look-down menu, presets for common boxes and smoother motion on phones; a menu, tours, the Milky Way and a room of stars in headsets
+- **3D objects**: black holes bend light and have glowing discs, better star surfaces, M87* added, pictures of the models on the cards, a calmer galaxy collision
+- **New**: the Moon tonight, your age on other worlds, listen to the sky
+- **Languages**: Bengali, Tamil, Telugu, French, German and Portuguese, and the newer pages in Hindi and Spanish
+- **Badges**: 43, up from 38
+- Title page shortened; unused styles and old planning notes removed; issue forms added
+- Fixed: "Show it in the sky" could sit behind the bar on phones; the calendar could list yesterday; the Moon was called full two days early; the comma in the title was cut off
+
 ### Planets, badges and profiles (#20)
 - **Planetary systems** redrawn: rocky, icy, molten, ocean and banded planets, a glowing star, trails, a "Side by side" view, our own Solar System, planet names explained, and what it would be like to stand there
 - **Badges**: 38, up from 19, in groups, with rare ones; tap one to see how to earn it and how far along you are

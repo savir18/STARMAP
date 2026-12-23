@@ -39,6 +39,11 @@ export const GLYPHS: Record<string, string> = {
   night: '<path d="M19 14.500A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.500z"/><path d="M17 4v4M15 6h4"/>',
   sharer: '<rect x="3" y="6" width="18" height="13" rx="1.5"/><path d="M14 9.500h4v3.500h-4zM6 10h5M6 13h5M6 16h8"/>',
   polyglot: '<path d="M4 4h11v8H9l-3 3v-3H4z"/><path d="M17 9h3v8h-2v3l-3-3H10v-2.5"/>',
+  moon: '<path d="M15.5 4.500a8 8 0 1 0 0 15A9.500 9.500 0 0 1 15.500 4.500z"/><circle cx="9.500" cy="10" r="1.200"/><circle cx="11" cy="15" r="1"/>',
+  listen: '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>',
+  worlds: '<circle cx="8" cy="14" r="5"/><circle cx="17.500" cy="7" r="3"/><path d="M8 11.500V14l1.700 1.300"/>',
+  hologram: '<path d="M4.5 19h15L14.5 13h-5zM9.5 13 6 4.5h12L14.5 13"/><circle cx="12" cy="8" r="1.8"/>',
+  offline: '<path d="M12 4v9M8.5 9.5 12 13l3.5-3.5"/><path d="M4 14a8.5 8.5 0 0 0 16 0M7 20.5h10"/>',
   collector: '<path d="M4 11h16v8H4zM4 11c0-4 2-6 4-6h8c2 0 4 2 4 6"/><path d="M10.5 10h3v4h-3z"/>',
 };
 let drawn = 0;

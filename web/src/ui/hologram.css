@@ -1,0 +1,30 @@
+.holo { position: fixed; inset: 0; z-index: 70; background: #000; color: var(--text); }
+.holo[hidden] { display: none; }
+.holo-out { position: absolute; inset: 0; width: 100%; height: 100%; }
+.holo-ui { position: absolute; top: 0; right: 0; bottom: 0; width: min(340px, 100%); display: flex; flex-direction: column; gap: 14px; padding: max(16px, env(safe-area-inset-top)) 18px 18px; overflow-y: auto; background: rgba(5, 9, 14, .93); border-left: 1px solid var(--line); transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .3s; }
+.holo.on .holo-ui { opacity: 0; transform: translateX(30px); pointer-events: none; }
+.holo.on { cursor: none; }
+.holo header { display: flex; justify-content: space-between; align-items: center; }
+.holo h2 { margin: 0; font: 200 2.2rem/1 "Antonio", "Arial Narrow", sans-serif; text-transform: uppercase; }
+.holo h3 { margin: 10px 0 0; font: 500 .95rem var(--font); }
+.holo-bar { display: grid; gap: 12px; }
+.holo label { display: grid; gap: 6px; font-size: .84rem; color: var(--muted); }
+.holo label span { display: flex; align-items: center; gap: 10px; }
+.holo select { min-height: 42px; padding: 0 10px; background: #0a1219; color: var(--text); border: 1px solid var(--line-strong); border-radius: 3px; font: 400 16px var(--font); color-scheme: dark; }
+.holo input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 28px; }
+.holo output { min-width: 58px; color: var(--text); font-variant-numeric: tabular-nums; }
+.holo .holo-check { display: flex; align-items: center; gap: 10px; min-height: 32px; color: var(--text); }
+.holo .holo-check[hidden] { display: none; }
+.holo-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.holo button:not(.pg-close) { min-height: 42px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 3px; background: none; color: var(--text); font: 500 .88rem var(--font); cursor: pointer; }
+.holo .pg-close { width: 40px; height: 40px; border: 1px solid var(--line-strong); border-radius: 3px; background: none; color: var(--text); }
+.holo button:hover { border-color: var(--accent); }
+.holo-seg button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.holo .primary, .holo button.primary { grid-column: 1 / -1; min-height: 50px; background: var(--accent); border-color: var(--accent); color: #041015; font-size: 1rem; }
+.holo-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.holo-hint { margin: 0; font-size: .82rem; line-height: 1.45; color: var(--muted); }
+.holo-guide { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 6px; font-size: .88rem; line-height: 1.5; }
+.holo-guide[hidden] { display: none; }
+.holo-guide ul, .holo-guide ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.holo-guide p { margin: 0; }
+@media (max-width: 720px) { .holo-ui { top: auto; left: 0; width: 100%; max-height: 62%; border-left: 0; border-top: 1px solid var(--line); padding-bottom: max(16px, env(safe-area-inset-bottom)); } .holo.on .holo-ui { transform: translateY(30px); } }

@@ -41,7 +41,7 @@ for (const [w, h, p] of [[1280, 800, "desktop"], [390, 844, "phone"]]) {
   await page.screenshot({ path: `${out}/${p}-account-1-create.png` });
   await click('#profile-body [type="submit"]'); await wait(300);
   const t = await text("#profile-body");
-  check(`${p}: the profile shows its name, rank and badges`, /star <i>asha<\/i>/i.test(t) && /New stargazer/.test(t) && /2\/38/.test(t) && /Orion/.test(t), t.replace(/\s+/g, " ").slice(0, 200));
+  check(`${p}: the profile shows its name, rank and badges`, /star <i>asha<\/i>/i.test(t) && /New stargazer/.test(t) && /2\/\d+/.test(t) && /Orion/.test(t), t.replace(/\s+/g, " ").slice(0, 200));
   const cloud = await store("fake.cloud.asha");
   check(`${p}: it is saved to the account`, cloud?.profile?.name === "Star <i>Asha</i>" && cloud.profile.emblem === "saturn" && cloud.profile.con === "Ori" && cloud.badges.length === 2, JSON.stringify(cloud));
   await page.screenshot({ path: `${out}/${p}-account-2-profile.png` });
