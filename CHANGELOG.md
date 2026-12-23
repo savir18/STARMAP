@@ -2,6 +2,11 @@
 
 ## December 2026
 
+### Films (#23)
+- **Films page** (`#films`): five films rendered from the Gaia data, to watch in 1080p or download in 4K. The Milky Way meeting Andromeda with 3 million stars, 3.5 million neighbours of the Sun going twice round the galaxy, a flight out of the solar neighbourhood, and two films of the sky in motion
+- The program that makes them is in `pipeline/films`; [docs/films.md](docs/films.md) says what is measured and what is not
+- The README tells you to clone one branch, which skips 1 GB of stars and films
+
 ### Stress tests and what they found (#22)
 - **Stress tests** (`npm run stress`): random tapping, opening everything over and over, broken data files, full or damaged storage, odd input, eight screen sizes in nine languages, and accessibility. They run every Saturday. See [docs/testing.md](docs/testing.md)
 - **User test**: [eight tasks](docs/user-testing.md) to try on five people

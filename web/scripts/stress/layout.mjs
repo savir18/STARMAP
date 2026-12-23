@@ -6,7 +6,7 @@ const SIZES = (process.argv[3] ?? "320x568,360x740,412x915,844x390,768x1024,1024
 const LANGS = (process.argv[2] ?? "en,hi,bn,ta,te,es,fr,de,pt").split(",");
 const SCREENS = [["map", (p) => p.evaluate(() => window.starmap.setView("map"))], ["horizon", (p) => p.evaluate(() => window.starmap.setView("horizon"))], ["3d", (p) => p.evaluate(() => window.starmap.setView("space"))], ["objects", (p) => p.evaluate(() => window.starmap.setView("objects"))],
   ["star card", (p) => p.evaluate(() => { window.starmap.setView("planetarium"); window.starmap.select(window.starmap.search("sirius")[0].index, true); })],
-  ...["discover", "learn", "games", "badges", "moon", "worlds", "listen", "offline", "calendar", "meteors", "birthday", "scale", "satellites", "planets", "news", "hologram", "compare", "con", "light", "maker"].map((g) => [g, (p) => p.evaluate((g) => window.starmap.start(g), g)]),
+  ...["discover", "learn", "games", "badges", "moon", "worlds", "listen", "offline", "calendar", "meteors", "birthday", "scale", "satellites", "planets", "news", "films", "hologram", "compare", "con", "light", "maker"].map((g) => [g, (p) => p.evaluate((g) => window.starmap.start(g), g)]),
   ...[["layers", "#layers-btn"], ["time", "#time-btn"], ["help", "#help-btn"], ["find", "#find"], ["vr", "#vr-open"]].map(([n, q]) => [n, (p) => p.evaluate((q) => document.querySelector(q)?.click(), q)])];
 /** What is wrong with the screen as it stands. */
 const inspect = (page) => page.evaluate((touch) => {

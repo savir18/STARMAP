@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 dependencies = ["requests>=2.31", "pandas>=2.1", "pyarrow>=14", "numpy>=1.26", "scipy>=1.11"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "responses>=0.25"]
+dev = ["pytest>=8", "responses>=0.25", "pillow>=10", "fonttools>=4", "brotli>=1"]
 
 [project.scripts]
 starmap-data = "starmap_data.cli:main"

@@ -1585,7 +1585,7 @@ const pages = new Pages({
     return { dir, mag, rgb };
   },
   goTo: (ra, dec, label) => { togglePanel(playBtn, playPanel, false); if (settings.view === "objects" || settings.view === "space") setView("planetarium"); goTo(ra, dec, 25); showToastText(label); },
-  opened: (p) => earn(p === "news" ? "reader" : p),
+  opened: (p) => { if (p !== "films") earn(p === "news" ? "reader" : p); },
   did: (badge, item) => { if (item === undefined) earn(badge); else count(badge, item); },
   closed: () => { dirty = true; if (hubBack) { const t = hubBack; hubBack = null; openHub(t); } },
 });
@@ -2568,7 +2568,7 @@ function startGame(game: string): void {
   if (game === "point") { void startPointing(); return; }
   if (game === "scale") { openScale(); return; }
   if (game === "depth") { openDepth(); return; }
-  if (game === "satellites" || game === "planets" || game === "news") { openPage(game); return; }
+  if (game === "satellites" || game === "planets" || game === "news" || game === "films") { openPage(game); return; }
   if (game === "teach") { togglePanel(playBtn, teachPanel, true); renderTeach(); return; }
   if (game === "calendar") { togglePanel(playBtn, calPanel, true); renderCalendar($<HTMLElement>("#cal-list"), "all", 40); return; }
   if (game === "hunt") { endQuiz(); startHunt(); return; }

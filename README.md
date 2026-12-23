@@ -35,6 +35,7 @@
 | **Go 3D** | Nearby stars, constellations from the side, every tracked satellite, planets of other stars, 32 famous objects from nebulae to black holes, and one zoom from Earth to the edge of the universe |
 | **Know what's coming** | A space calendar, the Moon's phases, meteor showers, satellite passes over you, rocket launches and space news |
 | **Learn and play** | Guided tours, lessons, quizzes, a daily challenge, 43 badges, and lesson plans with worksheets for teachers |
+| **Watch** | [Five films](docs/films.md) made from the star data, to watch or download in 4K |
 | **Take it further** | Phone VR, VR headsets, [holograms](docs/hologram.md) with a phone and clear plastic, and a download for use with no internet |
 | **Read it in your language** | English, Hindi, Bengali, Tamil, Telugu, Spanish, French, German, Portuguese |
 
@@ -53,7 +54,7 @@ Every feature is described in [docs/features.md](docs/features.md).
 You need Node 22.
 
 ```bash
-git clone https://github.com/savir18/STARMAP.git
+git clone --single-branch https://github.com/savir18/STARMAP.git   # the code only: other branches hold 1 GB of stars and films
 cd STARMAP/web
 npm install
 npm run sample-data   # made-up satellites, planets and news, so those pages work offline
@@ -79,10 +80,10 @@ TypeScript, Vite and hand-written WebGL2, with three.js only on the pages that n
 | Using it | Building it |
 |---|---|
 | [Features](docs/features.md): what everything does and where to find it | [Architecture](docs/architecture.md): how the code is laid out and why |
-| [Hologram](docs/hologram.md): what you need and how to build one | [Development](docs/development.md): commands, deploying, adding a page |
+| [Films](docs/films.md): what they show, how real they are, making your own | [Development](docs/development.md): commands, deploying, adding a page |
 | [User test](docs/user-testing.md): try it on five people in 15 minutes each | [Testing](docs/testing.md): the four layers and what they found |
-| [Changelog](CHANGELOG.md): what changed | [Languages](docs/languages.md): how translation works, adding a language |
-| | [Live data](docs/live-data.md): satellites, exoplanets, news and launches |
+| [Hologram](docs/hologram.md): what you need and how to build one | [Languages](docs/languages.md): how translation works, adding a language |
+| [Changelog](CHANGELOG.md): what changed | [Live data](docs/live-data.md): satellites, exoplanets, news and launches |
 | | [Star data pipeline](docs/data-pipeline.md) and [file format](docs/data-format.md) |
 | | [Accounts](docs/accounts.md): turning on Google sign-in |
 

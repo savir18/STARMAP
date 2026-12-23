@@ -26,6 +26,7 @@ export const CARD_ICONS: Record<string, string> = {
   listen: '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>',
   worlds: '<circle cx="8" cy="14" r="5"/><circle cx="17.500" cy="7" r="3"/><path d="M8 11.500V14l1.700 1.300"/>',
   hologram: '<path d="M4 20h16l-5-6H9zM9 14 5.5 4h13L15 14"/><path d="m12 5 .8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  films: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/><path d="m10.5 9.5 4 2.5-4 2.500z"/>',
   offline: '<path d="M12 3v11M7.5 10 12 14.5 16.5 10M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
   objects: '<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.500v10"/>',
 };
