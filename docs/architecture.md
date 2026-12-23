@@ -5,6 +5,8 @@ A static site: no server of our own. GitHub Actions builds it, adds the data and
 ```mermaid
 flowchart LR
   G[Gaia DR4 archive] -->|pipeline, run by hand| D[site-data branch]
+  D -->|pipeline/films, run by hand| F[films branch]
+  F --> B
   L[CelesTrak · NASA · news · launches] -->|every day| B
   D --> B[GitHub Actions build]
   W[web/ · TypeScript and Vite] --> B
@@ -16,13 +18,14 @@ flowchart LR
 | Folder | What lives there |
 |---|---|
 | `pipeline/starmap_data/` | Python: Gaia pulls, quality rules, Hipparcos fill, export |
+| `pipeline/films/` | The program that renders the [films](films.md) |
 | `web/src/astro/` | Pure maths: coordinates, time, planets, the space calendar. No DOM, no WebGL |
 | `web/src/data/` | Loading star files and tiles, search, famous objects |
 | `web/src/render/` | The hand-written WebGL2 drawing: sky, nearby stars, object models, labels; `depth.ts` is constellations in depth |
 | `web/src/sat/` | Satellites: `catalog.ts` (orbits), `passes.ts` (when you can see one), `scene.ts` (3D), `view.ts` (page) |
 | `web/src/worlds/` | Planetary systems: `data.ts`, `scene.ts`, `view.ts` |
 | `web/src/three/stage.ts` | The 3D stage those two share: camera, controls, star backdrop, labels |
-| `web/src/ui/` | Panels, tabs (`hub.ts`), tours, games, title page, phone VR, headset (`webxr.ts`), hologram, offline, news, teacher mode |
+| `web/src/ui/` | Panels, tabs (`hub.ts`), tours, games, title page, phone VR, headset (`webxr.ts`), hologram, offline, news, films, teacher mode |
 | `web/src/ui/pages.ts` | Opens the full-screen pages, one at a time, each with its own link |
 | `web/src/i18n/` | Languages |
 | `web/src/account/` | Optional Google sign-in: `panel.ts` (what people see), `profile.ts`, `sync.ts`, `progress.ts`, and `account.ts` (the only file that knows Firebase) |

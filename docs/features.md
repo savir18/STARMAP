@@ -65,6 +65,9 @@ Black holes (Sagittarius A*, M87* and Gaia BH3) bend the light of the stars behi
 ### Hologram (`?play=hologram`)
 Any object, the whole sky or the nearby stars, laid out for a clear plastic pyramid, a three-sided box, one leaning sheet, or a see-through display. It gives the sizes to cut, a pattern to print and a video to save. See [hologram.md](hologram.md) for what you need.
 
+### Films (`#films`)
+Five short films made from the star data, to watch or to download in 1080p or 4K, with a plain note under each on how real it is, and links to films by ESA's Gaia team. See [films.md](films.md).
+
 ### Scale of the universe (`?play=scale`)
 Twelve narrated steps from Earth to the observable universe, or a free slider.
 

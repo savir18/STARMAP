@@ -9,7 +9,7 @@ export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export const PHONE = { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
 export const DESKTOP = { width: 1280, height: 800 };
 /** Every place `start()` can open. */
-export const PLACES = ["discover", "learn", "games", "badges", "moon", "worlds", "listen", "offline", "calendar", "meteors", "birthday", "teach", "maker", "depth", "scale", "satellites", "planets", "news", "hologram", "hunt", "con", "compare", "light", "daily", "lessons"];
+export const PLACES = ["discover", "learn", "games", "badges", "moon", "worlds", "listen", "offline", "calendar", "meteors", "birthday", "teach", "maker", "depth", "scale", "satellites", "planets", "news", "films", "hologram", "hunt", "con", "compare", "light", "daily", "lessons"];
 export const VIEWS = ["map", "planetarium", "horizon", "space", "objects"];
 
 export async function launch(extra = []) {

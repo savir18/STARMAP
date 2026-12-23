@@ -1,9 +1,9 @@
-// Full-screen pages that open over the map: Satellites, Planetary systems and Space news. Each one's code
+// Full-screen pages that open over the map: Satellites, Planetary systems, Space news and Films. Each one's code
 // (and three.js) is only downloaded when it is first opened. Every page has its own link (#satellites…).
 import type { Backdrop } from "../three/stage";
 
-export type PageName = "satellites" | "planets" | "news";
-export const PAGES: PageName[] = ["satellites", "planets", "news"];
+export type PageName = "satellites" | "planets" | "news" | "films";
+export const PAGES: PageName[] = ["satellites", "planets", "news", "films"];
 export const pageFromHash = (hash: string): PageName | null => PAGES.find((p) => hash === `#${p}`) ?? null;
 
 export interface PageDeps {
@@ -40,7 +40,7 @@ export class Pages {
     this.focus = document.activeElement;
     const h = this.host;
     h.className = `page open page-${p}`; h.hidden = false; h.tabIndex = -1;
-    h.setAttribute("aria-label", { satellites: "Satellites", planets: "Planetary systems", news: "Space news" }[p]);
+    h.setAttribute("aria-label", { satellites: "Satellites", planets: "Planetary systems", news: "Space news", films: "Films" }[p]);
     h.innerHTML = `<p class="page-wait">Loading…</p>`;
     document.body.classList.add("in-page");
     try { history.replaceState(null, "", `#${p}`); } catch { /* some hosts do not allow it */ }
@@ -48,6 +48,7 @@ export class Pages {
     try {
       const make = p === "satellites" ? await import("../sat/view").then((m) => () => m.openSatellites(h, { ...base, textures: "./earth", backdrop: d.backdrop(), did: d.did }))
         : p === "planets" ? await import("../worlds/view").then((m) => () => m.openWorlds(h, { ...base, did: d.did, backdrop: d.backdrop(), goTo: (ra, dec, l) => { this.handle?.close(); d.goTo(ra, dec, l); } }))
+        : p === "films" ? await import("./films").then((m) => () => m.openFilms(h, base))
         : await import("./news").then((m) => () => m.openNews(h, base));
       if (this.current !== p) return; // closed while it was loading
       h.innerHTML = "";
