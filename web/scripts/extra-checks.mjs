@@ -94,5 +94,23 @@ export async function checkExtras(page, { check, wait, out, prefix }) {
   await page.evaluate(() => window.starmap.setView("objects")); await wait(1200);
   const t = await page.evaluate(async () => { const l = [...document.querySelectorAll("img[src*='thumbs/']")]; await Promise.all(l.map((i) => { i.loading = "eager"; return i.decode().catch(() => {}); })); return [l.length, l.filter((i) => i.naturalWidth > 0).length]; });
   check(`${prefix}: every famous object has its picture`, t[0] >= 30 && t[0] === t[1], t.join(" of "));
-  await page.evaluate(() => window.starmap.setView("planetarium"));
+
+  // ---------------------------------------------------------------- 4K
+  // saved pictures are caught here instead of being downloaded
+  await page.evaluate(() => { window.saved = []; const was = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download && this.href.startsWith("blob:")) { const i = new Image(); i.src = this.href; window.saved.push(i.decode().then(() => [this.download, i.naturalWidth, i.naturalHeight])); } else was.call(this); }; });
+  const last = () => page.evaluate(async () => (await window.saved.at(-1)) ?? null), until = async (f) => { for (let i = 0; i < 240; i++) { const r = await f(); if (r) return r; await wait(250); } return null; };
+  await page.evaluate(() => [...document.querySelectorAll('[data-id="vega"]')].at(-1).click()); await wait(1500);
+  check(`${prefix}: 4K: an object offers its picture and video`, await page.$$eval(".ov-uhd a", (l) => l.length >= 1 && l.every((a) => /-4k\.(jpg|mp4)$/.test(a.href))));
+  await page.click('.ov-uhd [data-act="shot"]');
+  let got = await until(last); check(`${prefix}: 4K: this view of an object is saved at 3840 × 2160`, got?.[1] === 3840 && got[2] === 2160, JSON.stringify(got));
+  await until(async () => /Saved/.test(await text(".ov-uhd p")));
+  await page.evaluate(() => { window.saved = []; document.querySelector('[data-act="back"]').click(); window.starmap.setView("planetarium"); }); await wait(500);
+  const before = await page.evaluate(() => document.querySelector("#gl").width);
+  await page.evaluate(() => document.querySelector('#layers [data-toggle="uhd"]').click()); await wait(300);
+  const big = await page.evaluate(() => { const c = document.querySelector("#gl"); return Math.max(c.width, c.height); });
+  check(`${prefix}: 4K: quality draws at 3840 pixels`, big >= Math.min(3840, 4 * page.viewport().height), String(big));
+  await page.evaluate(() => document.querySelector("#sky-shot").click());
+  got = await until(last); check(`${prefix}: 4K: the sky is saved`, got && Math.max(got[1], got[2]) === 3840 && Math.min(got[1], got[2]) === 2160, JSON.stringify(got));
+  await page.evaluate(() => document.querySelector('#layers [data-toggle="uhd"]').click()); await wait(300);
+  check(`${prefix}: 4K: and back to automatic`, (await page.evaluate(() => document.querySelector("#gl").width)) === before);
 }
