@@ -46,7 +46,7 @@ Every feature is described in [docs/features.md](docs/features.md).
 |---|---|
 | ![Satellites around Earth](docs/images/satellites.webp) | ![TRAPPIST-1](docs/images/planetary-systems.webp) |
 | **Constellations in depth** | **Hologram mode** |
-| ![Orion from the side](docs/images/constellation-depth.webp) | ![Four views of the sky around a clear pyramid](docs/images/hologram.webp) |
+| ![Orion with the distance of each star](docs/images/constellation-depth.webp) | ![Four views of the sky around a clear pyramid](docs/images/hologram.webp) |
 
 ## Run it
 
