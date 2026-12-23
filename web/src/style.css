@@ -1005,7 +1005,8 @@ body.red .badge-say { background: #160000; }
 .meteorbar[hidden] { display: none; }
 .meteorbar button { min-height: 34px; padding: 0 12px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); border-radius: 3px; font: inherit; }
 .makercard { bottom: 22px; }
-.makercard .card-actions { flex-wrap: wrap; }
+.makercard .card-actions { flex-wrap: wrap; gap: 6px; }
+.makercard .card-actions button { padding: 0 12px; }
 .makercard p { font-size: .86rem; color: var(--muted); margin: 6px 0 8px; }
 .makercard input { width: 100%; min-height: 38px; padding: 0 10px; margin-bottom: 8px; background: rgba(255, 255, 255, .04); color: var(--text); border: 1px solid var(--line-strong); border-radius: 3px; font: inherit; }
 body.making #gl, body.making #overlay { cursor: crosshair; }

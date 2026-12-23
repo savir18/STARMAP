@@ -33,7 +33,7 @@ import { spectralClass, starFacts } from "./data/query";
 import { temperatureFromBpRp } from "./ui/format";
 import { MAX_YEARS, TimeTravel } from "./astro/timetravel";
 import { parseDso, type DeepSky } from "./data/dso";
-import { bayerKey, bayerOf, constellationSpan, fold, gaiaIdFromQuery, gaiaIdPosition, parseDeepSky, searchConstellations, searchDeepSky, type Constellation } from "./data/find";
+import { bayerKey, bayerOf, constellationSpan, fold, gaiaIdFromQuery, gaiaIdPosition, parseDeepSky, prepareDeepSky, searchConstellations, searchDeepSky, type Constellation } from "./data/find";
 import { Glide, Slew, prefersReducedMotion } from "./render/motion";
 import { drawHR } from "./ui/learn";
 import { LESSONS, TOURS, TourPlayer, type Check, type Tour } from "./ui/tour";
@@ -1302,7 +1302,7 @@ let deepSky: DeepSky[] = [];
 let deepSkyLoad: Promise<void> | null = null;
 function ensureDeepSky(): Promise<void> {
   deepSkyLoad ??= fetch(`${DATA}/deepsky.json`).then((r) => (r.ok ? r.json() : null))
-    .then((j) => { deepSky = parseDeepSky(j); if (searchBox.value.trim()) showResults(); })
+    .then((j) => prepareDeepSky(parseDeepSky(j))).then((l) => { deepSky = l; if (searchBox.value.trim()) showResults(); })
     .catch(() => { deepSkyLoad = null; });
   return deepSkyLoad;
 }

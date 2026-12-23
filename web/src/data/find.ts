@@ -113,6 +113,12 @@ function keysOf(d: DeepSky) {
   return k;
 }
 
+/** Works out the search words of a long list a little at a time, so that the first letters typed don't wait for it. */
+export async function prepareDeepSky(list: DeepSky[], breath: () => Promise<void> = () => new Promise((r) => setTimeout(r))): Promise<DeepSky[]> {
+  for (let i = 0; i < list.length; i++) { keysOf(list[i]); if (i % 500 === 499) await breath(); }
+  return list;
+}
+
 /** Messier and NGC/IC objects by number ("m13", "ngc 5139", "ic434", "c 41") or by name or alias. */
 export function searchDeepSky(q: string, lists: DeepSky[][], limit = 6): DsoHit[] {
   const t = fold(q), tq = squash(q);
