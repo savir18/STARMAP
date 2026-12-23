@@ -1,5 +1,6 @@
 // Listen to the sky: a line sweeps over the stars in view and each one it meets plays a note. Colour sets the pitch
 // (blue high, red low), brightness the loudness. Made in the browser, with no sound files.
+import { pixelRatio } from "../render/quality";
 export interface Note { x: number; y: number; at: number; hz: number; loud: number; colour: string }
 export interface SkyStar { x: number; y: number; mag: number; bpRp: number; colour: string }
 /** Two and a half octaves of a five-note scale, low to high: any of them sound well together. */
@@ -35,7 +36,7 @@ export function play(notes: Note[], canvas: HTMLCanvasElement, seconds: number, 
   let raf = 0, ended = false;
   const stop = () => { if (ended) return; ended = true; cancelAnimationFrame(raf); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); void audio?.close().catch(() => {}); done(); };
   const draw = () => {
-    const t = (performance.now() - t0) / 1000, dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    const t = (performance.now() - t0) / 1000, dpr = pixelRatio(), W = innerWidth, H = innerHeight;
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     if (t < seconds) { const x = (t / seconds) * W, g = ctx.createLinearGradient(x - 60, 0, x, 0); g.addColorStop(0, "rgba(63,208,224,0)"); g.addColorStop(1, "rgba(63,208,224,.22)"); ctx.fillStyle = g; ctx.fillRect(x - 60, 0, 60, H); ctx.fillStyle = "rgba(160,235,245,.8)"; ctx.fillRect(x, 0, 1, H); }

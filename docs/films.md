@@ -1,8 +1,8 @@
-# Films
+# Films and 4K
 
-Five short films made from the star data, on the site at [`#films`](https://savir18.github.io/STARMAP/#films). Watch them there, or download them in 1080p or 4K (3840 × 2160, 30 frames a second, H.264, no sound).
+Five films made from the star data, three tour films, and every 3D object as a 4K picture and video, on the site at [`#films`](https://savir18.github.io/STARMAP/#films). Watch the films there in 1080p, or download anything in 4K (3840 × 2160, 30 frames a second, H.264, no sound).
 
-You may share and use them. Keep the credit: **Starloom, data ESA/Gaia/DPAC**.
+You may share and use all of it. Keep the credit: **Starloom, data ESA/Gaia/DPAC**.
 
 ## What each one shows
 
@@ -16,6 +16,27 @@ You may share and use them. Keep the credit: **Starloom, data ESA/Gaia/DPAC**.
 
 Colours are the stars' own, from Gaia, a little stronger than life. In *Twice around the galaxy* they show where a star starts instead: orange nearer the galaxy's centre than the Sun, blue farther out.
 
+## The tours and the objects
+
+**Tour films** (Highlights of the sky, Our stellar neighbourhood, The life of a star) are the site's own tours. The sky is the site's, drawn at 4K from all 7.3 million stars; at each stop the film cuts to the 3D model of what it is about.
+
+**Objects.** All 34 have a 4K picture and all but the supernova a video of one full turn. They are models, not photographs, and say so in the corner.
+
+| Which | Drawn by |
+|---|---|
+| Galaxies (3 million stars each, with dust that dims what lies behind it) and globular clusters | `pipeline/films/galaxies.py` |
+| Nebulae and Eta Carinae (gas and dust in a cube of 262 million cells) | `pipeline/films/nebulae.py`, `gas.c` |
+| Everything else | The site's own models, filmed by `web/scripts/uhd.mjs` |
+
+The first two have far more in them than the live models can: a browser has a sixtieth of a second for a picture, these have a second or more. They keep the same shapes, tilts and colours.
+
+## 4K on the site itself
+
+- **Layers → 4K quality** draws at least 3840 pixels along the longer side of the window, whatever the screen, and asks Wikipedia for photos up to that size. Off by default, because a phone or an old laptop may slow down. `web/src/render/quality.ts` decides.
+- **Layers → Save this view as a 4K picture** draws the sky as you see it at 3840 × 2160 (upright on a phone).
+- **Save this view in 4K** beside an object does the same for the model, from the side you turned it to, with finer gas and dust than the live view.
+- **Make a 4K video** films the supernova on your own device, frame by frame, with WebCodecs. If the device cannot encode 4K it makes the largest video it can and says so.
+
 ## Making them again
 
 ```bash
@@ -25,11 +46,21 @@ python films.py /tmp/site-data /tmp/films                      # everything: abo
 python films.py /tmp/site-data /tmp/films orbits --still 20    # one picture of one film, to try a change
 ```
 
+```bash
+python galaxies.py /tmp/objects && python nebulae.py /tmp/objects          # about 2 hours
+cd ../../web && npm run build && npx vite preview --port 4173 &
+node scripts/uhd.mjs /tmp/objects                                           # the other objects, about 1.5 hours
+node scripts/tour-film.mjs /tmp/sky                                         # the sky of the tours
+cd ../pipeline/films && python tours.py /tmp/sky /tmp/objects /tmp/films    # the finished tours
+```
+
+Run one at a time: each can take 3 GB of memory. `--still 0` in place of a video gives the picture. For the tours, put the full star data into the build first, as the website build does.
+
 You need gcc, ffmpeg and Python with numpy, Pillow, OpenCV, fonttools and brotli, and `npm install` run once in `web/` (the lettering uses the site's fonts). `draw.c` moves the stars and adds up their light; `films.py` holds the camera moves, the timing and the words. `pipeline/tests/test_films.py` checks the sums: directions, speeds, one lap of the galaxy in 215 million years, and the shape of the sky map.
 
 ## Where the files live
 
-- The branch **`films`** holds the videos: `web/` (1080p) and `4k/`. It shares no history with the code.
+- The branch **`films`** holds the videos: `web/` (1080p films), `4k/` (4K films), `objects/` (4K videos of the objects) and `pictures/`. It shares no history with the code.
 - The website build copies `web/` into the site. The 4K files are too big for GitHub Pages, so their buttons fetch them from the branch.
 - GitHub takes files up to 100 MB. A new film has to stay under that.
-- To add one: write a class in `films.py`, render it, put the files on the `films` branch, a poster in `web/public/films/`, and an entry in `web/src/ui/films.ts`.
+- To add one: write a class in `films.py`, render it, put the files on the `films` branch, a poster in `web/public/films/`, and an entry in `web/src/ui/films.ts`. For an object, add its size to `web/src/data/uhd-files.ts`.

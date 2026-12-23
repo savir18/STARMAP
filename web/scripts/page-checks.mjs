@@ -119,11 +119,12 @@ export async function checkPages(page, { check, wait, out, prefix, url }) {
   await wait(600);
   check(`${prefix}: films: every one has its picture and two downloads`, await page.$$eval(".fm article", async (l) => {
     const seen = await Promise.all(l.map((a) => { const i = new Image(); i.src = a.querySelector("video").poster; return i.decode().then(() => i.naturalWidth > 900, () => false); }));
-    return l.length === 5 && seen.every(Boolean) && l.every((a) => { const [big, small] = a.querySelectorAll(".fm-get a"); return /^https:.*-4k\.mp4$/.test(big.href) && /-1080p\.mp4$/.test(small.href) && small.hasAttribute("download"); });
+    return l.length === 8 && seen.every(Boolean) && l.every((a) => { const [big, small] = a.querySelectorAll(".fm-get a"); return /^https:.*-4k\.mp4$/.test(big.href) && /-1080p\.mp4$/.test(small.href) && small.hasAttribute("download"); });
   }));
+  check(`${prefix}: films: every object in 4K`, await page.$$eval(".fm-things li", async (l) => (await Promise.all(l.map((e) => { const i = new Image(); i.src = e.querySelector("img").src; return i.decode().then(() => i.naturalWidth >= 640 && /-4k\.jpg$/.test(e.querySelector("a").href), () => false); }))).filter(Boolean).length) === 34);
   check(`${prefix}: films: nothing wider than the screen`, await page.$eval(".fm", (e) => e.scrollWidth <= e.clientWidth + 1));
   // the films themselves are only there on the live site, or when copied into dist/films
-  const film = await page.evaluate(async () => { const v = document.querySelector('[data-film="orbits"] video'); v.muted = true; await v.play().catch(() => {}); for (let i = 0; i < 40 && v.currentTime < 0.2 && !v.error; i++) await new Promise((r) => setTimeout(r, 250)); return { t: v.currentTime, wide: v.videoWidth, said: !v.closest("article").querySelector(".fm-bad").hidden }; });
+  const film = await page.evaluate(async () => { const v = document.querySelector('[data-film="orbits"] video'); v.muted = true; v.parentElement.querySelector(".fm-play").click(); for (let i = 0; i < 40 && v.currentTime < 0.2 && !v.error; i++) await new Promise((r) => setTimeout(r, 250)); return { t: v.currentTime, wide: v.videoWidth, said: !v.closest("article").querySelector(".fm-bad").hidden }; });
   check(`${prefix}: films: one plays, or says why not`, (film.t > 0.1 && film.wide === 1920) || film.said, JSON.stringify(film));
   await shot("27-films");
   await click("[data-close]"); await wait(150);

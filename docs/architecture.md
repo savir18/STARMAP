@@ -18,7 +18,7 @@ flowchart LR
 | Folder | What lives there |
 |---|---|
 | `pipeline/starmap_data/` | Python: Gaia pulls, quality rules, Hipparcos fill, export |
-| `pipeline/films/` | The program that renders the [films](films.md) |
+| `pipeline/films/` | The programs that render the [films](films.md), galaxies and nebulae in 4K |
 | `web/src/astro/` | Pure maths: coordinates, time, planets, the space calendar. No DOM, no WebGL |
 | `web/src/data/` | Loading star files and tiles, search, famous objects |
 | `web/src/render/` | The hand-written WebGL2 drawing: sky, nearby stars, object models, labels; `depth.ts` is constellations in depth |

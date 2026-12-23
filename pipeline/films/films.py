@@ -300,11 +300,11 @@ class Flight:
         for ly in (100, 1000, 3000, 10000):
             R = ly / LY; wide = R / r * c.focal / c.k; k = (1 - smooth(wide, 1500, 2600)) * smooth(wide, 90, 190) * fade(t, self.length)
             if k > 0.01:
-                c.curve(np.stack([R * np.cos(ring), R * np.sin(ring), 0 * ring], 1), alpha=0.45 * k)
+                c.curve(np.stack([R * np.cos(ring), R * np.sin(ring), 0 * ring], 1), alpha=0.75 * k, width=3)
                 side = np.cross((0, 0, 1), eye); side = side / np.linalg.norm(side) * R; x, y, _ = c.at(side)
-                c.text(x / c.k + 14, y / c.k, f"{ly:,} light-years", 34, "mono", (120, 215, 226), 0.9 * k)
+                c.text(x / c.k + 14, y / c.k, f"{ly:,} light-years", 40, "mono", (150, 235, 245), k)
         x, y, _ = c.at((0, 0, 0)); k = smooth(t, 6, 9) * fade(t, self.length)
-        c.text(x / c.k, y / c.k - 34, "The Sun", 36, "mono", (255, 200, 110), k, "ms"); c.text(x / c.k, y / c.k, "+", 40, "mono", (255, 200, 110), k, "mm")
+        c.text(x / c.k, y / c.k - 34, "The Sun", 42, "mono", (255, 214, 130), k, "ms"); c.text(x / c.k, y / c.k, "+", 40, "mono", (255, 200, 110), k, "mm")
         far = r * LY
         captions(c, t, self.length, self.title, self.under, f"{far:,.0f} light-years from the Sun" if far < 1000 else f"{round(far, -2):,.0f} light-years from the Sun", "Only stars brighter than magnitude 13 are here, so the crowd thins out with distance")
         return out
@@ -489,8 +489,10 @@ FILMS = {"drift": Drift, "trails": Trails, "flight": Flight, "orbits": Orbits, "
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("data", type=Path); a.add_argument("out", type=Path); a.add_argument("films", nargs="*", default=list(FILMS))
-    a.add_argument("--still", type=float, nargs="*"); a.add_argument("--width", type=int, default=3840)
+    a.add_argument("--still", type=float, nargs="*"); a.add_argument("--width", type=int, default=3840); a.add_argument("--plain", action="store_true", help="no title or captions, for the pictures on the website")
     o = a.parse_args(); w, h = o.width, o.width * 9 // 16 // 8 * 8 if o.width != 3840 else 2160
+    if o.plain:
+        globals()["captions"] = lambda *_: None
     lib, stars = library(), phase_space(read_stars(o.data)); o.out.mkdir(parents=True, exist_ok=True)
     for name in o.films:
         film = FILMS[name](lib, stars, w, h)
@@ -502,7 +504,7 @@ def main():
         x264 = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-profile:v", "high", "-movflags", "+faststart", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(FPS), "-i", "-",
                "-filter_complex", "[0]split[a][b];[a]scale=out_color_matrix=bt709[big];[b]scale=1920:1080:flags=area:out_color_matrix=bt709[small]",
-               "-map", "[big]", *x264, "-preset", "medium", "-crf", "20", "-maxrate", "17M", "-bufsize", "34M", str(o.out / f"{name}-4k.mp4"),
+               "-map", "[big]", *x264, "-x264-params", "rc-lookahead=20", "-threads", "3", "-preset", "medium", "-crf", "20", "-maxrate", "17M", "-bufsize", "34M", str(o.out / f"{name}-4k.mp4"),
                "-map", "[small]", *x264, "-preset", "medium", "-crf", "21", "-maxrate", "5M", "-bufsize", "10M", str(o.out / f"{name}-1080p.mp4")]
         pipe = subprocess.Popen(cmd, stdin=subprocess.PIPE)
         for i in range(n):

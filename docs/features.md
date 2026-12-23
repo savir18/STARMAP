@@ -66,7 +66,9 @@ Black holes (Sagittarius A*, M87* and Gaia BH3) bend the light of the stars behi
 Any object, the whole sky or the nearby stars, laid out for a clear plastic pyramid, a three-sided box, one leaning sheet, or a see-through display. It gives the sizes to cut, a pattern to print and a video to save. See [hologram.md](hologram.md) for what you need.
 
 ### Films (`#films`)
-Five short films made from the star data, to watch or to download in 1080p or 4K, with a plain note under each on how real it is, and links to films by ESA's Gaia team. See [films.md](films.md).
+Five simulations and three tours as films, to watch or to download in 1080p or 4K, and every 3D object as a 4K picture and video. The simulations have a plain note on how real they are. There are links to films by ESA's Gaia team too.
+
+**4K quality** (in Layers) draws everything on the site at 3840 pixels or more. Any view of the sky or of an object can be saved as a 4K picture. See [films.md](films.md).
 
 ### Scale of the universe (`?play=scale`)
 Twelve narrated steps from Earth to the observable universe, or a free slider.
