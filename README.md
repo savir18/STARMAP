@@ -49,6 +49,12 @@ Every feature is described in [docs/features.md](docs/features.md).
 | **Constellations in depth** | **Hologram mode** |
 | ![Orion with the distance of each star](docs/images/constellation-depth.webp) | ![Four views of the sky around a clear pyramid](docs/images/hologram.webp) |
 
+## In 4K
+
+![Andromeda, the Crab Nebula, the Eagle Nebula, the Whirlpool, the Orion Nebula, the Sombrero, the Ring Nebula, Eta Carinae and the black hole M87*](docs/images/gallery-4k.webp)
+
+*Models drawn from code, not photographs. Every object has a 4K picture and nearly all have a 4K video. [Watch and download them](https://savir18.github.io/STARMAP/#films), or read [how they are made](docs/films.md).*
+
 ## Run it
 
 You need Node 22.
