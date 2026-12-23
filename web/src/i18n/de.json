@@ -45,7 +45,7 @@
  "stars, clusters, nebulae and galaxies": "Sterne, Sternhaufen, Nebel und Galaxien",
  "Look from two places. Measure the shift.": "Von zwei Orten schauen. Die Verschiebung messen.",
  "Hold a finger up and close one eye, then the other: the finger jumps against the background. Gaia does the same with stars, looking at each one from opposite sides of Earth's orbit, six months apart.": "Halte einen Finger hoch und schließ erst das eine, dann das andere Auge: Der Finger springt vor dem Hintergrund. Gaia macht dasselbe mit Sternen und schaut im Abstand von sechs Monaten von beiden Seiten der Erdbahn.",
- "Sky map": "Himmelskarte",
+ "Sky map": "Karte",
  "The whole sky on one page, with constellations, the Milky Way and every star Gaia measured down to magnitude 13.": "Der ganze Himmel auf einer Seite, mit Sternbildern, Milchstraße und jedem Stern, den Gaia bis Größenklasse 13 vermessen hat.",
  "Your own horizon, for your place and time, with what's worth looking at after dark.": "Dein eigener Horizont, für deinen Ort und deine Zeit, mit allem, was sich nach Einbruch der Dunkelheit lohnt.",
  "3D neighbourhood": "3D-Nachbarschaft",
@@ -714,5 +714,6 @@
  "Treasure chest": "Schatztruhe",
  "Earn 25 other badges": "Hol dir 25 weitere Abzeichen",
  "Sky": "Himmel",
- "Black hole": "Schwarzes Loch"
+ "Black hole": "Schwarzes Loch",
+ "did you mean this?": "Meintest du das?"
 }

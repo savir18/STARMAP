@@ -117,7 +117,7 @@
  "Now": "இப்போது",
  "Tonight 9 pm": "இன்றிரவு 9 மணி",
  "Loading stars…": "விண்மீன்கள் வருகின்றன…",
- "Games": "விளையாட்டுகள்",
+ "Games": "ஆட்டங்கள்",
  "Five questions, new every day": "ஐந்து கேள்விகள், தினமும் புதிது",
  "Find the named star on the map": "பெயர் சொன்ன விண்மீனை வரைபடத்தில் கண்டுபிடியுங்கள்",
  "Name the shape the map flies to": "வரைபடம் பறந்து செல்லும் வடிவத்தின் பெயர் சொல்லுங்கள்",
@@ -714,5 +714,6 @@
  "Treasure chest": "புதையல் பெட்டி",
  "Earn 25 other badges": "மேலும் 25 பதக்கங்கள் பெறுங்கள்",
  "Sky": "வானம்",
- "Black hole": "கருந்துளை"
+ "Black hole": "கருந்துளை",
+ "did you mean this?": "இதைத் தேடினீர்களா?"
 }

@@ -270,9 +270,12 @@ ${Math.abs(age) > 14 ? `<p class="sat-note">This orbit was measured ${Math.round
     host.classList.add("ready");
   }
 
+  // the host outlives this page, so whatever watches it must be let go: it would keep the whole scene in memory
+  const resized = new ResizeObserver(() => { if (!closed) frameUp(); });
   function close(): void {
     if (closed) return;
     closed = true;
+    resized.disconnect();
     removeEventListener("keydown", onKey, true);
     host.removeEventListener("click", onClick);
     scene?.dispose();
@@ -286,7 +289,7 @@ ${Math.abs(age) > 14 ? `<p class="sat-note">This orbit was measured ${Math.round
     scene = new SatScene(cv, host, q(".sat-tags"), o.textures, phone);
     if (o.backdrop) scene.stage.setBackdrop(o.backdrop);
     frameUp(true);
-    new ResizeObserver(() => { if (!closed) frameUp(); }).observe(host);
+    resized.observe(host);
     scene.startOver(o.place().lat, o.place().lon);
     home = scene.tag(o.place().name, toScene(1, 0, 0), "sat-tag home", 0.999);
     scene.onTime = clock;
