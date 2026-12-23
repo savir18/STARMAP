@@ -66,28 +66,38 @@ static void field(int kind, float x, float y, float z, float *e) { /* e: light r
   }
 }
 
-typedef struct { int id, n, kind, w, h; uint8_t *g; const float *m; float dist, focal, *out; } J;
+typedef float f4 __attribute__((vector_size(16))); typedef float f8 __attribute__((vector_size(32))); typedef int32_t i8 __attribute__((vector_size(32))); typedef uint8_t b8 __attribute__((vector_size(8)));
+static inline f8 pair(uint64_t x) { return __builtin_convertvector((b8)x, f8); }
+typedef struct { int id, n, kind, w, h, *next; uint8_t *g; const float *m; float dist, focal, *out; } J;
 static void *fill_job(void *p) { J *j = p; int n = j->n; float s = 2 * HALF / n;
   for (int k = 0; k < n; k++) if (k % TH == j->id) for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
     float e[4], X = (x + .5f) * s - HALF, Y = (y + .5f) * s - HALF, Z = (k + .5f) * s - HALF; uint8_t *o = j->g + 4 * (((size_t)k * n + y) * n + x);
     if (X * X + Y * Y + Z * Z > HALF * HALF) { memset(o, 0, 4); continue; } field(j->kind, X, Y, Z, e);
     float fade = ss(HALF, HALF * .86f, sqrtf(X * X + Y * Y + Z * Z)); for (int c = 0; c < 3; c++) o[c] = (uint8_t)clampf(sqrtf(e[c] * fade / 8) * 255 + .5f, 0, 255); o[3] = (uint8_t)clampf(sqrtf(e[3] * fade / 32) * 255 + .5f, 0, 255); }
   return 0; }
-static float lut[256][2];
-/* m: 3×3 turn from camera axes (forward, left, up) to the cube, then the eye in the cube */
-static void *march_job(void *p) { J *j = p; int n = j->n, w = j->w, h = j->h; float s = n / (2 * HALF); const float *m = j->m;
-  for (int y = 0; y < h; y++) if (y % TH == j->id) for (int x = 0; x < w; x++) {
+static float light_unit, dust_unit; /* what one step of a cell's byte, squared, stands for */
+static inline float fade(float x) { return 1 / (1 + x * (1 + x * (.5f + x * (.16666667f + x * (.04166667f + x * .0083f))))); } /* e to the minus x */
+/* m: 3×3 turn from camera axes (forward, left, up) to the cube, then the eye in the cube.
+ * The picture is walked in tiles, so that neighbouring lines of sight find their cells still in the processor's cache. */
+#define TILE 16
+#define RIM (HALF * .995f) /* the last cells are empty, and stopping short of them means never reading past the cube */
+static void *march_job(void *p) { J *j = p; const int n = j->n, w = j->w, h = j->h; const float s = n / (2 * HALF), *m = j->m; const size_t R = 4 * (size_t)n, P = R * n; int tile;
+  const int across = (w + TILE - 1) / TILE, down = (h + TILE - 1) / TILE;
+  while ((tile = __atomic_fetch_add(j->next, 1, __ATOMIC_RELAXED)) < across * down) for (int y = tile / across * TILE; y < h && y < (tile / across + 1) * TILE; y++) for (int x = tile % across * TILE; x < w && x < (tile % across + 1) * TILE; x++) {
     float *o = j->out + 4 * ((size_t)y * w + x), a = (w * .5f - x - .5f) / j->focal, b = (h * .5f - y - .5f) / j->focal, dx = m[0] + a * m[3] + b * m[6], dy = m[1] + a * m[4] + b * m[7], dz = m[2] + a * m[5] + b * m[8], l = 1 / sqrtf(dx * dx + dy * dy + dz * dz); dx *= l; dy *= l; dz *= l;
-    float ex = m[9], ey = m[10], ez = m[11], B = dx * ex + dy * ey + dz * ez, C = ex * ex + ey * ey + ez * ez - HALF * HALF, D = B * B - C; o[0] = o[1] = o[2] = 0; o[3] = 1; if (D <= 0) continue; D = sqrtf(D);
-    float t = -B - D, t1 = -B + D, st = 1.7f / s, T = 1, col[3] = { 0, 0, 0 }; if (t < 0) t = 0; t += st * hash(x, y, 7);
-    for (; t < t1 && T > .01f; t += st) {
-      float X = (ex + dx * t + HALF) * s - .5f, Y = (ey + dy * t + HALF) * s - .5f, Z = (ez + dz * t + HALF) * s - .5f; int i = (int)X, q = (int)Y, k = (int)Z; if (i < 0 || q < 0 || k < 0 || i >= n - 1 || q >= n - 1 || k >= n - 1) continue;
-      float u = X - i, v = Y - q, f = Z - k; const uint8_t *g = j->g + 4 * (((size_t)k * n + q) * n + i); size_t R = 4 * (size_t)n, P = R * n; if (!(*(const uint32_t *)g | *(const uint32_t *)(g + P + R + 4) | *(const uint32_t *)(g + P) | *(const uint32_t *)(g + R))) continue;
-      float W[8] = { (1 - u) * (1 - v) * (1 - f), u * (1 - v) * (1 - f), (1 - u) * v * (1 - f), u * v * (1 - f), (1 - u) * (1 - v) * f, u * (1 - v) * f, (1 - u) * v * f, u * v * f }; const uint8_t *c[8] = { g, g + 4, g + R, g + R + 4, g + P, g + P + 4, g + P + R, g + P + R + 4 }; float e[4] = { 0, 0, 0, 0 };
-      for (int z = 0; z < 8; z++) for (int q2 = 0; q2 < 4; q2++) e[q2] += W[z] * c[z][q2];
-      for (int z = 0; z < 3; z++) col[z] += T * e[z] * e[z] * lut[0][0] * st; T *= expf(-e[3] * e[3] * lut[0][1] * st * 2.2f); }
-    o[0] = col[0]; o[1] = col[1]; o[2] = col[2]; o[3] = T; }
+    float ex = m[9], ey = m[10], ez = m[11], B = dx * ex + dy * ey + dz * ez, C = ex * ex + ey * ey + ez * ez - RIM * RIM, D = B * B - C; o[0] = o[1] = o[2] = 0; o[3] = 1; if (D <= 0) continue; D = sqrtf(D);
+    float t = -B - D, t1 = -B + D, st = 1.7f / s, T = 1; if (t < 0) t = 0; t += st * hash(x, y, 7);
+    f4 col = { 0, 0, 0, 0 }; const float thin = dust_unit * st * 2.2f, X0 = (ex + HALF) * s - .5f, Y0 = (ey + HALF) * s - .5f, Z0 = (ez + HALF) * s - .5f, sx = dx * s, sy = dy * s, sz = dz * s;
+    for (; t < t1 && T > .01f; t += 8 * st) { /* eight steps at a time */
+      const f8 at = t + st * (f8){ 0, 1, 2, 3, 4, 5, 6, 7 }, X = X0 + sx * at, Y = Y0 + sy * at, Z = Z0 + sz * at; const i8 i = __builtin_convertvector(X, i8), q = __builtin_convertvector(Y, i8), k = __builtin_convertvector(Z, i8), cell = (k * n + q) * n + i;
+      const f8 u = X - __builtin_convertvector(i, f8), v = Y - __builtin_convertvector(q, f8), f = Z - __builtin_convertvector(k, f8); const int steps = (int)fminf(8, ceilf((t1 - t) / st));
+      for (int z = 0; z < steps; z++) {
+        const uint8_t *g = j->g + 4 * (size_t)cell[z]; uint64_t A, E, F, G; memcpy(&A, g, 8); memcpy(&E, g + R, 8); memcpy(&F, g + P, 8); memcpy(&G, g + P + R, 8); if (!(A | E | F | G)) continue;
+        f8 c0 = pair(A), c1 = pair(E), c2 = pair(F), c3 = pair(G); c0 += (c1 - c0) * v[z]; c2 += (c3 - c2) * v[z]; c0 += (c2 - c0) * f[z]; /* two cells side by side, four numbers each */
+        f4 near = __builtin_shufflevector(c0, c0, 0, 1, 2, 3), far = __builtin_shufflevector(c0, c0, 4, 5, 6, 7), e = near + (far - near) * u[z]; e *= e; col += e * T; T *= fade(e[3] * thin); } }
+    for (int z = 0; z < 3; z++) o[z] = col[z] * light_unit * st;
+    o[3] = T; }
   return 0; }
 static void go(J t, void *(*f)(void *)) { pthread_t h[TH]; J a[TH]; for (int i = 0; i < TH; i++) { a[i] = t; a[i].id = i; pthread_create(&h[i], 0, f, &a[i]); } for (int i = 0; i < TH; i++) pthread_join(h[i], 0); }
 void gas_fill(uint8_t *g, int n, int kind) { J t = { .n = n, .kind = kind, .g = g }; go(t, fill_job); }
-void gas_march(const uint8_t *g, int n, const float *m, float focal, int w, int h, float *out) { lut[0][0] = 8.f / 65025; lut[0][1] = 32.f / 65025; J t = { .n = n, .g = (uint8_t *)g, .m = m, .focal = focal, .w = w, .h = h, .out = out }; go(t, march_job); }
+void gas_march(const uint8_t *g, int n, const float *m, float focal, int w, int h, float *out) { int next = 0; light_unit = 8.f / 65025; dust_unit = 32.f / 65025; J t = { .n = n, .next = &next, .g = (uint8_t *)g, .m = m, .focal = focal, .w = w, .h = h, .out = out }; go(t, march_job); }
