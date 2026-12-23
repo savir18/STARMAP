@@ -41,6 +41,11 @@ Positions use the standard SGP4 model. They are good to a few kilometres for a f
 ### Planetary systems (`#planets`)
 About 6,500 confirmed planets from the NASA Exoplanet Archive, grouped by star. Orbits have their measured size, shape and period. The green band is where a planet gets roughly the right warmth for liquid water (1.1 to 0.36 times Earth's sunlight).
 
+- **Orbits** shows the system moving. **Side by side** lines the planets up at their true relative sizes, with Earth for comparison.
+- **Our Solar System** can be opened the same way.
+- **Names.** Planets are lettered in the order they were found, starting at b (the star itself is "a"). Planets found together are lettered from the star outwards. A few also have names approved by the International Astronomical Union, such as Dimidium for 51 Peg b; those are listed in `OFFICIAL` in `web/src/worlds/data.ts`, checked against the [IAU's table](https://iauarchive.eso.org/public/themes/naming_exoplanets/).
+- Each planet's card says what it would be like there: your weight, how big its star looks, how long a year is.
+
 What is not real, and is said on the page: stars and planets are drawn bigger than life; very spread-out systems have their gaps squeezed; planets start at made-up points of their orbits; surface colours are a guess from size and temperature.
 
 ### Objects (`#objects`)
@@ -61,8 +66,9 @@ Open **Play** in the left bar, or use the tiles on the title page.
 - Guided tours and four Sky school lessons, read aloud if you like
 - Daily challenge, constellation quiz, higher or lower, light time machine, star hunt
 - Your birthday star, meteor showers, make your own constellation
-- Badges, kept in the logbook
-- Share cards: a picture of your birthday star, score, constellation or badges
+- 38 badges, kept in the logbook. Tap one to see how to earn it and how far along you are. The violet ones are rare
+- A profile with a name, an emblem and a rank, once [Google sign-in](accounts.md) is switched on
+- Share cards: a picture of your birthday star, score, constellation, badges or profile
 
 **For teachers** (`?play=teach`): seven lesson plans with timings and buttons that open the right activity, printable worksheets with an answer key, and a projector mode with bigger text.
 

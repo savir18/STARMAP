@@ -2,7 +2,7 @@
 // your birthday star, today's challenge score, your constellation or your medals — to post or send.
 
 export interface ShareCard {
-  kind: "birthday" | "daily" | "constellation" | "badges";
+  kind: "birthday" | "daily" | "constellation" | "badges" | "profile";
   kicker: string;
   title: string;
   lines: string[];

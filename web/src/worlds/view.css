@@ -2,7 +2,7 @@
 .wo-tag { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; font: 400 .72rem var(--mono); text-shadow: 0 0 6px #000, 0 0 2px #000; }
 .wo-tag.zone { color: #6be79a; margin: -.6em 0 0 -5.5em; }
 .wo-tag.scale { color: var(--muted); margin: 6px 0 0 4px; }
-.wo-tag.planet { font: 600 .92rem var(--font); margin: -1.7em 0 0 -.3em; }
+.wo-tag.planet { font: 600 .92rem var(--font); margin: -1.7em 0 0; translate: -50% 0; }
 .wo-tag.planet.on { color: var(--gold); }
 .wo-side { position: absolute; z-index: 3; left: 20px; top: 104px; bottom: 20px; width: 284px; pointer-events: none; }
 .wo-side > * { pointer-events: auto; }
@@ -22,25 +22,47 @@
 .wo-list button:hover { background: rgba(255, 255, 255, .05); }
 .wo-list button[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 2px 0 var(--accent); }
 .wo-list .more { text-align: center; color: var(--accent); font-size: .84rem; }
-.wo-title { position: absolute; z-index: 2; left: 330px; right: 20px; bottom: 20px; max-width: 560px; text-shadow: 0 0 10px #000; }
+.wo-title { position: absolute; z-index: 2; left: 330px; right: 20px; bottom: 20px; text-shadow: 0 0 10px #000; }
 .wo-title h3 { margin: 0; font: 200 clamp(1.8rem, 3.4vw, 2.6rem)/1.05 "Antonio", "Arial Narrow", sans-serif; }
+.wo-title > p, .wo-title small { max-width: 720px; }
 .wo-title p { margin: 4px 0 0; font-size: .88rem; color: #c3d0d8; line-height: 1.5; }
 .wo-why:empty { display: none; }
-.wo-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
-.wo-chips button { min-width: 38px; min-height: 36px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--glass); font: 500 .92rem var(--font); }
-.wo-chips button.ok { border-color: #3f9c65; color: #7be9a5; }
-.wo-chips button:hover { border-color: var(--accent); }
-.wo-chips button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #1c1200; }
+.wo-cards { display: flex; gap: 6px; margin: 12px 0 8px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; }
+.wo-cards button { flex: none; display: grid; grid-template-columns: 34px auto; column-gap: 10px; align-items: center; min-width: 128px; padding: 8px 12px 8px 8px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--glass); text-align: left; }
+.wo-cards i { grid-row: 1 / 3; width: 34px; height: 34px; border-radius: 50%; }
+.wo-cards b { font: 500 .88rem/1.25 var(--font); white-space: nowrap; }
+.wo-cards span { color: var(--muted); font-size: .74rem; line-height: 1.3; white-space: nowrap; }
+.wo-cards button.ok span { color: #7be9a5; }
+.wo-cards button:hover { border-color: var(--accent); }
+.wo-cards button[aria-pressed="true"] { border-color: var(--gold); background: rgba(242, 179, 61, .14); }
+#page .wo-letters { margin: 0 0 10px; font-size: .78rem; color: var(--muted); }
+.wo-modes { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 3px; overflow: hidden; }
+.wo-modes button { min-height: 36px; padding: 0 13px; border: 0; background: var(--glass); color: var(--muted); font-size: .86rem; }
+.wo-modes button[aria-pressed="true"] { background: var(--accent); color: #041015; font-weight: 500; }
+.wo-home, .wo-list button { position: relative; }
+.wo-home { flex: none; display: grid; gap: 1px; padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--glass); text-align: left; }
+.wo-home b { font-weight: 500; font-size: .9rem; } .wo-home > span:last-child { color: var(--muted); font-size: .76rem; }
+.wo-home:hover { border-color: var(--accent); }
+.wo-mini { display: flex; align-items: center; gap: 5px; height: 20px; margin-bottom: 3px; }
+.wo-mini i { flex: none; border-radius: 50%; }
+.wo-mini .sun { width: 12px; height: 12px; margin-right: 4px; }
+.wo-named { margin: -4px 0 8px; color: var(--gold); font-size: .8rem; line-height: 1.45; }
+.wo-feel { margin: 0 0 12px; padding: 10px 12px; border-left: 2px solid var(--accent); background: var(--accent-soft); }
+.wo-feel h4 { margin: 0 0 3px; font: 500 .82rem var(--font); } .wo-feel p { margin: 0; font-size: .84rem; line-height: 1.5; color: #c3d0d8; }
+.wo-tag.size { font: 500 .8rem var(--font); margin: 0; translate: -50% 0; }
+.wo-tag.size.home { color: var(--accent); font-weight: 400; }
+.wo-tag.size.on { color: var(--gold); }
 .wo-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .wo-title small { display: block; margin-top: 8px; color: var(--muted); font-size: .74rem; line-height: 1.45; }
-.wo-size { width: 100%; height: 104px; fill: none; stroke: none; margin: 2px 0 8px; }
-.wo-size .e { fill: #3d86d6; } .wo-size .p { fill: #d9a35c; }
-.wo-size text { fill: var(--muted); font: 11px var(--mono); text-anchor: middle; }
+.wo-size { display: flex; justify-content: center; align-items: flex-end; gap: 26px; margin: 4px 0 12px; }
+.wo-size span { display: grid; justify-items: center; gap: 7px; color: var(--muted); font-size: .74rem; }
+.wo-size i { border-radius: 50%; }
 .sat-note.ok { color: #7be9a5; }
 .wo-small { margin: 12px 0 0; color: var(--muted); font-size: .74rem; line-height: 1.45; }
 #page .wo-card h3, .wo-title h3 { text-transform: none; }
 .wo-card { max-height: calc(100% - 124px); }
-@media (max-width: 1080px) and (min-width: 701px) { .has-card .wo-title { max-width: calc(100% - 340px); } }
+@media (min-width: 701px) { .has-card .wo-title { right: 356px; min-width: 300px; } }
+.wo-acts [hidden] { display: none; }
 @media (max-width: 700px) {
   .page-planets .pg-sub { max-width: 30ch; }
   .wo-side { left: 12px; right: 12px; top: calc(max(16px, env(safe-area-inset-top)) + 86px); bottom: auto; width: auto; }
@@ -50,6 +72,19 @@
   .wo-search { font-size: 16px; }
   .wo-title { left: 14px; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); max-width: none; }
   .list-open .wo-title { display: none; }
-  .has-card .wo-title > :not(.wo-chips):not(h3) { display: none; }
-  .wo-card { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 104px); max-height: 40%; }
+  .has-card .wo-title > :not(.wo-cards):not(h3) { display: none; }
+  .wo-letters { font-size: .74rem; }
+  .wo-card { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 122px); max-height: 38%; }
+  .wo-tag.planet { font-size: .76rem; }
+  .wo-tag.size { font-size: .7rem; }
+  .wo-tag.scale { display: none; }
+}
+/* the edge of the star lies behind the list in the side-by-side view: keep the words readable */
+@media (min-width: 700px) {
+  .page-planets.sizes::before { content: ""; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 330px; pointer-events: none; background: linear-gradient(90deg, rgba(4, 7, 12, .8) 75%, transparent); }
+}
+/* on a tablet there is no room for the list, the planet and its card at once */
+@media (min-width: 700px) and (max-width: 1050px) {
+  .page-planets.has-card .wo-side { display: none; }
+  .page-planets.has-card .wo-title { left: 20px; }
 }

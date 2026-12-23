@@ -13,6 +13,7 @@ export interface SatOptions {
   data: string; textures: string;
   place: () => { lat: number; lon: number; name: string };
   backdrop: Backdrop | null;
+  did?: (badge: string, item?: string) => void;
   onClose: () => void;
 }
 export interface SatHandle { close: () => void; scene: SatScene | null; state: () => Record<string, unknown>; pick: (norad: number) => boolean }
@@ -94,6 +95,7 @@ export function openSatellites(host: HTMLElement, o: SatOptions): SatHandle {
     q("[data-about]").textContent = ORBITS.find((x) => x.id === id)!.about;
     choose(-1);
     applyFilter();
+    if (id !== "ALL" && cat) o.did?.("orbits", id);
     scene?.frameOrbit(id);
     frameUp();
   };
@@ -123,6 +125,7 @@ export function openSatellites(host: HTMLElement, o: SatOptions): SatHandle {
     host.classList.toggle("has-card", i >= 0);
     card.hidden = i < 0;
     if (i < 0) return;
+    if (scene.sats[i].norad === 25544) o.did?.("station");
     const s = scene.sats[i], year = launchYear(s.intl), fame = FAMOUS.find((f) => f.id === s.norad), C = CATEGORY[s.cat];
     mark = scene.tag(niceName(s), scene.at(i), "sat-tag chosen", 1);
     const age = (scene.time - Date.parse(`${s.epoch}Z`)) / 86400e3;
@@ -230,6 +233,7 @@ ${Math.abs(age) > 14 ? `<p class="sat-note">This orbit was measured ${Math.round
     if (hit("[data-follow]") && scene) {
       scene.setRide(!scene.following);
       b = hit("[data-follow]")!; b.setAttribute("aria-pressed", String(scene.following)); b.textContent = scene.following ? "Stop riding" : "Ride along";
+      if (scene.following) o.did?.("ride");
       host.classList.toggle("riding", scene.following);
       frameUp();
       return;

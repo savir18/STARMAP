@@ -5,6 +5,7 @@ export async function checkPages(page, { check, wait, out, prefix, url }) {
   const state = () => page.evaluate(() => window.starmap.page);
   const ready = () => page.waitForFunction(() => document.querySelector("#page.ready"), { timeout: 45000 }).then(() => true).catch(() => false);
   const text = (s) => page.$eval(s, (e) => e.innerText).catch(() => "");
+  const has = (...ids) => page.evaluate((l) => { const got = JSON.parse(localStorage.getItem("starmap.badges") ?? "[]"); return l.every((x) => got.includes(x)); }, ids);
   const shot = (n) => page.screenshot({ path: `${out}/${prefix}-${n}.png` });
   /** Nothing important may stick out of the window or sit on top of something else. */
   const fits = (sels) => page.evaluate((list) => list.flatMap((s) => [...document.querySelectorAll(s)]).filter((e) => e.offsetParent !== null || getComputedStyle(e).position === "fixed").map((e) => e.getBoundingClientRect()).every((r) => r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1), sels);
@@ -52,6 +53,10 @@ export async function checkPages(page, { check, wait, out, prefix, url }) {
   check(`${prefix}: satellites: time can be paused`, (await state()).time === p0);
   await click('[data-speed="1"]'); await wait(200);
   check(`${prefix}: satellites: Live returns to now`, await page.evaluate(() => Math.abs(window.starmap.page.time - Date.now()) < 5000));
+  check(`${prefix}: satellites: finding the station, riding along and seeing each orbit earn badges`, await has("satellites", "station", "ride"));
+  await click('[data-orbit="HEO"]'); await wait(100);
+  check(`${prefix}: satellites: the fourth orbit completes "All the way up"`, await has("orbits"));
+  await page.evaluate(() => window.starmap.pages.handle.pick(25544)); await wait(200);
   await page.keyboard.press("Escape"); await wait(150);
   check(`${prefix}: satellites: Escape closes the card first`, (await state())?.selected === null);
   await page.keyboard.press("Escape"); await wait(200);
@@ -72,6 +77,22 @@ export async function checkPages(page, { check, wait, out, prefix, url }) {
   check(`${prefix}: planets: tapping e shows its card`, s.selected === "TRAPPIST-1 e" && /liquid water/.test(await text(".wo-card")), s.selected);
   await shot("25-planet");
   await click("[data-card-close]");
+  check(`${prefix}: planets: the letters are explained`, /starting at b/.test(await text("[data-letters]")) && /Planet b/.test(await text("[data-chips]")));
+  // side by side: every planet, and Earth, on screen and clear of the list
+  await click('[data-mode="sizes"]'); await wait(1900);
+  const outside = () => page.evaluate(() => { const sc = window.starmap.pages.handle.scene, side = document.querySelector(".wo-side"), w = innerWidth, left = w < 700 ? 0 : side.getBoundingClientRect().right; return sc.worlds.map((x) => sc.stage.project(x.mesh.position)).map((p) => (p ? [Math.round(p.x), Math.round(p.y)] : null)).filter((p) => !p || p[0] < left || p[0] > w || p[1] < 60 || p[1] > innerHeight); });
+  let row = await outside();
+  for (let k = 0; k < 30 && row.length; k++) { await wait(500); row = await outside(); } // the camera may still be on its way on a slow machine
+
+  check(`${prefix}: planets: side by side, all of them in view`, (await state()).mode === "sizes" && row.length === 0, JSON.stringify(row));
+  await shot("25-side-by-side");
+  if (await page.evaluate(() => getComputedStyle(document.querySelector("[data-toggle-list]")).display !== "none" && !document.querySelector(".wo-side").classList.contains("open"))) await click("[data-toggle-list]");
+  await click("[data-home]"); await wait(1900);
+  s = await state();
+  check(`${prefix}: planets: our own Solar System to compare with`, s.system === "Solar System" && s.planets === 8 && await page.$eval("[data-sky]", (e) => e.offsetParent === null) && /Saturn/.test(await text("[data-chips]")));
+  await shot("25-solar-system");
+  await click('[data-mode="orbits"]');
+  check(`${prefix}: planets: a mild planet and the line-up earn badges`, await has("planets", "goldilocks", "sizes"));
   if (await page.evaluate(() => getComputedStyle(document.querySelector("[data-toggle-list]")).display !== "none" && !document.querySelector(".wo-side").classList.contains("open"))) await click("[data-toggle-list]");
   for (const id of await page.$$eval("[data-preset]", (l) => l.map((b) => b.dataset.preset))) { await click(`[data-preset="${id}"]`); if (!((await state()).listed > 0)) check(`${prefix}: planets: list "${id}" has stars`, false); }
   await page.evaluate(() => { const i = document.querySelector(".wo-search"); i.value = "kepler-90"; i.dispatchEvent(new Event("input")); });

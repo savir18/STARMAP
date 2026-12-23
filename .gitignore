@@ -13,3 +13,4 @@ node_modules/
 /web/public/data/exoplanets.json
 /web/public/data/news.json
 /web/public/data/launches.json
+/web/dist-account/
