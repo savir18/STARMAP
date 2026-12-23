@@ -101,8 +101,15 @@ def main():
         if o.still is not None:
             g.draw(c, o.still / SECONDS); label(c, g.g["name"]); Image.fromarray(c.out).save(o.out / f"{key}.png"); continue
         pipe = encoder(o.out / f"{key}-4k.mp4", w, h)
-        for i in range(SECONDS * FPS):
-            g.draw(c, i / (SECONDS * FPS)); label(c, g.g["name"]); pipe.stdin.write(c.out.data)
+        n = SECONDS * FPS; kept: dict[int, Path] = {}
+        with tempfile.TemporaryDirectory(dir=o.out) as tmp:
+            for i in range(n):
+                if i in kept:
+                    pipe.stdin.write(kept.pop(i).read_bytes()); continue
+                g.draw(c, i / n); label(c, g.g["name"]); pipe.stdin.write(c.out.data)
+                again = (n // 2 - i) % n  # a swing passes the same places on its way back
+                if g.g.get("swing") and again > i:
+                    kept[again] = Path(tmp) / str(again); kept[again].write_bytes(c.out.data)
         pipe.stdin.close(); print(key, pipe.wait(), flush=True)
 
 
