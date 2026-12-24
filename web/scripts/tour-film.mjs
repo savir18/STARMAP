@@ -5,7 +5,7 @@ import puppeteer from "puppeteer-core";
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
-const [out, ...only] = process.argv.slice(2), url = process.env.STARLOOM_URL ?? "http://localhost:4173", FPS = 30, SKY = Number(process.env.SECONDS ?? 9), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const [out, ...only] = process.argv.slice(2), url = process.env.STARLOOM_URL ?? "http://localhost:4173", FPS = 30, SKY = Number(process.env.SECONDS ?? 8.5), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(out, { recursive: true });
 for (const tour of only.length ? only : ["highlights", "neighbours", "lifecycle"]) {
   const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", protocolTimeout: 0, args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -39,7 +39,8 @@ for (const tour of only.length ? only : ["highlights", "neighbours", "lifecycle"
       if (i % 6 === 5 && busy > 0) { await settle(); await page.evaluate(() => window.starmap.redraw()); }
       await page.evaluate(() => window.tick(0)); await grab();
     }
-    const [k, n] = s.count.match(/\d+/g).map(Number); if (k >= n) break;
+    const [k, n] = s.count.match(/\d+/g).map(Number); if (k !== stops.length) throw new Error(`${tour}: filmed stop ${k} as number ${stops.length}`); // a stop lasts 9 seconds on the site: film less, or it moves on by itself
+    if (k >= n) break;
     await page.evaluate(() => document.querySelector("#tour-next").click());
   }
   ff.stdin.end(); await once(ff, "close"); writeFileSync(`${out}/${tour}.json`, JSON.stringify({ fps: FPS, sky: SKY, stops }, null, 1));
