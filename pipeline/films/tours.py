@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -79,18 +80,19 @@ def film(name, sky_dir, models, out):
             s = sky.next() if k < per else None
             if s is not None: last = s
             if k >= n: continue  # the rest of this stop's sky is not needed, but has to be read past
-            f = last.astype(np.float32) if k < n_sky else None
+            f = last if k < n_sky else None
             if k < cross and model is not None:  # out of the last stop's model
-                m = model.next(); a = smooth(k, 0, cross); f = f * a + (m if m is not None else tail) * (1 - a)
+                m = model.next(); a = smooth(k, 0, cross); f = cv2.addWeighted(f, a, m if m is not None else tail, 1 - a, 0)
                 if k == cross - 1: model.close(); model = None
             if has and k >= n_sky - cross:
-                m = new.next(); m = m if m is not None else tail; tail = m
-                f = m.astype(np.float32) if k >= n_sky else f * (1 - smooth(k, n_sky - cross, n_sky)) + m * smooth(k, n_sky - cross, n_sky)
-            f = np.ascontiguousarray(f.astype(np.uint8)); t = k / FPS
+                m = new.next(); m = m if m is not None else tail; tail = m; a = smooth(k, n_sky - cross, n_sky)
+                f = m if k >= n_sky else cv2.addWeighted(f, 1 - a, m, a, 0)
+            if not f.flags.writeable or f is last or f is tail: f = f.copy()  # the words go on a copy: the frame may be needed again
+            t = k / FPS
             write(f, words, smooth(t, 0.7, 1.5) * (1 - smooth(t, n / FPS - 0.6, n / FPS - 0.05)))
             if not has or k < n_sky - cross: corner(f, "Starloom · data: ESA/Gaia/DPAC", 1)
             edge = smooth(t, 0, 0.8) if i == 0 else 1 - smooth(t, n / FPS - 1, n / FPS - 0.05) if i == len(stops) - 1 else 1
-            enc.stdin.write((f * edge).astype(np.uint8).data if edge < 1 else f.data); total += 1
+            enc.stdin.write(cv2.convertScaleAbs(f, alpha=edge).data if edge < 1 else f.data); total += 1
         model = new
     if model: model.close()
     sky.close(); enc.stdin.close(); print(name, enc.wait(), round(total / FPS, 1), "s", flush=True)
