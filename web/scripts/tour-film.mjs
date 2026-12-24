@@ -28,6 +28,8 @@ for (const tour of only.length ? only : ["highlights", "neighbours", "lifecycle"
   await page.evaluate(() => { window.out = Object.assign(document.createElement("canvas"), { width: 3840, height: 2160 }); });
   const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-r", String(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv444p", "-preset", "veryfast", "-crf", "10", "-x264-params", "rc-lookahead=10", `${out}/${tour}.mp4`], { stdio: ["pipe", "inherit", "inherit"] });
   const grab = async () => { const f = Buffer.from((await page.evaluate(() => { const x = window.out.getContext("2d"); x.drawImage(document.querySelector("#gl"), 0, 0, 3840, 2160); x.drawImage(document.querySelector("#overlay"), 0, 0, 3840, 2160); return window.out.toDataURL("image/jpeg", 0.97); })).split(",")[1], "base64"); if (!ff.stdin.write(f)) await once(ff.stdin, "drain"); };
+  // the spoken guide would set the pace, and here it has no voice
+  await page.evaluate(() => { const v = document.querySelector("#tour-voice"); if (v.getAttribute("aria-pressed") !== "false" && !v.hidden) v.click(); });
   await page.evaluate((t) => { const b = Object.assign(document.createElement("button"), {}); b.dataset.tour = t; document.querySelector("#tour-list").append(b); b.click(); }, tour);
   const stops = [], t0 = Date.now();
   for (;;) {
