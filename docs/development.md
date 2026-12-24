@@ -31,7 +31,7 @@ npx vite preview --outDir dist-account --port 4174 &
 node scripts/account-check.mjs http://localhost:4174 shots
 ```
 
-Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`. `shots.mjs` covers the whole site, including Hindi, offline use and a VR headset played by Meta's emulator ([iwer](https://github.com/meta-quest/immersive-web-emulation-runtime)). `extra-checks.mjs` covers the tabs, the Moon, other worlds, listening, the hologram and offline panels. `page-checks.mjs` holds the checks for the full-screen pages, shared with `live-check.mjs`, which runs them on real data.
+Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`. `shots.mjs` covers the whole site, including Hindi, offline use and a VR headset played by Meta's emulator ([iwer](https://github.com/meta-quest/immersive-web-emulation-runtime)). `extra-checks.mjs` covers the tabs, the Moon, other worlds, listening, the hologram and offline panels. `tour-checks.mjs` covers the guided tours, the search across the site, the star count, and Tonight's GPS and nightfall, with a made-up position and compass. `page-checks.mjs` holds the checks for the full-screen pages, shared with `live-check.mjs`, which runs them on real data.
 
 What the tests cannot cover, so try it by hand: real phone motion sensors, real lenses, a real headset, narration voices, and Google sign-in.
 

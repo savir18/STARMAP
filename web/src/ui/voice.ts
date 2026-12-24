@@ -167,8 +167,11 @@ export class Narrator {
       this.i++;
       this.timer = setTimeout(() => this.next(run), p.pause / Math.max(0.8, this.settings.speed));
     };
-    u.onend = end;
-    u.onerror = end;
+    // a device without a voice "finishes" at once: leave the words up for as long as they take to read
+    const began = Date.now(), need = (p.text.length * 60) / Math.max(0.8, this.settings.speed);
+    const said = () => { const took = Date.now() - began; if (took < need * 0.2) setTimeout(end, need - took); else end(); };
+    u.onend = said;
+    u.onerror = said;
     // some phones never report the end of an utterance: move on after a generous guess
     setTimeout(end, 1500 + (p.text.length * 95) / (p.rate * this.settings.speed));
     speechSynthesis.speak(u);

@@ -70,3 +70,11 @@ export function tonight(latDeg: number, lonDeg: number, from: Date): Tonight {
     },
   };
 }
+
+/** With the Sun up (or barely down), the next moment it is properly dark, or as dark as it gets; null when it is dark already. */
+export function firstDark(latDeg: number, lonDeg: number, from: Date): Date | null {
+  const obs = new Observer(latDeg, lonDeg, 0);
+  if (altAzOf(Body.Sun, from, obs).alt < -7) return null;
+  for (const alt of [-14, -8]) { const d = t(SearchAltitude(Body.Sun, obs, -1, from, 1, alt)); if (d) return d; }
+  return null;
+}

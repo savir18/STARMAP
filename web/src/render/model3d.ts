@@ -439,6 +439,11 @@ export class ModelViewer {
   exact: { w: number; h: number; scale: number } | null = null;
   /** Turn by itself. */
   turns = true;
+  /** Hold the view a little further off, for a window too narrow for the whole object. */
+  fit = 1;
+  private glideIn: { from: number; t0: number; ms: number } | null = null;
+  /** Come in from `far` times the usual distance. */
+  approach(far: number, ms: number): void { if (this.scene) { this.glideIn = { from: far, t0: performance.now(), ms }; this.dist = this.scene.dist * this.fit * far; } }
   /** Smoothed time between drawings, in milliseconds. */
   get speed(): number { return this.frameMs; }
   yaw = 0.6;
@@ -672,6 +677,11 @@ export class ModelViewer {
     // a simulation can ask the camera to pull back or close in; the viewer's own zoom wins for a few seconds
     if (s.camDist && now - this.lastInput > 3000 && !(ex && this.held)) this.dist += (s.camDist - this.dist) * Math.min(1, gap * 0.0025);
 
+    if (this.glideIn) {
+      const g = this.glideIn, k = Math.min(1, (now - g.t0) / g.ms), e = 1 - (1 - k) ** 4;
+      if (this.lastInput > g.t0) this.glideIn = null; // taken over by hand
+      else { this.dist = s.dist * this.fit * Math.exp(Math.log(g.from) * (1 - e)); if (k >= 1) this.glideIn = null; }
+    }
     const eye = this.eye();
     const fwd = norm(sub([0, 0, 0], eye));
     const right = norm(cross(fwd, [0, 1, 0]));

@@ -43,3 +43,15 @@ If a pull stops halfway, run the same command again: finished chunks are skipped
 The file format the website reads is in [data-format.md](data-format.md).
 
 The live site uses stars down to magnitude 13: 7,296,421 of them, 436 MB in tiles, of which a visitor downloads only what the view needs.
+
+## The Milky Way
+
+`web/public/sky/milkyway-4k.webp` (and `-2k` for small screens) is made on its own, straight from the Gaia archive:
+
+```bash
+cd pipeline
+python -m starmap_data.glow pull data/glow                    # about 25 minutes, 384 short jobs
+python -m starmap_data.glow paint data/glow ../web/public/sky # needs opencv-python-headless and Pillow
+```
+
+`pull` adds up the G, BP and RP light of every star fainter than magnitude 8 in each of 3.1 million HEALPix cells (level 9, about seven arcminutes): 1,999,971,846 stars. `paint` lays them out with right ascension across and declination down, squeezes the brightness so that both the bulge and the faint outer arms show, and takes the colour from BP against RP, a little stronger than life. Where there are too few stars to a cell the light is smoothed, so that single stars don't show as grain.

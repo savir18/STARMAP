@@ -1,6 +1,6 @@
 import type { Catalog } from "../data/catalog";
 import type { Camera } from "./camera";
-import { SKY_FS, SKY_VS, STAR_FS, STAR_VS } from "./shaders";
+import { AIR_FS, LAND_FS, SKY_FS, SKY_VS, STAR_FS, STAR_VS } from "./shaders";
 import { mat3MulVec, mat3Transpose } from "../astro/galactic";
 
 const MAS_TO_RAD = Math.PI / 180 / 3.6e6;
@@ -10,7 +10,8 @@ export interface DrawOptions {
   years: number;
   dim: number;       // 0..1 star brightness (daylight washes stars out)
   red: boolean;
-  background: [number, number, number];
+  /** Tonight: where the Sun and Moon are, as unit vectors (north, west, up), how much of the Moon is lit, and seconds for the twinkling (0 = still). */
+  air?: { sun: number[]; moon: number[]; moonLit: number; time: number; land: number };
 }
 
 export interface DensityMap { width: number; height: number; data: string }
@@ -32,17 +33,44 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLSh
   return s;
 }
 
+type Uniforms = Record<string, WebGLUniformLocation | null>;
+const PIXEL = ["u_minv", "u_mode", "u_k", "u_res", "u_dpr", "u_offY"];
+
 export class StarRenderer {
   readonly gl: WebGL2RenderingContext;
   private prog: WebGLProgram;
   private chunks = new Map<string, { vao: WebGLVertexArrayObject; buffers: WebGLBuffer[]; count: number }>();
-  private u: Record<string, WebGLUniformLocation | null> = {};
-  private skyProg: WebGLProgram;
+  private u: Uniforms = {};
   private skyVao: WebGLVertexArrayObject;
-  private su: Record<string, WebGLUniformLocation | null> = {};
+  private sky: { prog: WebGLProgram; u: Uniforms };
+  private air: { prog: WebGLProgram; u: Uniforms };
+  private land: { prog: WebGLProgram; u: Uniforms } | null = null;
   private tex: WebGLTexture | null = null;
-  /** The Milky Way glow, also used behind the 3D view. */
-  get glowTexture(): WebGLTexture | null { return this.tex; }
+  private gaia: WebGLTexture | null = null;
+  /** The Milky Way, also used behind the 3D view. */
+  get milkyWay(): { tex: WebGLTexture; colour: boolean } | null { return this.gaia ? { tex: this.gaia, colour: true } : this.tex ? { tex: this.tex, colour: false } : null; }
+
+  /** The Milky Way in colour: the light of every star in Gaia DR4 (see pipeline/starmap_data/glow.py). */
+  setGaiaSky(img: TexImageSource): void {
+    const gl = this.gl;
+    if (this.gaia) gl.deleteTexture(this.gaia);
+    this.gaia = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.gaia);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+  /** The widest picture this graphics card takes. */
+  get maxTexture(): number { return this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number; }
+
+  private program(fs: string, names: string[]): { prog: WebGLProgram; u: Uniforms } {
+    const gl = this.gl, prog = link(gl, SKY_VS, fs);
+    return { prog, u: Object.fromEntries([...PIXEL, ...names].map((n) => [n, gl.getUniformLocation(prog, n)])) };
+  }
 
   /** Star-density glow (see pipeline/starmap_data/density.py). */
   setMilkyWay(d: DensityMap): void {
@@ -68,11 +96,9 @@ export class StarRenderer {
     const prog = link(gl, STAR_VS, STAR_FS);
     this.prog = prog;
     for (const n of ["u_m", "u_mode", "u_k", "u_res", "u_offY", "u_years", "u_limit", "u_dpr", "u_zenith",
-      "u_clipHorizon", "u_dim", "u_red", "u_sizeScale"]) this.u[n] = gl.getUniformLocation(prog, n);
-    this.skyProg = link(gl, SKY_VS, SKY_FS);
-    for (const n of ["u_minv", "u_mode", "u_k", "u_res", "u_dpr", "u_offY", "u_dim", "u_red", "u_tex"]) {
-      this.su[n] = gl.getUniformLocation(this.skyProg, n);
-    }
+      "u_clipHorizon", "u_dim", "u_red", "u_sizeScale", "u_air", "u_time"]) this.u[n] = gl.getUniformLocation(prog, n);
+    this.sky = this.program(SKY_FS, ["u_dim", "u_red", "u_tex", "u_gaia", "u_colour", "u_close", "u_air", "u_zenith"]);
+    this.air = this.program(AIR_FS, ["u_base", "u_air", "u_sun", "u_moon", "u_moonLit", "u_red"]);
     this.skyVao = gl.createVertexArray()!;
   }
 
@@ -127,32 +153,68 @@ export class StarRenderer {
 
   starCount(): number { let n = 0; for (const c of this.chunks.values()) n += c.count; return n; }
 
+  /** The numbers every whole-screen pass needs. */
+  private pixels(p: { prog: WebGLProgram; u: Uniforms }, cam: Camera, m: ReturnType<Camera["matrix"]>, dpr: number): void {
+    const gl = this.gl;
+    gl.useProgram(p.prog);
+    // u_minv = transpose(M) (view -> sky); column-major upload of a row-major matrix => pass M itself.
+    gl.uniformMatrix3fv(p.u.u_minv, false, new Float32Array(m));
+    gl.uniform1i(p.u.u_mode, cam.mode === "map" ? 0 : cam.perspective ? 2 : 1);
+    gl.uniform1f(p.u.u_k, cam.scale());
+    gl.uniform2f(p.u.u_res, cam.width, cam.height);
+    gl.uniform1f(p.u.u_dpr, dpr);
+    gl.uniform1f(p.u.u_offY, cam.mode === "map" ? cam.mapOffsetY : 0);
+  }
+  private surroundings(p: { u: Uniforms }, cam: Camera, o: DrawOptions): void {
+    const gl = this.gl;
+    gl.uniformMatrix3fv(p.u.u_base, false, new Float32Array(mat3Transpose(cam.base())));
+    gl.uniform3fv(p.u.u_sun, o.air?.sun ?? [0, 0, -1]);
+    gl.uniform3fv(p.u.u_moon, o.air?.moon ?? [0, 0, -1]);
+    gl.uniform1f(p.u.u_moonLit, o.air?.moonLit ?? 0);
+    gl.uniform1i(p.u.u_red, o.red ? 1 : 0);
+  }
+
   draw(cam: Camera, o: DrawOptions): void {
     const gl = this.gl, dpr = this.canvas.width / Math.max(1, cam.width);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(o.background[0], o.background[1], o.background[2], 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    const m = cam.matrix();
+    const m = cam.matrix(), air = cam.mode === "horizon" && o.air ? 1 : 0;
+    const zenith = mat3MulVec(mat3Transpose(cam.base()), [0, 0, 1]);
+    gl.bindVertexArray(this.skyVao);
+    gl.disable(gl.BLEND);
+    this.pixels(this.air, cam, m, dpr);
+    this.surroundings(this.air, cam, o);
+    gl.uniform1f(this.air.u.u_air, air);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-    if (this.tex) {
-      gl.useProgram(this.skyProg);
-      // u_minv = transpose(M) (view -> sky); column-major upload of a row-major matrix => pass M itself.
-      gl.uniformMatrix3fv(this.su.u_minv, false, new Float32Array(m));
-      gl.uniform1i(this.su.u_mode, cam.mode === "map" ? 0 : cam.perspective ? 2 : 1);
-      gl.uniform1f(this.su.u_k, cam.scale());
-      gl.uniform2f(this.su.u_res, cam.width, cam.height);
-      gl.uniform1f(this.su.u_dpr, dpr);
-      gl.uniform1f(this.su.u_offY, cam.mode === "map" ? cam.mapOffsetY : 0);
-      gl.uniform1f(this.su.u_dim, o.dim);
-      gl.uniform1i(this.su.u_red, o.red ? 1 : 0);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.tex);
-      gl.uniform1i(this.su.u_tex, 0);
-      gl.bindVertexArray(this.skyVao);
+    if (this.tex || this.gaia) {
+      const p = this.sky;
+      this.pixels(p, cam, m, dpr);
+      gl.uniform1f(p.u.u_dim, air ? o.dim * o.dim : o.dim);
+      gl.uniform1i(p.u.u_red, o.red ? 1 : 0);
+      gl.uniform1f(p.u.u_air, air);
+      gl.uniform3f(p.u.u_zenith, zenith[0], zenith[1], zenith[2]);
+      gl.uniform1f(p.u.u_close, Math.max(0, Math.min(1, (45 - cam.fieldDeg()) / 38)));
+      gl.uniform1i(p.u.u_colour, this.gaia ? 1 : 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.gaia); gl.uniform1i(p.u.u_gaia, 1);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(p.u.u_tex, 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    if (!this.chunks.size) return;
+    if (this.chunks.size) this.drawStars(cam, m, dpr, zenith, air, o);
+    if (air && o.air!.land > 0) {
+      this.land ??= this.program(LAND_FS, ["u_base", "u_sun", "u_moon", "u_moonLit", "u_red", "u_solid"]);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.bindVertexArray(this.skyVao);
+      this.pixels(this.land, cam, m, dpr);
+      this.surroundings(this.land, cam, o);
+      gl.uniform1f(this.land.u.u_solid, o.air!.land);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.bindVertexArray(null);
+  }
+
+  private drawStars(cam: Camera, m: ReturnType<Camera["matrix"]>, dpr: number, zenith: number[], air: number, o: DrawOptions): void {
+    const gl = this.gl;
     gl.useProgram(this.prog);
     // GLSL mat3 is column-major: pass the transpose of our row-major matrix.
     gl.uniformMatrix3fv(this.u.u_m, false, new Float32Array(mat3Transpose(m)));
@@ -163,11 +225,12 @@ export class StarRenderer {
     gl.uniform1f(this.u.u_years, o.years);
     gl.uniform1f(this.u.u_limit, o.limitMag);
     gl.uniform1f(this.u.u_dpr, dpr);
-    const zenith = mat3MulVec(mat3Transpose(cam.base()), [0, 0, 1]);
     gl.uniform3f(this.u.u_zenith, zenith[0], zenith[1], zenith[2]);
     gl.uniform1i(this.u.u_clipHorizon, cam.mode === "horizon" && !cam.perspective ? 1 : 0);
     gl.uniform1f(this.u.u_dim, o.dim);
     gl.uniform1i(this.u.u_red, o.red ? 1 : 0);
+    gl.uniform1f(this.u.u_air, air);
+    gl.uniform1f(this.u.u_time, o.air?.time ?? 0);
     gl.uniform1f(this.u.u_sizeScale, Math.max(0.6, Math.min(1, Math.min(cam.width, cam.height) / 700)));
     for (const c of this.chunks.values()) {
       gl.bindVertexArray(c.vao);

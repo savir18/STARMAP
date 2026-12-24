@@ -18,6 +18,7 @@ for (const at of [...["#map", "#planetarium", "#tonight", "#3d", "#objects", "#d
   }
   check(`${list.length} odd searches do no harm`, !page.errors.length && !(await page.evaluate(() => window.__owned)), page.errors[0]);
   note(`slowest search ${worst.toFixed(0)} ms (${q2})`); check("every search answers within 100 ms", worst < 100, `${worst.toFixed(0)} ms for "${q2}"`);
+  await page.evaluate(() => { for (const d of document.querySelectorAll("dialog[open]")) d.close(); window.starmap.pages.close(); window.starmap.setView("map"); }); await wait(400); // some of those open an article or a page
   const must = { sirius: /sirius/i, vega: /vega/i, orion: /orion/i, "big dipper": /dipper|ursa/i, m31: /31|andromeda/i, "ngc 7000": /7000|north america/i, saptarishi: /saptarishi|dipper|plough/i, mars: /mars/i, moon: /moon/i, "alpha centauri": /cen/i, betelguese: /betelgeuse/i, "north star": /polaris/i, pleiades: /pleiades/i };
   for (const [q, re] of Object.entries(must)) { const t = await page.evaluate(async (q) => { const i = document.querySelector("#search"); i.focus(); i.value = q; i.dispatchEvent(new Event("input", { bubbles: true })); await new Promise((r) => setTimeout(r, 400)); return document.querySelector("#results").innerText.split("\n").slice(0, 3).join(" "); }, q); check(`search "${q}" finds it first`, re.test(t), t.slice(0, 80)); }
   await page.done();
