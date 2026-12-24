@@ -1,5 +1,6 @@
 // Learning helpers: plain-language explanations for every fact, "when did this light leave",
 // and a star-types chart (a Hertzsprung-Russell diagram).
+import { pixelRatio } from "../render/quality";
 import type { NearStars } from "../render/space";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -112,7 +113,7 @@ export function hrHtml(): string {
 /** Draws the chart; `mark` is the selected star (colour index, absolute magnitude). */
 export function drawHR(canvas: HTMLCanvasElement, near: NearStars | null, mark: { bpRp: number; absMag: number } | null, red: boolean): void {
   const w = canvas.clientWidth || 300, h = canvas.clientHeight || 170;
-  const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+  const dpr = pixelRatio();
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   const ctx = canvas.getContext("2d");
   if (!ctx) return;

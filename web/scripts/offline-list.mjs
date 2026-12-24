@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const root = process.argv[2] ?? "dist";
-const SKIP = /^(sw\.js|offline\.json|og\.png|sitemap\.xml|.*\.map|.*ATTRIBUTION\.md)$/;
+const SKIP = /^(sw\.js|offline\.json|og\.png|sitemap\.xml|.*\.map|films\/.*\.mp4|.*ATTRIBUTION\.md)$/;
 const files = readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath ?? f.path, f.name).slice(join(root, "/").length).replaceAll("\\", "/")).filter((f) => !SKIP.test(f)).sort();
 const read = (f) => { try { return JSON.parse(readFileSync(join(root, f), "utf8")); } catch { return null; } };
 const entry = (f) => { const b = readFileSync(join(root, f)); return [f, b.length, createHash("sha1").update(b).digest("base64url").slice(0, 8)]; };

@@ -1,3 +1,4 @@
+import { pixelRatio, setUhd, UHD } from "./render/quality";
 import "@fontsource/michroma/400.css";
 import "@fontsource/antonio/100.css";
 import "@fontsource/antonio/200.css";
@@ -55,7 +56,7 @@ import { VrGuide, type GuideStop } from "./ui/vrguide";
 import { BADGE_GROUPS, type Badge, badgeState, BADGES, bestStreak, COLLECTOR, compareQuestion, constellationQuestion, dailyQuestions, daySeed, lightQuestion, Logbook, nextBadge, QuizRun, seeded, type CompareKind, type Fig, type Question, type StarFacts } from "./ui/games";
 import { EVENTS } from "./ui/learn";
 import { StarHunt, quizPool } from "./ui/quiz";
-import { Gallery, sceneFor } from "./ui/gallery";
+import { freshScene, Gallery, sceneFor } from "./ui/gallery";
 import { dsoScene, FAMOUS, findByBody, findByDso, findByHip, starScene, type Famous } from "./data/objects";
 import { ModelViewer, webgl2Available } from "./render/model3d";
 import type { Scene } from "./render/scene";
@@ -75,8 +76,8 @@ const DATA = "./data";
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
 type View = ViewMode | "space" | "objects";
-interface Settings { view: View; showDso: boolean; showLines: boolean; showNames: boolean; showGrid: boolean; showGaia: boolean; galactic: boolean; red: boolean; city: string }
-const DEFAULTS: Settings = { view: "map", showDso: true, showLines: true, showNames: true, showGrid: false, showGaia: true, galactic: false, red: false, city: "12.9165,79.1325" };
+interface Settings { view: View; showDso: boolean; showLines: boolean; showNames: boolean; showGrid: boolean; showGaia: boolean; galactic: boolean; red: boolean; uhd: boolean; city: string }
+const DEFAULTS: Settings = { view: "map", showDso: true, showLines: true, showNames: true, showGrid: false, showGaia: true, galactic: false, red: false, uhd: false, city: "12.9165,79.1325" };
 
 /** Takes from what was saved only what still makes sense: an old version, or another page on this address, may have left anything there. */
 function mergeSettings(base: Settings, saved: unknown): Settings {
@@ -95,6 +96,7 @@ function saveSettings(s: Settings): void {
 }
 
 const settings = loadSettings();
+setUhd(settings.uhd);
 const glCanvas = $<HTMLCanvasElement>("#gl");
 const ovCanvas = $<HTMLCanvasElement>("#overlay");
 const status = $<HTMLDivElement>("#status");
@@ -207,7 +209,7 @@ const yearsOffset = () => (cat ? currentYear(cam.observer.date) - cat.refEpoch :
 
 
 function resize(): void {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const dpr = pixelRatio();
   const w = vr ? Math.round(innerWidth / 2) : innerWidth; // phone VR draws one eye, then shows it twice
   for (const c of [glCanvas, ovCanvas]) {
     c.width = Math.round(w * dpr);
@@ -262,8 +264,31 @@ function maybeLoadDeeper(): void {
 
 /** Screen areas covered by controls, so labels can keep clear of them. */
 let rectCache: { at: number; rects: { x: number; y: number; w: number; h: number }[] } = { at: -1e9, rects: [] };
+let shooting = false;
+/** The sky (or the nearby stars) as it is now, drawn again at 3840 × 2160, or 2160 × 3840 on an upright screen. */
+async function skyPicture(): Promise<void> {
+  const tall = innerHeight > innerWidth, w = tall ? 1080 : 1920, h = tall ? 1920 : 1080, k = UHD / 1920;
+  const out = document.createElement("canvas"); out.width = w * k; out.height = h * k;
+  await Promise.all([document.fonts.load("20px Michroma"), document.fonts.load("20px 'DM Mono'")]);
+  shooting = true;
+  try {
+    for (const c of [glCanvas, ovCanvas]) { c.width = w * k; c.height = h * k; }
+    cam.resize(w, h); spaceCam.resize(w, h); dirty = true;
+    paint(performance.now());
+    const x = out.getContext("2d")!;
+    x.drawImage(glCanvas, 0, 0); x.drawImage(ovCanvas, 0, 0);
+    x.scale(k, k); x.textBaseline = "alphabetic"; x.shadowColor = "rgba(2,4,10,.9)"; x.shadowBlur = 8;
+    x.fillStyle = "#ecf3f7"; x.font = "20px Michroma, sans-serif"; x.fillText("STARLOOM", 36, h - 34);
+    x.textAlign = "right"; x.fillStyle = "#9fb3c0"; x.font = "15px 'DM Mono', monospace"; x.fillText("Data: ESA/Gaia/DPAC", w - 36, h - 34);
+  } finally { shooting = false; resize(); }
+  const m = await import("./ui/uhd");
+  m.save(await m.toBlob(out), m.fileName(settings.view === "space" ? "nearby stars" : "sky", "png"));
+}
+$<HTMLButtonElement>("#sky-shot").addEventListener("click", () => { showToastText("Making your picture…"); void skyPicture().then(() => showToastText("Picture saved to your downloads."), () => showToastText("Couldn't make the picture on this device.")); });
+
 function uiRects(): { x: number; y: number; w: number; h: number }[] {
   // measuring the page forces layout, so do it at most a few times a second
+  if (shooting) return [];
   const now = performance.now();
   if (now - rectCache.at < 150) return rectCache.rects;
   const out: { x: number; y: number; w: number; h: number }[] = [];
@@ -312,6 +337,12 @@ function frame(): void {
   if (glLost || holo) { requestAnimationFrame(frame); return; }
   if (settings.view === "space") stepSpace(now, dtMs);
   if (settings.view === "objects") { requestAnimationFrame(frame); return; }
+  paint(now);
+  requestAnimationFrame(frame);
+}
+
+/** Draws what has changed onto the two canvases. */
+function paint(now: number): void {
   if (dirty && settings.view === "space") {
     const dpr = glCanvas.width / Math.max(1, innerWidth);
     space.draw(spaceCam, dpr, settings.red, 7.5, !depth);
@@ -348,7 +379,6 @@ function frame(): void {
     if (vr) vrComposite(now);
     else if (selRef() || selectedBody || tonightShown || selectedDso || selectedMark) renderDetails();
   } else if (vr && cat) vrComposite(now);
-  requestAnimationFrame(frame);
 }
 
 // ---------------------------------------------------------------- selection and details
@@ -1097,7 +1127,7 @@ function setView(v: View): void {
 }
 document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view as View)));
 
-type ToggleKey = "showLines" | "showNames" | "showGrid" | "galactic" | "red" | "showDso" | "showGaia";
+type ToggleKey = "showLines" | "showNames" | "showGrid" | "galactic" | "red" | "showDso" | "showGaia" | "uhd";
 function toggle(key: ToggleKey, value = !settings[key]): void {
   settings[key] = value;
   if (key === "galactic" && cam.mode !== "horizon" && settings.view !== "space") {
@@ -1108,6 +1138,7 @@ function toggle(key: ToggleKey, value = !settings[key]): void {
   }
   document.body.classList.toggle("red", settings.red);
   if (key === "red" && value) earn("night");
+  if (key === "uhd") { setUhd(value); resize(); if (value) showToastText("4K quality is on. If things get slow, turn it off again."); }
   syncToggles();
   saveSettings(settings);
   dirty = true;
@@ -1585,7 +1616,7 @@ const pages = new Pages({
     return { dir, mag, rgb };
   },
   goTo: (ra, dec, label) => { togglePanel(playBtn, playPanel, false); if (settings.view === "objects" || settings.view === "space") setView("planetarium"); goTo(ra, dec, 25); showToastText(label); },
-  opened: (p) => earn(p === "news" ? "reader" : p),
+  opened: (p) => { if (p !== "films") earn(p === "news" ? "reader" : p); },
   did: (badge, item) => { if (item === undefined) earn(badge); else count(badge, item); },
   closed: () => { dirty = true; if (hubBack) { const t = hubBack; hubBack = null; openHub(t); } },
 });
@@ -1953,7 +1984,7 @@ function openScale(): void {
   scale.raf = requestAnimationFrame(loop);
 }
 function sizeScale(): void {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const dpr = pixelRatio();
   scaleCanvas.width = Math.round(scaleView.clientWidth * dpr);
   scaleCanvas.height = Math.round(scaleView.clientHeight * dpr);
 }
@@ -2568,7 +2599,7 @@ function startGame(game: string): void {
   if (game === "point") { void startPointing(); return; }
   if (game === "scale") { openScale(); return; }
   if (game === "depth") { openDepth(); return; }
-  if (game === "satellites" || game === "planets" || game === "news") { openPage(game); return; }
+  if (game === "satellites" || game === "planets" || game === "news" || game === "films") { openPage(game); return; }
   if (game === "teach") { togglePanel(playBtn, teachPanel, true); renderTeach(); return; }
   if (game === "calendar") { togglePanel(playBtn, calPanel, true); renderCalendar($<HTMLElement>("#cal-list"), "all", 40); return; }
   if (game === "hunt") { endQuiz(); startHunt(); return; }
@@ -3526,6 +3557,8 @@ async function start(): Promise<void> {
   idle(() => { ensureDetailViewer(); idle(() => gallery.prewarm()); });
   idle(() => renderLpCalendar(), 1500);
   (window as unknown as { starmap: unknown }).starmap = {
+    /** For scripts/uhd.mjs, which makes the 4K pictures and videos of the objects ahead of time. */
+    studio: async (id: string, words = true, detail: 0 | 1 | 2 = 1) => { const f = FAMOUS.find((x) => x.id === id)!, m = await import("./ui/uhd"); return m.Studio.open({ id, name: f.name, kind: f.kind }, await freshScene(f), words, detail); },
     cam, select, search: (q: string) => search(q, cat!, names),
     get selected() { return selected; }, get gmax() { return Math.max(cat?.gmax ?? 0, ...[...loadedTiles.values()].map((t) => t.entry.gmax)); },
     get tilesLoaded() { return loadedTiles.size; }, get starsDrawn() { return renderer.starCount(); },

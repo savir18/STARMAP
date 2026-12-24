@@ -1,4 +1,5 @@
 /** The title screen shown before the map. */
+import { pixelRatio } from "../render/quality";
 
 const SKIP_KEY = "starmap.skipIntro";
 
@@ -175,7 +176,7 @@ export class Intro {
       this.globeLast = t;
       const rect = cv.getBoundingClientRect();
       if (rect.bottom < 0 || rect.width === 0) return; // scrolled away
-      const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(rect.width * dpr);
+      const dpr = pixelRatio(), w = Math.round(rect.width * dpr);
       if (cv.width !== w) { cv.width = w; cv.height = w; }
       const ctx = cv.getContext("2d")!;
       ctx.clearRect(0, 0, w, w);

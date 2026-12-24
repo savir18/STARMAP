@@ -1,5 +1,6 @@
 // Hologram mode: the same object drawn from several sides at once, laid out so that a clear plastic pyramid (or one
 // sheet at 45 degrees) reflects it into thin air: the old stage trick called Pepper's ghost. See docs/hologram.md.
+import { isUhd, pixelRatio } from "../render/quality";
 import type { Scene } from "../render/scene";
 import { ModelViewer } from "../render/model3d";
 import "./hologram.css";
@@ -120,14 +121,14 @@ export function openHologram(host: HTMLElement, o: HologramOptions): Hologram {
   const draw = (now: number) => {
     raf = requestAnimationFrame(draw);
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
-    const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    const dpr = pixelRatio(), W = innerWidth, H = innerHeight;
     if (out.width !== Math.round(W * dpr) || out.height !== Math.round(H * dpr)) { out.width = Math.round(W * dpr); out.height = Math.round(H * dpr); turn = 0; }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, out.width, out.height);
     if (!ready || !viewer || viewer.lost) return;
     yaw += st.spin * 0.35 * dt;
     if (sim) { sim.t = (sim.t + dt / (sim.line.duration + 4)) % 1; sim.line.seek(Math.min(1, sim.t * ((sim.line.duration + 4) / sim.line.duration))); }
     const setup = !host.classList.contains("on") && !rec, wide = W > 720; // while the menu is open, preview in the space beside it
-    const p = layoutPlan(st.layout, setup && wide ? W - 340 : W, setup && !wide ? H * 0.38 : H, st.scale, st.above), px = Math.round(Math.min(900, p.size * dpr));
+    const p = layoutPlan(st.layout, setup && wide ? W - 340 : W, setup && !wide ? H * 0.38 : H, st.scale, st.above), px = Math.round(Math.min(isUhd() ? 2160 : 900, p.size * dpr));
     viewer.sized = px;
     // several sides are several drawings: one a frame is enough on a slow phone, the rest keep their last picture
     const all = p.faces.length === 1 || viewer.speed < 22 || drawn < 8 || turn < 4;
@@ -171,7 +172,7 @@ export function openHologram(host: HTMLElement, o: HologramOptions): Hologram {
     if (!type || !out.captureStream) { o.toast("This browser can't save videos. Try Chrome on a computer."); return; }
     const parts: Blob[] = [], was = st.spin; let left = 12;
     st.spin = (2 * Math.PI) / 12 / 0.35; // one full turn, so the clip loops
-    rec = new MediaRecorder(out.captureStream(30), { mimeType: type, videoBitsPerSecond: 12e6 });
+    rec = new MediaRecorder(out.captureStream(30), { mimeType: type, videoBitsPerSecond: isUhd() ? 40e6 : 12e6 });
     rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
     rec.onstop = () => { rec = null; st.spin = was; if (closed) return; b.textContent = "Save a video"; save_(new Blob(parts, { type }), `starloom-${subject}.${type.includes("mp4") ? "mp4" : "webm"}`); o.toast("Video saved. It loops: play it on repeat."); };
     rec.start();

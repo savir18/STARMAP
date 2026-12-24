@@ -1302,3 +1302,13 @@ body.touring .hub, body.intro-open .hub { display: none; }
 }
 
 .ov-info .ov-sky { display: flex; width: 100%; align-items: center; justify-content: center; margin: 8px 0 0; }
+
+/* 4K pictures and videos of an object */
+.ov-uhd { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ov-uhd button { flex: 1 1 130px; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 3px; background: none; color: var(--text); font: 500 .84rem var(--font); }
+.ov-uhd button:hover { border-color: var(--accent); }
+.ov-uhd button:disabled { opacity: .5; }
+.ov-uhd p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: .82rem; }
+.ov-uhd p:empty { display: none; }
+.ov-uhd a { flex: 1 1 130px; min-height: 38px; padding: 6px 10px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font: 500 .84rem var(--font); text-decoration: none; box-sizing: border-box; }
+.ov-uhd a:hover { border-color: var(--accent); }
