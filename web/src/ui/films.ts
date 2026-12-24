@@ -52,7 +52,7 @@ export function openFilms(host: HTMLElement, o: { onClose: () => void }): { clos
   host.innerHTML = `<div class="fm"><header class="pg-head fm-head"><div><h2>Films</h2><p class="pg-sub">Simulations, tours and 3D objects. Watch them here or download them in 4K.</p></div><button class="pg-close" data-close aria-label="Close films">✕</button></header>
 <section aria-labelledby="fm-a"><h3 id="fm-a">Simulations</h3><div class="fm-grid first">${FILMS.map(filmCard).join("")}</div></section>
 <section aria-labelledby="fm-b"><h3 id="fm-b">Guided tours</h3><p>Each one flies through the real sky and stops at our 3D models.</p><div class="fm-grid three">${TOUR_FILMS.map(filmCard).join("")}</div></section>
-<section aria-labelledby="fm-c"><h3 id="fm-c">3D objects</h3><p>Every object as a 4K picture, and nearly all as a 12-second 4K video. These are models, not photographs.</p><ul class="fm-things">${FAMOUS.map(objectCard).join("")}</ul></section>
+<section aria-labelledby="fm-c"><h3 id="fm-c">3D objects</h3><p>Every object as a 4K picture and a short 4K video. These are models, not photographs.</p><ul class="fm-things">${FAMOUS.map(objectCard).join("")}</ul></section>
 <aside><h3>More from ESA's Gaia team</h3><p>The scientists behind the data make films too. These open on ESA's site, where you can download them.</p><ul>${ESA.map(([t, d, u]) => `<li><a href="${u}" target="_blank" rel="noopener noreferrer" lang="en" translate="no"><b>${t}</b><span>${d}</span></a></li>`).join("")}</ul></aside>
 <p class="fm-foot">You may share and use our films and pictures. Please keep the credit: Starloom, data ESA/Gaia/DPAC.</p></div>`;
   const videos = [...host.querySelectorAll("video")];
@@ -63,7 +63,10 @@ export function openFilms(host: HTMLElement, o: { onClose: () => void }): { clos
     v.addEventListener("play", () => { for (const w of videos) if (w !== v) w.pause(); v.closest("article")!.classList.add("on"); });
     v.addEventListener("error", () => { v.closest("article")!.querySelector<HTMLElement>(".fm-bad")!.hidden = false; });
   }
-  const close = () => { for (const v of videos) { v.pause(); v.removeAttribute("src"); v.load(); } o.onClose(); };
+  let closed = false;
+  const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.fullscreenElement) { e.stopPropagation(); close(); } };
+  addEventListener("keydown", onKey, true);
+  const close = () => { if (closed) return; closed = true; removeEventListener("keydown", onKey, true); for (const v of videos) { v.pause(); v.removeAttribute("src"); v.load(); } o.onClose(); };
   host.querySelector("[data-close]")!.addEventListener("click", close);
   host.classList.add("ready");
   return { close, state: () => ({ films: videos.length, playing: videos.filter((v) => !v.paused).length }) };
