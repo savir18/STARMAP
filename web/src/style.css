@@ -820,8 +820,6 @@ body.intro-open .pointer-readout { display: none; }
 .lp-search { max-width: none; margin: 12px 0 0; width: 100%; }
 .lp-card .lp-search { order: 0; position: relative; z-index: 5; }
 .lp-search input { width: 100%; }
-#vrsheet #vr-start { position: sticky; bottom: 0; z-index: 1; background: color-mix(in srgb, var(--accent) 18%, #070b12); box-shadow: 0 -14px 18px 6px #070b12, 0 14px 0 8px #070b12; } /* solid, over the list that scrolls under it */
-@media (max-height: 520px) { #vrsheet { top: 8px; bottom: 8px; max-height: none; } }
 .lp-search .results { text-align: left; }
 .by-count { display: inline-block; min-width: 1.5em; margin: 0 -8px 0 2px; padding: 3px 8px; border-radius: 3px; background: rgba(28, 18, 0, .16); font: 600 .84em/1.2 var(--mono); text-align: center; }
 .by-count[hidden] { display: none; }
@@ -839,7 +837,11 @@ body.intro-open .pointer-readout { display: none; }
 .touch-only { display: none !important; }
 @media (pointer: coarse) { .touch-only { display: inline-flex !important; } }
 @media (max-width: 1400px) { body.mode-horizon .find-btn > span { display: none; } body.mode-horizon .find-btn { padding: 0 12px; } }
-@media (max-width: 720px) { .chip.gps > span { display: none; } .chip.gps { padding: 0 11px; } }
+@media (max-width: 1000px) { .chip.gps > span { display: none; } .chip.gps { padding: 0 11px; } }
+@media (max-width: 720px) { /* beside the logo, so the place and time keep their row */
+  #whatsup { position: absolute; right: 10px; top: max(8px, env(safe-area-inset-top)); max-width: calc(100vw - 196px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 350px) { #whatsup.chip { padding: 0 6px; font-size: .74rem; } .lp-nav { gap: 5px; padding-left: 10px; padding-right: 10px; } .lp-nav .by-star { padding: 0 8px; } .lp-nav .lang-pick { max-width: 62px; } }
 .chip.gps.busy svg { animation: cine-turn 1.6s linear infinite; }
 @keyframes cine-turn { to { transform: rotate(360deg); } }
 
