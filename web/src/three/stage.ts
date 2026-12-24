@@ -1,5 +1,6 @@
 // The shared 3D stage for Satellites and Planetary systems: renderer, orbit controls, the real stars as a
 // backdrop, camera moves, and labels that follow points in the scene. Loaded only when one of them opens.
+import { pixelRatio } from "../render/quality";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
@@ -26,7 +27,7 @@ export class Stage {
   private move: { p0: THREE.Vector3; p1: THREE.Vector3; t0: THREE.Vector3; t1: THREE.Vector3; at: number; dur: number } | null = null;
   private ro: ResizeObserver;
   private stars: THREE.Points | null = null;
-  readonly dpr = Math.min(devicePixelRatio || 1, 2);
+  readonly dpr = pixelRatio();
 
   constructor(readonly canvas: HTMLCanvasElement, private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });

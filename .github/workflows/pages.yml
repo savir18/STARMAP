@@ -49,6 +49,12 @@ jobs:
         run: node scripts/live/fetch-live.mjs
         continue-on-error: true
       - run: npm run build
+      # The 1080p films come from the "films" branch, after the build, so they stay out of the offline download.
+      - name: Add the films
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse --branch films "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" /tmp/films && git -C /tmp/films sparse-checkout set web && cp /tmp/films/web/*.mp4 dist/films/ || echo "::warning::The films could not be added; the page offers the 4K downloads only."
       - name: Check the site has its data files
         run: |
           for f in manifest.json tiles.json names.json constellations.json messier.json deepsky.json near.json milkyway.json; do

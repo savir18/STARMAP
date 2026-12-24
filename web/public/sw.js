@@ -21,7 +21,7 @@ async function copy(req, url) {
 
 self.addEventListener("fetch", (e) => {
   const req = e.request, url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== location.origin || url.pathname.endsWith("/offline.json")) return;
+  if (req.method !== "GET" || url.origin !== location.origin || /\/offline\.json$|\.mp4$/.test(url.pathname)) return; // films are streamed, never kept
   if (req.headers.get("x-pack")) return; // the download itself stores what it fetches
   const tile = /\/data\/tiles\//.test(url.pathname), built = /\/assets\//.test(url.pathname);
   e.respondWith((async () => {

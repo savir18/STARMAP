@@ -3,6 +3,8 @@ import { FAMOUS, type ClusterData, type Famous, type ObjectKind } from "../data/
 import { ModelViewer, webgl2Available } from "../render/model3d";
 import { teffToRgb, type Scene } from "../render/scene";
 import { fetchWiki, wikiImage } from "../data/wiki";
+import { pictureUrl, videoUrl } from "../data/uhd-files";
+import { isUhd, photoWidth } from "../render/quality";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const KINDS: [ObjectKind | "all", string][] = [["all", "All"], ["star", "Stars"], ["system", "Star systems"], ["blackhole", "Black holes"], ["cluster", "Clusters"], ["nebula", "Nebulae"], ["galaxy", "Galaxies"], ["simulation", "Simulations"]];
@@ -12,6 +14,16 @@ const CLUSTER_DATA: Record<string, string> = { pleiades: "pleiades.json", hyades
 const clusterCache = new Map<string, Promise<ClusterData | undefined>>();
 /** The scene for an object, fetching real Gaia cluster members where there are some. */
 const sceneCache = new Map<string, Promise<Scene>>();
+
+/** The 4K downloads of an object, and a picture of the view on screen. The ready-made ones have far more detail than a browser can draw. */
+const uhdHtml = (f: Famous): string => `<div class="ov-uhd">${[pictureUrl(f.id) && `<a href="${pictureUrl(f.id)}" rel="noopener">4K picture</a>`, videoUrl(f.id) && `<a href="${videoUrl(f.id)}" rel="noopener">4K video</a>`].filter(Boolean).join("")}<button data-act="shot">Save this view in 4K</button><button data-act="film">Film this view in 4K</button><p role="status"></p></div>`;
+
+/** A copy of the model that nothing else uses, for pictures and videos. */
+export async function freshScene(f: Famous): Promise<Scene> {
+  await sceneFor(f); // fetches the star list, if it has one
+  const file = CLUSTER_DATA[f.id];
+  return file ? f.scene(await clusterCache.get(file)!) : f.scene();
+}
 
 /** The 3D model for an object, built once and kept (building the bigger ones takes a moment). */
 export function sceneFor(f: Famous, base = "./models"): Promise<Scene> {
@@ -108,6 +120,8 @@ export class Gallery {
       if (t.closest("[data-act=back]")) this.close();
       if (t.closest("[data-act=sky]") && this.current) this.onSky(this.current);
       if (t.closest("[data-act=holo]") && this.current) { this.viewer?.stop(); this.onHolo?.(this.current.id); }
+      if (t.closest("[data-act=shot]")) void this.saveUhd(false);
+      if (t.closest("[data-act=film]")) { if (this.saving) this.saving = false; else void this.saveUhd(true); }
       if (t.closest("[data-act=play]")) this.setPlaying(!this.playing);
       if (t.closest("[data-act=speed]")) {
         this.speed = this.speed >= 4 ? 1 : this.speed * 2;
@@ -193,7 +207,7 @@ export class Gallery {
   prewarm(): void {
     if (this.viewer || !webgl2Available()) return;
     try {
-      this.viewer = new ModelViewer(this.el.querySelector(".ov-gl")!, { interactive: true, labels: this.el.querySelector<HTMLCanvasElement>(".ov-labels"), red: this.isRed() });
+      this.viewer = new ModelViewer(this.el.querySelector(".ov-gl")!, { interactive: true, labels: this.el.querySelector<HTMLCanvasElement>(".ov-labels"), red: this.isRed(), detail: isUhd() ? 1 : 0 });
     } catch { /* tried again, with a message, when an object is opened */ }
   }
 
@@ -213,7 +227,8 @@ export class Gallery {
 <dl>${f.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
 <p class="note"></p>
 <figure class="ov-photo" hidden><img alt="" /><figcaption>The real thing. <a target="_blank" rel="noopener">Photo and credit on Wikipedia ↗</a></figcaption></figure>
-${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}<button class="ov-sky ov-holo" data-act="holo">See it as a hologram</button>`;
+${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}<button class="ov-sky ov-holo" data-act="holo">See it as a hologram</button>
+${uhdHtml(f)}`;
     if (f.kind !== "simulation") void this.showPhoto(f);
     if (!webgl2Available()) { this.viewerBox.querySelector(".ov-hint")!.textContent = "3D needs WebGL 2, which this browser lacks."; return; }
     if (this.viewer?.lost) { // the browser took its context away: start again on fresh canvases
@@ -222,7 +237,7 @@ ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : 
     }
     if (!this.viewer) {
       try {
-        this.viewer = new ModelViewer(this.el.querySelector(".ov-gl")!, { interactive: true, labels: this.el.querySelector<HTMLCanvasElement>(".ov-labels"), red: this.isRed() });
+        this.viewer = new ModelViewer(this.el.querySelector(".ov-gl")!, { interactive: true, labels: this.el.querySelector<HTMLCanvasElement>(".ov-labels"), red: this.isRed(), detail: isUhd() ? 1 : 0 });
       } catch { this.viewerBox.querySelector(".ov-hint")!.textContent = "Couldn't start 3D on this device."; return; }
     }
     this.viewer.red = this.isRed();
@@ -247,7 +262,7 @@ ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : 
     const w = await fetchWiki([f.wiki ?? f.name, f.name], f.id === "sun" ? "planet" : kind).catch(() => null);
     if (!w?.image || this.current !== f) return;
     // a bigger copy made by Wikipedia's API; the summary's own small thumbnail is the fallback
-    const big = (await wikiImage(w.title, 960)) ?? w.image;
+    const big = (await wikiImage(w.title, photoWidth())) ?? w.image;
     if (this.current !== f) return;
     const fig = this.viewerBox.querySelector<HTMLElement>(".ov-photo");
     if (!fig) return;
@@ -276,7 +291,35 @@ ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : 
       : "Drag to turn · scroll or pinch to zoom · double-click to reset";
   }
 
+  /** Truthy while a 4K picture or video is being made; set to false to stop it. */
+  private saving = false;
+
+  /** Makes a 4K picture of what is on screen, or a 4K video, on this device and saves it. */
+  private async saveUhd(video: boolean): Promise<void> {
+    const f = this.current, box = this.viewerBox.querySelector<HTMLElement>(".ov-uhd"), v = this.viewer;
+    if (!f || !box || !v || this.saving) return;
+    const shot = box.querySelector<HTMLButtonElement>("[data-act=shot]")!, film = box.querySelector<HTMLButtonElement>("[data-act=film]"), say = box.querySelector("p")!, playing = this.playing;
+    const angle = { yaw: v.yaw, pitch: v.pitch, dist: v.dist, at: this.sim ? this.simT : v.age };
+    this.saving = true; shot.disabled = true; if (film) { if (video) film.textContent = "Cancel"; else film.disabled = true; }
+    this.setPlaying(false); v.stop(); // leave the graphics card to the one job
+    say.textContent = video ? "Making the video: 0%" : "Making the picture…";
+    try {
+      const m = await import("./uhd");
+      // a scene of its own: a simulation's moments are kept in it, and this page's copy must not jump about
+      const scene = await freshScene(f), s = { id: f.id, name: f.name, kind: KIND_WORD[f.kind] };
+      if (!video) { m.save(await m.modelPicture(s, scene, angle), m.fileName(f.id, "png")); say.textContent = "Saved to your downloads."; }
+      else {
+        const r = await m.modelVideo(s, scene, angle, (d) => { say.textContent = `Making the video: ${Math.floor(d * 100)}%`; return this.saving && this.current === f; });
+        if (r) m.save(r.blob, m.fileName(f.id, "mp4").replace("-4k", r.height === 2160 ? "-4k" : `-${r.height}p`));
+        say.textContent = !r ? "" : r.height === 2160 ? "Saved to your downloads." : "Saved, but this device can't make 4K video, so it is smaller.";
+      }
+    } catch (e) { console.warn("4K", e); say.textContent = video ? "This browser can't make videos. Try Chrome or Edge on a computer." : "Couldn't make the picture on this device."; }
+    this.saving = false; shot.disabled = false; if (film) { film.disabled = false; film.textContent = "Film this view in 4K"; }
+    if (this.current && !this.el.hidden) { this.viewer?.start(); if (playing && this.current === f) this.setPlaying(true); }
+  }
+
   close(): void {
+    this.saving = false;
     this.setPlaying(false);
     this.current = null;
     this.viewer?.stop();

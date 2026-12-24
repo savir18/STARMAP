@@ -1,5 +1,6 @@
 // The 3D scene for satellites: the real Earth (NASA Blue Marble and city lights) lit by the real Sun, and every
 // tracked satellite where it is right now. Distances are in Earth radii; the frame is fixed to the stars.
+import { isUhd } from "../render/quality";
 import * as THREE from "three";
 import { gstime } from "satellite.js";
 import { Stage, toScene, type Tag } from "../three/stage";
@@ -115,9 +116,9 @@ export class SatScene {
       t.colorSpace = THREE.NoColorSpace; t.anisotropy = Math.min(8, st.renderer.capabilities.getMaxAnisotropy());
       return t;
     };
-    const big = !phone && st.renderer.capabilities.maxTextureSize >= 4096;
+    const big = (!phone || isUhd()) && st.renderer.capabilities.maxTextureSize >= 4096;
     this.earth = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 64), new THREE.ShaderMaterial({
-      uniforms: { day: { value: tex(big ? "day-4k.webp" : "day-2k.webp") }, night: { value: tex("night-2k.webp") }, sun: this.sun }, vertexShader: EARTH_VS, fragmentShader: EARTH_FS }));
+      uniforms: { day: { value: tex(big ? "day-4k.webp" : "day-2k.webp") }, night: { value: tex(big ? "night-4k.webp" : "night-2k.webp") }, sun: this.sun }, vertexShader: EARTH_VS, fragmentShader: EARTH_FS }));
     st.scene.add(this.earth);
     st.scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.045, 96, 48), new THREE.ShaderMaterial({
       uniforms: { sun: this.sun }, vertexShader: AIR_VS, fragmentShader: AIR_FS, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
