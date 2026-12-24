@@ -127,7 +127,7 @@ export async function checkPages(page, { check, wait, out, prefix, url }) {
   const film = await page.evaluate(async () => { const v = document.querySelector('[data-film="orbits"] video'); v.muted = true; v.parentElement.querySelector(".fm-play").click(); for (let i = 0; i < 40 && v.currentTime < 0.2 && !v.error; i++) await new Promise((r) => setTimeout(r, 250)); return { t: v.currentTime, wide: v.videoWidth, said: !v.closest("article").querySelector(".fm-bad").hidden }; });
   check(`${prefix}: films: one plays, or says why not`, (film.t > 0.1 && film.wide === 1920) || film.said, JSON.stringify(film));
   await shot("27-films");
-  await click("[data-close]"); await wait(150);
-  check(`${prefix}: films closes`, await page.evaluate(() => !window.starmap.page));
+  await page.keyboard.press("Escape"); await wait(150);
+  check(`${prefix}: films closes with Escape`, await page.evaluate(() => !window.starmap.page));
   void url;
 }
