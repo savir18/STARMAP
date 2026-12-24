@@ -45,6 +45,8 @@ export async function checkTours(page, { check, wait, out, prefix }) {
   check(`${prefix}: tonight: shows a dark sky, whatever the hour`, await page.evaluate(() => /now|tonight/.test(document.querySelector("#place-text").textContent)), await page.$eval("#place-text", (e) => e.textContent));
   const chips = await page.evaluate(() => [...document.querySelectorAll(".place-chips > *")].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }));
   check(`${prefix}: tonight: GPS and the other buttons fit`, chips.length >= 3 && chips.every(Boolean), JSON.stringify(chips));
+  const clear = await page.evaluate(() => [...document.querySelectorAll(".place-chips > *")].filter((e) => e.offsetParent).every((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }));
+  check(`${prefix}: tonight: none of its buttons covers another`, clear);
   await shot("55-tonight");
   // GPS, with a position made up for the test: Jantar Mantar, Delhi. On the phone a made-up compass too, facing due east.
   const ctx = page.browserContext(), site = new URL(page.url()).origin;
