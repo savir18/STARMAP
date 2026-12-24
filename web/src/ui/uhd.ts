@@ -65,11 +65,11 @@ export class Studio {
   }
   get seconds(): number { return videoSeconds(this.scene); }
 
-  /** Draws the moment `t` (seconds into the video) onto `out`. */
-  frame(t: number, a?: Angle): HTMLCanvasElement {
+  /** Draws the moment `t` (seconds into the video) onto `out`: from the side `a`, or turning once round from there. */
+  frame(t: number, a?: Angle, turning = !a): HTMLCanvasElement {
     const at = this.scene.timeline?.seek(Math.min(1, t / this.seconds));
-    if (a) { this.viewer.pitch = a.pitch; this.viewer.dist = a.dist; this.viewer.held = true; }
-    this.viewer.shoot(t, a ? a.yaw : 0.6 + (this.scene.timeline ? 0.5 : 2 * Math.PI) * (t / this.seconds));
+    if (a) { this.viewer.pitch = a.pitch; if (!turning || !this.scene.timeline) { this.viewer.dist = a.dist; this.viewer.held = true; } } // a simulation filmed whole moves the camera itself
+    this.viewer.shoot(t, (a?.yaw ?? 0.6) + (turning ? (this.scene.timeline ? 0.5 : 2 * Math.PI) * (t / this.seconds) : 0));
     const x = this.out.getContext("2d")!;
     x.globalCompositeOperation = "source-over";
     x.fillStyle = "#02040a"; x.fillRect(0, 0, W, H);
@@ -102,7 +102,7 @@ export async function bestFormat(can: (codec: "avc" | "hevc" | "av1" | "vp9", o:
 }
 
 /** Makes an MP4. `progress` gets 0 … 1; return false from it to stop. Resolves null when stopped. */
-export async function modelVideo(subject: Subject, scene: Scene, progress: (done: number) => boolean): Promise<{ blob: Blob; height: number } | null> {
+export async function modelVideo(subject: Subject, scene: Scene, a: Angle, progress: (done: number) => boolean): Promise<{ blob: Blob; height: number } | null> {
   const { BufferTarget, canEncodeVideo, CanvasSource, Mp4OutputFormat, Output, Quality } = await import("mediabunny");
   const best = await bestFormat(canEncodeVideo);
   if (!best) throw new Error("no encoder");
@@ -116,7 +116,7 @@ export async function modelVideo(subject: Subject, scene: Scene, progress: (done
     await output.start();
     const n = Math.round(s.seconds * FPS);
     for (let i = 0; i < n; i++) {
-      s.frame(i / FPS);
+      s.frame(i / FPS, a, true);
       small?.getContext("2d")!.drawImage(s.out, 0, 0, best.width, best.height);
       await src.add(i / FPS, 1 / FPS);
       if (!progress((i + 1) / n)) { await output.cancel(); return null; }

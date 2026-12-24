@@ -16,7 +16,7 @@ const clusterCache = new Map<string, Promise<ClusterData | undefined>>();
 const sceneCache = new Map<string, Promise<Scene>>();
 
 /** The 4K downloads of an object, and a picture of the view on screen. The ready-made ones have far more detail than a browser can draw. */
-const uhdHtml = (f: Famous): string => `<div class="ov-uhd">${[pictureUrl(f.id) && `<a href="${pictureUrl(f.id)}" rel="noopener">4K picture</a>`, videoUrl(f.id) ? `<a href="${videoUrl(f.id)}" rel="noopener">4K video</a>` : `<button data-act="film">Make a 4K video</button>`].join("")}<button data-act="shot">Save this view in 4K</button><p role="status"></p></div>`;
+const uhdHtml = (f: Famous): string => `<div class="ov-uhd">${[pictureUrl(f.id) && `<a href="${pictureUrl(f.id)}" rel="noopener">4K picture</a>`, videoUrl(f.id) && `<a href="${videoUrl(f.id)}" rel="noopener">4K video</a>`].filter(Boolean).join("")}<button data-act="shot">Save this view in 4K</button><button data-act="film">Film this view in 4K</button><p role="status"></p></div>`;
 
 /** A copy of the model that nothing else uses, for pictures and videos. */
 export async function freshScene(f: Famous): Promise<Scene> {
@@ -309,12 +309,12 @@ ${uhdHtml(f)}`;
       const scene = await freshScene(f), s = { id: f.id, name: f.name, kind: KIND_WORD[f.kind] };
       if (!video) { m.save(await m.modelPicture(s, scene, angle), m.fileName(f.id, "png")); say.textContent = "Saved to your downloads."; }
       else {
-        const r = await m.modelVideo(s, scene, (d) => { say.textContent = `Making the video: ${Math.floor(d * 100)}%`; return this.saving && this.current === f; });
+        const r = await m.modelVideo(s, scene, angle, (d) => { say.textContent = `Making the video: ${Math.floor(d * 100)}%`; return this.saving && this.current === f; });
         if (r) m.save(r.blob, m.fileName(f.id, "mp4").replace("-4k", r.height === 2160 ? "-4k" : `-${r.height}p`));
         say.textContent = !r ? "" : r.height === 2160 ? "Saved to your downloads." : "Saved, but this device can't make 4K video, so it is smaller.";
       }
     } catch (e) { console.warn("4K", e); say.textContent = video ? "This browser can't make videos. Try Chrome or Edge on a computer." : "Couldn't make the picture on this device."; }
-    this.saving = false; shot.disabled = false; if (film) { film.disabled = false; film.textContent = "Make a 4K video"; }
+    this.saving = false; shot.disabled = false; if (film) { film.disabled = false; film.textContent = "Film this view in 4K"; }
     if (this.current && !this.el.hidden) { this.viewer?.start(); if (playing && this.current === f) this.setPlaying(true); }
   }
 

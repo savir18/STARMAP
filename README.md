@@ -53,7 +53,7 @@ Every feature is described in [docs/features.md](docs/features.md).
 
 ![Andromeda, the Crab Nebula, the Eagle Nebula, the Whirlpool, the Orion Nebula, the Sombrero, the Ring Nebula, Eta Carinae and the black hole M87*](docs/images/gallery-4k.webp)
 
-*Models drawn from code, not photographs. Every object has a 4K picture and nearly all have a 4K video. [Watch and download them](https://savir18.github.io/STARMAP/#films), or read [how they are made](docs/films.md).*
+*Models drawn from code, not photographs. Every object has a 4K picture and a 4K video. [Watch and download them](https://savir18.github.io/STARMAP/#films), or read [how they are made](docs/films.md).*
 
 ## Run it
 

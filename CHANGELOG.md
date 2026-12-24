@@ -5,8 +5,8 @@
 ### Films and 4K (#23)
 - **Films page** (`#films`): five films rendered from the Gaia data, to watch in 1080p or download in 4K: the Milky Way meeting Andromeda with 3 million stars, 3.5 million neighbours of the Sun going twice round the galaxy, a flight out of the solar neighbourhood, and two films of the sky in motion
 - **Tours as 4K films**: the three guided tours, filmed through the real sky, with a cut to the 3D model at each stop
-- **Every 3D object in 4K**: a picture of each and a video of nearly all, with new renderers for galaxies, star clusters and nebulae that show far more than a browser can draw live
-- **4K quality** setting for the whole site, and "Save this view" as a 4K picture for the sky and for any object
+- **Every 3D object in 4K**: a picture and a video of each, with new renderers for galaxies, star clusters and nebulae that show far more than a browser can draw live
+- **4K quality** setting for the whole site, and "Save this view" as a 4K picture for the sky and for any object, and "Film this view" as a 4K video for any object
 - City lights on the night side of Earth in 4K
 - 3D objects look better live too: a proper halo round the stars (its rays used to bunch into a line when seen from the side), planets you can make out on their dark side, names beside things instead of on top of them, and lines that stay visible on sharp screens
 - Bigger Wikipedia photos, sharper pictures on the object cards, and star glows that no longer end in a square
