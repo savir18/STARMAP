@@ -134,7 +134,7 @@ export function openHologram(host: HTMLElement, o: HologramOptions): Hologram {
     p.faces.forEach((f, k) => {
       if (!all && k !== turn % p.faces.length) return;
       viewer!.yaw = yaw + f.yaw; viewer!.draw(now);
-      const v = views[k]; if (v.width !== src.width) v.width = v.height = src.width;
+      const v = views[k]; if (v.width !== src.width || v.height !== src.width) v.width = v.height = src.width;
       const c = v.getContext("2d")!; c.clearRect(0, 0, v.width, v.height); c.drawImage(src, 0, 0);
       // fade to nothing at the rim: a hard edge would give the sheet away
       const m = v.width / 2, g = c.createRadialGradient(m, m, m * 0.72, m, m, m); g.addColorStop(0, "#000"); g.addColorStop(1, "transparent"); c.globalCompositeOperation = "destination-in"; c.fillStyle = g; c.fillRect(0, 0, v.width, v.height); c.globalCompositeOperation = "source-over";
@@ -178,22 +178,25 @@ export function openHologram(host: HTMLElement, o: HologramOptions): Hologram {
     const tick = () => { if (!rec) return; if (left <= 0) { rec.stop(); return; } b.textContent = `Recording… ${left}`; left--; setTimeout(tick, 1000); };
     tick();
   };
+  const gone = new AbortController();
   const close = () => {
     if (closed) return;
-    closed = true; cancelAnimationFrame(raf); if (rec) rec.stop(); stop(); viewer?.dispose(); removeEventListener("keydown", key); host.innerHTML = ""; host.className = ""; host.hidden = true; o.closed();
+    closed = true; cancelAnimationFrame(raf); if (rec) rec.stop(); stop(); viewer?.dispose(); gone.abort(); host.innerHTML = ""; host.className = ""; host.hidden = true; o.closed();
   };
   const key = (e: KeyboardEvent) => {
     if (e.key === "Escape") { e.stopPropagation(); if (host.classList.contains("on")) stop(); else close(); }
     if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && host.classList.contains("on")) { const i = o.subjects.findIndex((s) => s.id === subject), n = o.subjects.length; void show(o.subjects[(i + (e.key === "ArrowRight" ? 1 : n - 1)) % n].id); }
   };
-  addEventListener("keydown", key);
+  // the host stays on the page between visits: listeners must go with the visit, or the next click would be answered twice
+  const on = { signal: gone.signal };
+  addEventListener("keydown", key, on);
   out.addEventListener("click", () => { if (host.classList.contains("on")) stop(); });
   host.addEventListener("input", (e) => {
     const t = e.target as HTMLInputElement, k = t.dataset.h;
     if (k === "scale" || k === "spin" || k === "cm") { st[k] = Number(t.value); save(); sync(); }
     else if (k === "above") { st.above = t.checked; save(); }
     else if (k === "subject") void show(t.value);
-  });
+  }, on);
   host.addEventListener("click", (e) => {
     const t = (e.target as HTMLElement).closest<HTMLElement>("[data-h], [data-layout]");
     if (!t) return;
@@ -205,7 +208,7 @@ export function openHologram(host: HTMLElement, o: HologramOptions): Hologram {
       case "guide": { const g = $("[data-guide]"); g.hidden = !g.hidden; t.setAttribute("aria-expanded", String(!g.hidden)); if (!g.hidden) g.scrollIntoView({ block: "nearest" }); break; }
       case "template": save_(new Blob([template(st.cm)], { type: "image/svg+xml" }), "starloom-pyramid.svg"); o.toast("Pattern saved. Print it at 100% size."); break;
     }
-  });
+  }, on);
   host.hidden = false; host.className = "holo";
   void show(subject);
   raf = requestAnimationFrame(draw);

@@ -818,6 +818,7 @@ export class ModelViewer {
     ctx.font = `${11 * dpr}px Inter, system-ui, sans-serif`;
     ctx.fillStyle = this.red ? "rgba(255,110,110,.85)" : "rgba(225,232,250,.85)";
     ctx.textAlign = "left";
+    const placed: [number, number, number][] = []; // x, y and width of the names already written: two stars close together must not share a line
     for (const it of items) {
       const p = it.at;
       const cx = vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12];
@@ -825,7 +826,11 @@ export class ModelViewer {
       const cw = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
       if (cw <= 0) continue;
       const x = (cx / cw * 0.5 + 0.5) * w, y = (1 - (cy / cw * 0.5 + 0.5)) * h;
-      ctx.fillText(it.text, x + 8 * dpr, y - 8 * dpr);
+      const tx = x + 8 * dpr, tw = ctx.measureText(it.text).width, line = 14 * dpr;
+      let ty = y - 8 * dpr;
+      for (let k = 0; k < 4 && placed.some(([a, b, c]) => Math.abs(b - ty) < line && a < tx + tw && tx < a + c); k++) ty += line;
+      placed.push([tx, ty, tw]);
+      ctx.fillText(it.text, tx, ty);
     }
   }
 

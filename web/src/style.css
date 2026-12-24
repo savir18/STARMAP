@@ -240,7 +240,7 @@ body.mode-space .sky-only, body.mode-space .frame-only { display: none !importan
   .rail .views, .rail .tools { flex-direction: row; gap: 2px; }
   .rail .tools { border-top: 0; border-left: 1px solid var(--line); padding: 0 0 0 4px; }
   .rail .views { flex: 4 1 0; } .rail .tools { flex: 2.4 1 0; }
-  .rail .views button, .rail .tools button { flex: 1 1 0; min-width: 0; padding: 6px 2px 5px; font-size: .6rem; white-space: nowrap; }
+  .rail .views button, .rail .tools button { flex: 1 1 auto; min-width: 32px; padding: 6px 2px 5px; font-size: .6rem; white-space: nowrap; }
   .rail .tools button { justify-content: center; }
   .rail .tools button span { display: none; }
   .rail button svg { width: 20px; height: 20px; }
@@ -253,6 +253,18 @@ body.mode-space .sky-only, body.mode-space .frame-only { display: none !importan
   .space-hud { top: calc(var(--top) + 6px); font-size: .78rem; }
   .hint { bottom: 146px; }
 }
+/* a panel is never taller than the room it has: it scrolls instead (":not(#_)" outranks each panel's own height) */
+.pop:not(#_) { max-height: min(700px, calc(100dvh - 24px)); overflow-y: auto; }
+@media (max-width: 380px) { .lp-nav .intro-status { display: none; } .lp-nav .brand .name, .lp-nav .name { letter-spacing: .06em; } }
+@media (max-width: 720px) { .pop:not(#_) { max-height: calc(100dvh - max(8px, env(safe-area-inset-bottom)) - 126px - max(8px, env(safe-area-inset-top))); width: auto; } }
+/* the cross on every dialog, in reach however far it is scrolled */
+.pop-x { position: sticky; top: 0; z-index: 3; justify-self: end; width: 40px; height: 40px; margin: -6px -6px -38px 0; border: 1px solid var(--line-strong); border-radius: 3px; background: #0a131b; color: var(--text); font-size: .95rem; }
+.pop-x:hover { border-color: var(--accent); color: var(--accent); }
+body.red .pop-x { background: #1a0000; }
+.pop[role=dialog] > h3 { padding-right: 44px; min-height: 28px; font: 500 1.05rem/1.3 var(--font); color: var(--text); }
+.pop:focus, .hub:focus { outline: none; }
+/* fingers need more room than the text has */
+@media (pointer: coarse) { .details .term { position: relative; } .details .term::before { content: ""; position: absolute; inset: -8px -6px; } }
 .details .links a, #wiki a { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 4px; border: 1px solid var(--line-strong); color: var(--accent); }
 .details .links a:hover, #wiki a:hover { background: var(--accent-soft); text-decoration: none; }
 
@@ -659,7 +671,7 @@ body.intro-open .pointer-readout { display: none; }
 .lp-stats div:not(:nth-child(3n + 1)) { padding-left: 22px; border-left: 1px solid var(--hair); }
 .lp-stats dt { font: 400 .72rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .lp-stats dd { margin: 0; font: 100 clamp(2.8rem, 6vw, 4.8rem)/1 var(--cond); font-variant-numeric: tabular-nums; }
-.lp-stats span { font-size: .9rem; color: var(--dim); }
+.lp-stats .lp-note { font: 400 .9rem/1.5 var(--font); color: var(--dim); }
 .lp-note { max-width: 70ch; margin: 28px 0 0; color: var(--dim); line-height: 1.6; }
 .lp-how-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 460px); gap: clamp(30px, 5vw, 80px); align-items: center; }
 .lp-how-grid p { max-width: 60ch; font-size: 1.04rem; line-height: 1.7; color: #c7d0d5; }
@@ -737,8 +749,9 @@ body.intro-open .pointer-readout { display: none; }
   .intro { scroll-behavior: auto; }
 }
 
+@media (max-width: 1120px) { .lp-nav nav { display: none; } }
 @media (max-width: 900px) {
-  .lp-nav nav { display: none; }
+  .lp-nav { gap: 10px; padding-left: 14px; padding-right: 14px; } .lp-nav .lang-pick { max-width: 104px; }
   .lp-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lp-strip div:nth-child(3) { border-left: 0; }
   .lp-strip div:nth-child(n + 3) { border-top: 1px solid var(--hair); }
@@ -992,6 +1005,8 @@ body.red .badge-say { background: #160000; }
 .meteorbar[hidden] { display: none; }
 .meteorbar button { min-height: 34px; padding: 0 12px; border: 1px solid var(--line-strong); background: transparent; color: var(--text); border-radius: 3px; font: inherit; }
 .makercard { bottom: 22px; }
+.makercard .card-actions { flex-wrap: wrap; gap: 6px; }
+.makercard .card-actions button { padding: 0 12px; }
 .makercard p { font-size: .86rem; color: var(--muted); margin: 6px 0 8px; }
 .makercard input { width: 100%; min-height: 38px; padding: 0 10px; margin-bottom: 8px; background: rgba(255, 255, 255, .04); color: var(--text); border: 1px solid var(--line-strong); border-radius: 3px; font: inherit; }
 body.making #gl, body.making #overlay { cursor: crosshair; }
@@ -1018,7 +1033,9 @@ body.making #gl, body.making #overlay { cursor: crosshair; }
 .lp-medals p { font: 400 .78rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .lp-medals > p b { color: #f0bd52; font-weight: 500; }
 #lp-medal-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
-.lp-medal { width: 84px; }
+.lp-medal { width: 84px; overflow-wrap: anywhere; hyphens: auto; }
+.lp-medals .badge-say { position: static; } /* on the title page it would slide over the row */
+#badge-share { min-height: 34px; padding: 0 10px; }
 .lp-medal [data-badge] { color: var(--dim); }
 .lp-medal.got [data-badge] { color: var(--ink); }
 #lp-badge-say { top: auto; bottom: 0; margin: 12px 0 0; padding: 12px 0; background: linear-gradient(transparent, #04070b 30%); border: 0; min-height: 0; font: 400 .95rem/1.5 var(--font); letter-spacing: 0; text-transform: none; }

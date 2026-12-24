@@ -337,7 +337,7 @@ async function run(width, height, prefix) {
   // a bright star that is up right now
   const up = await page.evaluate(() => { const b = window.starmap.cam.base(), r = Math.PI / 180; return [["Vega", 279.23, 38.78], ["Sirius", 101.29, -16.72], ["Capella", 79.17, 46], ["Arcturus", 213.92, 19.18], ["Canopus", 95.99, -52.7], ["Achernar", 24.43, -57.24], ["Regulus", 152.09, 11.97]].map(([n, ra, dec]) => ({ n, ra, dec, z: b[6] * Math.cos(dec * r) * Math.cos(ra * r) + b[7] * Math.cos(dec * r) * Math.sin(ra * r) + b[8] * Math.sin(dec * r) })).sort((p, q) => q.z - p.z)[0]; });
   await page.evaluate((u) => window.starmap.vrAim(u.ra, u.dec), up);
-  await page.waitForFunction(() => window.starmap.vr?.locked, { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction((n) => window.starmap.vr?.locked === n, { timeout: 10000 }, up.n).catch(() => {}); // it may first meet another star on the way
   const vrState = await page.evaluate(() => ({ vr: window.starmap.vr, half: document.querySelector("#gl").width < document.querySelector("#vr-canvas").width }));
   check(`${prefix}: in phone VR, looking at a star opens its card`, vrState.vr?.locked === up.n && vrState.half, JSON.stringify(vrState));
   await page.screenshot({ path: `${out}/${prefix}-11v-vr.png` });

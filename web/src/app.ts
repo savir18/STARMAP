@@ -33,7 +33,7 @@ import { spectralClass, starFacts } from "./data/query";
 import { temperatureFromBpRp } from "./ui/format";
 import { MAX_YEARS, TimeTravel } from "./astro/timetravel";
 import { parseDso, type DeepSky } from "./data/dso";
-import { bayerKey, bayerOf, constellationSpan, fold, gaiaIdFromQuery, gaiaIdPosition, parseDeepSky, searchConstellations, searchDeepSky, type Constellation } from "./data/find";
+import { bayerKey, bayerOf, constellationSpan, fold, gaiaIdFromQuery, gaiaIdPosition, parseDeepSky, prepareDeepSky, searchConstellations, searchDeepSky, type Constellation } from "./data/find";
 import { Glide, Slew, prefersReducedMotion } from "./render/motion";
 import { drawHR } from "./ui/learn";
 import { LESSONS, TOURS, TourPlayer, type Check, type Tour } from "./ui/tour";
@@ -65,6 +65,7 @@ import { GaiaExtras, type Marker } from "./data/gaia-extras";
 import { blackHoleBinary, planetSystem } from "./data/objects";
 import { blackHoleHtml, planetHtml } from "./ui/panel";
 import { radiusSun } from "./ui/depict";
+import { alsoKnown, nearest } from "./data/suggest";
 import { phaseName, tonight } from "./astro/tonight";
 import { moonAt } from "./astro/moon";
 import { moonPanel, worldsPanel, type MoonView } from "./ui/extras";
@@ -77,10 +78,17 @@ type View = ViewMode | "space" | "objects";
 interface Settings { view: View; showDso: boolean; showLines: boolean; showNames: boolean; showGrid: boolean; showGaia: boolean; galactic: boolean; red: boolean; city: string }
 const DEFAULTS: Settings = { view: "map", showDso: true, showLines: true, showNames: true, showGrid: false, showGaia: true, galactic: false, red: false, city: "12.9165,79.1325" };
 
+/** Takes from what was saved only what still makes sense: an old version, or another page on this address, may have left anything there. */
+function mergeSettings(base: Settings, saved: unknown): Settings {
+  const out = { ...base } as Record<string, unknown>, j = (saved ?? {}) as Record<string, unknown>;
+  for (const k of Object.keys(base)) if (typeof j[k] === typeof out[k]) out[k] = j[k];
+  if (!["map", "planetarium", "horizon", "space", "objects"].includes(out.view as string)) out.view = base.view;
+  return out as unknown as Settings;
+}
 function loadSettings(): Settings {
   // On a phone the all-sky map is tiny, so start in the planetarium.
   const base = { ...DEFAULTS, view: (innerWidth < 720 ? "planetarium" : "map") as View };
-  try { return { ...base, ...JSON.parse(localStorage.getItem("starmap.settings") ?? "{}") }; } catch { return base; }
+  try { return mergeSettings(base, JSON.parse(localStorage.getItem("starmap.settings") ?? "{}")); } catch { return base; }
 }
 function saveSettings(s: Settings): void {
   try { localStorage.setItem("starmap.settings", JSON.stringify(s)); } catch { /* private mode: ignore */ }
@@ -1119,12 +1127,32 @@ $<HTMLButtonElement>("#find").addEventListener("click", () => finder.toggle());
 
 // pop-out panels: one open at a time; click outside or Escape closes
 const pops: [HTMLButtonElement, HTMLElement][] = [];
+// Dialogs opened from a tab go back to it when closed, and the keyboard's place goes in and out with them.
+let fromTab: { tab: HubTab | null; el: HTMLElement | null; top: number } | null = null; // set while a card of a tab opens something
+const dialogFrom = new WeakMap<HTMLElement, { tab: HubTab | null; el: HTMLElement | null; top: number }>();
 function togglePanel(btn: HTMLButtonElement, panel: HTMLElement, open = panel.hidden): void {
+  const dialog = panel.getAttribute("role") === "dialog", held = document.activeElement as HTMLElement | null;
+  if (open && panel.hidden && (dialog || panel === playPanel)) dialogFrom.set(panel, dialog && fromTab ? fromTab : { tab: dialog && !playPanel.hidden ? hubTab : null, el: held && held !== document.body ? held : null, top: playPanel.scrollTop });
   for (const [b, p] of pops) if (p !== panel && !p.hidden) { p.hidden = true; b.setAttribute("aria-expanded", "false"); }
   panel.hidden = !open;
   btn.setAttribute("aria-expanded", String(open));
   syncHub();
   dirty = true;
+  if (dialog && open) { if (!panel.querySelector(".pop-x")) addClose(panel); panel.tabIndex = -1; panel.focus({ preventScroll: true }); panel.scrollTop = 0; }
+  else if (!open && (!document.activeElement || document.activeElement === document.body)) { const el = dialogFrom.get(panel)?.el; if (el?.isConnected && el.getClientRects().length) el.focus({ preventScroll: true }); else if (held && panel.contains(held)) btn.focus({ preventScroll: true }); }
+}
+function addClose(panel: HTMLElement): void {
+  const x = document.createElement("button");
+  x.className = "pop-x"; x.textContent = "✕"; x.setAttribute("aria-label", "Close");
+  x.addEventListener("click", () => dismiss(panel));
+  panel.prepend(x);
+}
+/** Closes a panel the way a person does, with its cross or Escape: back to the tab it came from. */
+function dismiss(panel: HTMLElement): void {
+  const btn = pops.find(([, p]) => p === panel)?.[0]; if (!btn) return;
+  const from = dialogFrom.get(panel);
+  togglePanel(btn, panel, false);
+  if (from?.tab) { openHub(from.tab); playPanel.scrollTop = from.top; if (from.el?.isConnected) from.el.focus({ preventScroll: true }); }
 }
 const layersBtn = $<HTMLButtonElement>("#layers-btn"), layersPanel = $<HTMLElement>("#layers");
 const timeBtn = $<HTMLButtonElement>("#time-btn"), timePanel = $<HTMLElement>("#timepanel");
@@ -1136,7 +1164,7 @@ document.addEventListener("pointerdown", (e) => {
   for (const [b, p] of pops) if (!p.hidden && !p.contains(t) && !b.contains(t) && p !== timePanel) togglePanel(b, p, false);
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") for (const [b, p] of pops) if (!p.hidden) togglePanel(b, p, false);
+  if (e.key === "Escape") for (const [, p] of pops) if (!p.hidden) { dismiss(p); e.preventDefault(); break; } // one thing at a time: the handler below leaves it at that
 });
 
 // place and time
@@ -1274,7 +1302,7 @@ let deepSky: DeepSky[] = [];
 let deepSkyLoad: Promise<void> | null = null;
 function ensureDeepSky(): Promise<void> {
   deepSkyLoad ??= fetch(`${DATA}/deepsky.json`).then((r) => (r.ok ? r.json() : null))
-    .then((j) => { deepSky = parseDeepSky(j); if (searchBox.value.trim()) showResults(); })
+    .then((j) => prepareDeepSky(parseDeepSky(j))).then((l) => { deepSky = l; if (searchBox.value.trim()) showResults(); })
     .catch(() => { deepSkyLoad = null; });
   return deepSkyLoad;
 }
@@ -1346,7 +1374,22 @@ function findGaiaStar(id: bigint): boolean {
   return true;
 }
 
+/** Every name that can be found, for a word that matches nothing as it is spelt. */
+function* everyName(): Generator<string> {
+  for (const n of ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]) yield n;
+  for (const e of names) if (e.name) yield e.name;
+  for (const c of constellations as Constellation[]) yield c.name;
+  for (const f of FAMOUS) yield f.name;
+  for (const d of dso) if (d.name) yield d.name;
+}
+/** What was typed, then what it is also called, then the nearest spelling. */
 function gather(q: string): Found[] {
+  const also = alsoKnown(q), hits = gatherAs(q);
+  if (also) { const l = gatherAs(also.name).slice(0, 3); return [...l.map((f, i) => (i ? f : { ...f, label: `${f.label}: ${also.via}` })), ...hits.filter((h) => !l.some((x) => x.label === h.label))].slice(0, 10); }
+  if (hits.length || !cat) return hits;
+  return nearest(q, everyName()).flatMap((n) => gatherAs(n).slice(0, 1)).filter((f, i, l) => l.findIndex((x) => x.label === f.label) === i).map((f) => ({ ...f, note: "did you mean this?" }));
+}
+function gatherAs(q: string): Found[] {
   if (!cat) return [];
   const t = q.trim();
   if (!t) return [];
@@ -1460,10 +1503,26 @@ function showHelp(): void { helpShown = !helpShown; renderDetails(); }
 $<HTMLButtonElement>("#help").addEventListener("click", showHelp);
 $<HTMLButtonElement>("#help-2").addEventListener("click", () => { togglePanel(layersBtn, layersPanel, false); showHelp(); });
 
+/** Escape leaves whatever is going on over the sky; true if there was something to leave. */
+function leaveActivity(): boolean {
+  if (vr) exitVr();
+  else if (pointing) stopPointing();
+  else if (tours.tour) tours.stop();
+  else if (quiz) endQuiz();
+  else if (hunt) endHunt();
+  else if (!listenBar.hidden) stopListening();
+  else if (meteors) stopMeteors();
+  else if (maker) { if (!maker.lines.some((l) => l.length)) stopMaker(); } // never throw away a drawing
+  else if (depth) closeDepth();
+  else return false;
+  return true;
+}
 addEventListener("keydown", (e) => {
   if (intro.open || pages.current) return; // the title screen and the full-screen pages handle their own keys
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+C is copy, not "constellation lines"
   const k = e.key;
+  if (k === " " && (e.target as HTMLElement).closest?.("button, a, summary, [role=tab]")) return; // Space presses the focused button
   if (k === "/") { searchBox.focus(); e.preventDefault(); }
   else if (k === "1") setView("map");
   else if (k === "2") setView("planetarium");
@@ -1480,6 +1539,7 @@ addEventListener("keydown", (e) => {
   else if (k === "g") toggle("showGrid");
   else if (k === "r") toggle("red");
   else if (k === " ") { tt.toggle(); syncTravelUi(); e.preventDefault(); }
+  else if (k === "Escape" && (e.defaultPrevented || leaveActivity())) return;
   else if (k === "Escape") { select(-1); nearSelected = -1; tonightShown = ""; helpShown = false; renderDetails(); }
   else if (settings.view === "objects") return; // the keys below move the sky, which is hidden here
   else if (k === "+" || k === "=") { if (settings.view === "space") spaceCam.zoom(1.25); else cam.zoom(1.25); dirty = true; }
@@ -2364,6 +2424,7 @@ function openHub(tab: HubTab): void {
   $<HTMLElement>("#hub-title").textContent = HUB_TITLES[tab];
   togglePanel(playBtn, playPanel, true);
   playPanel.scrollTop = 0;
+  playPanel.tabIndex = -1; playPanel.focus({ preventScroll: true }); // the next Tab goes into the page, not along the bar
   try { history.replaceState(null, "", `#${tab}`); } catch { /* some hosts do not allow it */ }
 }
 /** Keeps the tab buttons, the page's class and the address in step with whether the page is open. */
@@ -2485,10 +2546,12 @@ playPanel.addEventListener("click", (e) => {
   if (m) { togglePanel(playBtn, playPanel, false); showFigure(loadMine()[Number(m.dataset.mine)]); return; }
   if (!l && !g) return;
   const from = hubTab;
+  fromTab = { tab: from, el: g ?? l, top: playPanel.scrollTop };
   togglePanel(playBtn, playPanel, false);
   if (g && pageFromHash(`#${g.dataset.game}`)) hubBack = from; // closing Satellites, Planets or News comes back here
-  if (l) { if (hunt) endHunt(); endQuiz(); tours.start(l.dataset.lesson!); return; }
+  if (l) { if (hunt) endHunt(); endQuiz(); fromTab = null; tours.start(l.dataset.lesson!); return; }
   startGame(g!.dataset.game!);
+  fromTab = null;
 });
 /** Open any game, lesson list or explore feature by name (from the Play menu or the title page). */
 function startGame(game: string): void {

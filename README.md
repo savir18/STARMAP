@@ -1,14 +1,31 @@
-# Starloom
+<p align="center">
+  <a href="https://savir18.github.io/STARMAP/"><img src="docs/images/banner.webp" alt="Starloom: 7.3 million stars, placed where they really are. Fly through them in your browser." width="100%"></a>
+</p>
 
-An interactive star map in the browser, built on ESA's Gaia DR4 catalogue: 7.3 million stars placed where they really are, with 3D views, satellites, planets of other stars, games, lessons and VR.
+<h1 align="center">Starloom</h1>
 
-**Live site: https://savir18.github.io/STARMAP/**
+<p align="center">
+  An interactive star map built on ESA's Gaia DR4 catalogue, with 3D views, satellites, planets of other stars, games, lessons and VR.<br>
+  Free, in nine languages, with nothing to install.
+</p>
 
-[![CI](https://github.com/savir18/STARMAP/actions/workflows/ci.yml/badge.svg)](https://github.com/savir18/STARMAP/actions/workflows/ci.yml) [![Deploy](https://github.com/savir18/STARMAP/actions/workflows/pages.yml/badge.svg)](https://github.com/savir18/STARMAP/actions/workflows/pages.yml) [![MIT licence](https://img.shields.io/badge/licence-MIT-3fd0e0)](LICENSE)
+<p align="center">
+  <a href="https://savir18.github.io/STARMAP/"><b>Open Starloom</b></a> ·
+  <a href="docs/features.md">Features</a> ·
+  <a href="docs/architecture.md">How it works</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a> ·
+  <a href="https://github.com/savir18/STARMAP/issues/new/choose">Report a problem</a>
+</p>
 
-Made by [savir18](https://github.com/savir18). Formerly called StarMap.
+<p align="center">
+  <a href="https://github.com/savir18/STARMAP/actions/workflows/ci.yml"><img src="https://github.com/savir18/STARMAP/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/savir18/STARMAP/actions/workflows/pages.yml"><img src="https://github.com/savir18/STARMAP/actions/workflows/pages.yml/badge.svg" alt="Deploy"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-3fd0e0" alt="MIT licence"></a>
+</p>
 
-![Satellites around Earth](docs/images/satellites.webp)
+![The Sun, the Crab Nebula, the black hole M87* and the Whirlpool Galaxy, turning](docs/images/objects.webp)
+
+*Four of the 32 objects you can turn in 3D. All of them are drawn live by the site.*
 
 ## What you can do
 
@@ -23,42 +40,55 @@ Made by [savir18](https://github.com/savir18). Formerly called StarMap.
 
 Every feature is described in [docs/features.md](docs/features.md).
 
-| Black hole M87* | Planetary systems |
+## A look around
+
+| Satellites around Earth | Planetary systems |
 |---|---|
-| ![The black hole M87* bending the light around it](docs/images/black-hole.webp) | ![TRAPPIST-1](docs/images/planetary-systems.webp) |
+| ![Satellites around Earth](docs/images/satellites.webp) | ![TRAPPIST-1](docs/images/planetary-systems.webp) |
 | **Constellations in depth** | **Hologram mode** |
-| ![Orion from the side](docs/images/constellation-depth.webp) | ![Four views of the sky around a clear pyramid](docs/images/hologram.webp) |
+| ![Orion with the distance of each star](docs/images/constellation-depth.webp) | ![Four views of the sky around a clear pyramid](docs/images/hologram.webp) |
 
 ## Run it
 
 You need Node 22.
 
 ```bash
-cd web
+git clone https://github.com/savir18/STARMAP.git
+cd STARMAP/web
 npm install
 npm run sample-data   # made-up satellites, planets and news, so those pages work offline
 npm run dev           # http://localhost:5173
 ```
 
-If something goes wrong or you have an idea, [open an issue](https://github.com/savir18/STARMAP/issues/new/choose).
-
 The repo holds a small preview of the star data. To use the full Gaia data, see [docs/data-pipeline.md](docs/data-pipeline.md).
+
+## How it's built
+
+TypeScript, Vite and hand-written WebGL2, with three.js only on the pages that need it. There is no server: a GitHub Action gathers the live data and builds the site every day. The [architecture page](docs/architecture.md) has a diagram.
+
+| Folder | Holds |
+|---|---|
+| `web/` | The site |
+| `pipeline/` | Python tools that pull Gaia DR4 and pack it into files the browser can read |
+| `docs/` | The pages below |
+
+**Tested on purpose.** Besides unit tests and browser checks, [stress tests](docs/testing.md) tap at random, fill the storage with rubbish, cut the network and open every page over and over, on eight screen sizes and in nine languages.
 
 ## Documentation
 
-| Page | For |
+| Using it | Building it |
 |---|---|
-| [Features](docs/features.md) | What everything does and where to find it |
-| [Architecture](docs/architecture.md) | How the code is laid out and why |
-| [Live data](docs/live-data.md) | Satellites, exoplanets, news and launches: where they come from and what happens when a source fails |
-| [Star data pipeline](docs/data-pipeline.md) | Pulling and exporting Gaia DR4 |
-| [Star file format](docs/data-format.md) | The binary files the site reads |
-| [Development and testing](docs/development.md) | Commands, tests, deploying, adding a page |
-| [Hologram](docs/hologram.md) | What you need and how to build it |
-| [Languages](docs/languages.md) | How translation works and how to add a language |
-| [Accounts](docs/accounts.md) | Turning on Google sign-in |
-| [Changelog](CHANGELOG.md) | What changed |
-| [Contributing](CONTRIBUTING.md) | Rules and first tasks |
+| [Features](docs/features.md): what everything does and where to find it | [Architecture](docs/architecture.md): how the code is laid out and why |
+| [Hologram](docs/hologram.md): what you need and how to build one | [Development](docs/development.md): commands, deploying, adding a page |
+| [User test](docs/user-testing.md): try it on five people in 15 minutes each | [Testing](docs/testing.md): the four layers and what they found |
+| [Changelog](CHANGELOG.md): what changed | [Languages](docs/languages.md): how translation works, adding a language |
+| | [Live data](docs/live-data.md): satellites, exoplanets, news and launches |
+| | [Star data pipeline](docs/data-pipeline.md) and [file format](docs/data-format.md) |
+| | [Accounts](docs/accounts.md): turning on Google sign-in |
+
+## Help out
+
+Speak Hindi, Bengali, Tamil, Telugu, Spanish, French, German or Portuguese? The translations need a native speaker's eye. [CONTRIBUTING.md](CONTRIBUTING.md) has more first tasks.
 
 ## Credits
 
@@ -69,3 +99,5 @@ Stars: ESA/Gaia/DPAC, Hipparcos (van Leeuwen 2007). Constellation lines and deep
 The code is under the [MIT licence](LICENSE): use it, change it and share it, keeping the notice.
 
 The data and images are not ours and keep their own terms. See the credits above, `web/public/data/ATTRIBUTION.md` and `web/preview-data/ATTRIBUTION.md`; the preview star data, for one, is CC BY-SA 4.0.
+
+Made by [savir18](https://github.com/savir18). Formerly called StarMap.

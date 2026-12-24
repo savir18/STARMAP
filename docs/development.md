@@ -35,6 +35,10 @@ Set `CHROME` if Chrome isn't at `/usr/bin/google-chrome`. `shots.mjs` covers the
 
 What the tests cannot cover, so try it by hand: real phone motion sensors, real lenses, a real headset, narration voices, and Google sign-in.
 
+## Stress tests
+
+`npm run stress` tries to break the site: random input, hours of use, bad internet, odd screens, damaged storage. See [testing.md](testing.md).
+
 ## Other scripts
 
 | Script | Does |
@@ -49,6 +53,7 @@ What the tests cannot cover, so try it by hand: real phone motion sensors, real 
 |---|---|---|
 | CI | Every push and pull request | Unit tests, build, browser checks, pipeline tests |
 | Live data check | Pull requests, Mondays | Real sources, then the pages that use them |
+| Stress tests | Saturdays, or by hand | The long tests in [testing.md](testing.md) |
 | Deploy website | Push to `main`, daily | Adds the Gaia and live data, builds, publishes |
 
 ## Adding a full-screen page
