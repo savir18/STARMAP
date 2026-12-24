@@ -56,7 +56,9 @@ export function starScene(teff: number, radius: number, extra: Partial<Sphere> =
   if (r < 30) {
     const gap = r + 1 + Math.max(1, r * 0.5);
     const sun: Sphere = { pos: [gap, 0, 0], r: 1, teff: 5772, spin: 0.01, spots: 0.1, glow: 0.7, label: "Sun, for scale" };
-    return { spheres: [{ ...star, pos: [-(gap - r) * 0.15, 0, 0] }, sun], clouds: [], rings: [], dist: Math.max(6, (gap + r) * 2.6), note: "Sizes to scale." };
+    // a star much smaller than the Sun: turn round the middle of the pair, or the Sun would sweep past the edge of the view
+    const small = r < 0.8, mid = small ? gap * 0.45 : 0; sun.pos = [gap - mid, 0, 0];
+    return { spheres: [{ ...star, pos: [small ? -mid : -(gap - r) * 0.15, 0, 0] }, sun], clouds: [], rings: [], dist: Math.max(small ? 7.5 : 6, (gap + r) * 2.6), note: "Sizes to scale." };
   }
   const kept = RINGS_AU.filter(([a]) => a * AU > r * 0.08 && a * AU < r * 6);
   // orbits buried inside the star sit almost on top of each other: label only the outermost of them
@@ -171,7 +173,7 @@ export function blackHoleBinary(o: { teff: number; rStar: number; mStar: number;
       { pos: [0, 0, 0], r: Math.max(0.35, o.rStar * 0.5), teff: 0, blackHole: true, glow: 1.2, minPx: 5,
         orbit: { a: (o.a * o.mStar) / M, period, phase: 0.5, ecc: o.ecc, incl: 25 }, label: o.name ?? "black hole" },
     ],
-    clouds: [background(91, 600, o.a * 6)], rings: [], dist: o.a * 3.2, pitch: 22, autoSpin: 0.5,
+    clouds: [background(91, 600, o.a * 6)], rings: [], dist: o.a * Math.max(3.2, 2.9 * (1 + o.ecc)), pitch: 22, autoSpin: 0.5,
     note: "The black hole is drawn far bigger than it is: its edge (event horizon) is only a few hundred km across. It gives off no light; Gaia found it from the star's wobble. Orbit sped up; distances shrunk.",
   };
 }
@@ -198,11 +200,11 @@ function trappist1(): Scene {
   const planets: Sphere[] = P.map((p, k) => ({ pos: [0, 0, 0], r: R[k] * 0.0092, teff: 0, planet: col[k], minPx: 7,
     orbit: { a: A[k] * AU, period: p * 1.2, phase: k * 0.37 }, label: "bcdefgh"[k] }));
   return {
-    spheres: [{ pos: [0, 0, 0], r: 0.119, teff: 2566, spots: 0.4, flare: 0.5, label: "TRAPPIST-1" }, ...planets],
+    spheres: [{ pos: [0, 0, 0], r: 0.119, teff: 2566, minPx: 12, spots: 0.4, flare: 0.5, label: "TRAPPIST-1" }, ...planets],
     clouds: [background(1, 500, 60)],
     rings: A.map((a, k) => ({ radius: a * AU, rgb: (k >= 3 && k <= 5 ? [0.45, 0.95, 0.6] : [0.5, 0.6, 0.9]) as V3 })),
     dist: 40, pitch: 35, autoSpin: 0.3,
-    note: "Orbits to scale (green: the habitable zone, where water could be liquid). Planets drawn bigger than scale; a year here lasts 1.5 to 19 days.",
+    note: "Orbits to scale (green: the habitable zone, where water could be liquid). The star and its planets are drawn bigger than scale; a year here lasts 1.5 to 19 days.",
   };
 }
 
