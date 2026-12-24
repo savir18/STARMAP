@@ -50,7 +50,7 @@ Positions use the standard SGP4 model. They are good to a few kilometres for a f
 ### Planetary systems (`#planets`)
 About 6,500 confirmed planets from the NASA Exoplanet Archive, grouped by star. Orbits have their measured size, shape and period. The green band is where a planet gets roughly the right warmth for liquid water (1.1 to 0.36 times Earth's sunlight).
 
-- **Orbits** shows the system moving. **Side by side** lines the planets up at their true relative sizes, with Earth for comparison.
+- **Orbits** shows the system moving, with sizes and gaps eased so that everything can be seen. **True distances** draws orbits, star and planets at one scale; what is too small to see is a dot. **True sizes** lines the planets up beside the edge of their star, all at one scale, with Earth for comparison.
 - **Our Solar System** can be opened the same way.
 - **Names.** Planets are lettered in the order they were found, starting at b (the star itself is "a"). Planets found together are lettered from the star outwards. A few also have names approved by the International Astronomical Union, such as Dimidium for 51 Peg b; those are listed in `OFFICIAL` in `web/src/worlds/data.ts`, checked against the [IAU's table](https://iauarchive.eso.org/public/themes/naming_exoplanets/).
 - Each planet's card says what it would be like there: your weight, how big its star looks, how long a year is.
@@ -66,7 +66,7 @@ Black holes (Sagittarius A*, M87* and Gaia BH3) bend the light of the stars behi
 Any object, the whole sky or the nearby stars, laid out for a clear plastic pyramid, a three-sided box, one leaning sheet, or a see-through display. It gives the sizes to cut, a pattern to print and a video to save. See [hologram.md](hologram.md) for what you need.
 
 ### Films (`#films`)
-Five simulations and three tours as films, to watch or to download in 1080p or 4K, and every 3D object as a 4K picture and video. The simulations have a plain note on how real they are. There are links to films by ESA's Gaia team too.
+Five simulations and three tours as films, to watch or to download in 1080p or 4K, and every 3D object as a 4K picture and video. The simulations have a plain note on how real they are. Pictures and videos open in a viewer on top of the page.
 
 **4K quality** (in Layers) draws everything on the site at 3840 pixels or more. Any view of the sky or of an object can be saved as a 4K picture. See [films.md](films.md).
 
@@ -119,3 +119,7 @@ English, Hindi, Bengali, Tamil, Telugu, Spanish, French, German and Portuguese, 
 ## Keyboard
 
 `/` search · `1`–`5` views · `c` constellations · `n` names · `m` deep-sky objects · `g` grid · `r` red light · `f` find · `l` layers · `t` time · `space` play time · `?` help · `Esc` close
+
+## Nothing leads off the site
+
+No link opens another site or another tab, except the button that asks for a star on GitHub. Wikipedia articles, headlines, 4K pictures and videos open in a window on top of the page (`web/src/ui/inside.ts`), and sources are named in plain text. `web/tests/inside.test.ts` and the browser checks fail if a link to another site appears.

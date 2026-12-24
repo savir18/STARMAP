@@ -27,7 +27,7 @@ const web = (u) => (typeof u === "string" && /^https:\/\//.test(u) ? u : null);
 
 /** Headlines only (title, who wrote it, when, link): the articles stay on their own sites. */
 export function compactNews(j, now = new Date()) {
-  const items = (j?.results ?? []).map((a) => ({ title: String(a.title ?? "").trim(), site: String(a.news_site ?? "").trim(), url: web(a.url), at: a.published_at }))
+  const items = (j?.results ?? []).map((a) => ({ title: String(a.title ?? "").trim(), site: String(a.news_site ?? "").trim(), url: web(a.url), at: a.published_at, summary: String(a.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 700) }))
     .filter((a) => a.title && a.url && !Number.isNaN(Date.parse(a.at)));
   return { updated: now.toISOString(), source: "Spaceflight News API", items: items.slice(0, 40) };
 }

@@ -1,0 +1,13 @@
+import puppeteer from "puppeteer-core";
+const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", protocolTimeout: 0, args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), W = (ms) => new Promise((r) => setTimeout(r, ms));
+const p = await b.newPage(); await p.setViewport({ width: 1280, height: 800 }); p.on("framenavigated", (f) => console.log("NAV", f.url())); p.on("pageerror", (e) => console.log("ERR", e.message));
+await p.goto("http://localhost:4173/#map"); await p.waitForFunction(() => window.starmap?.gmax > 0); await W(1000);
+await p.evaluate(() => window.starmap.setView("objects")); await W(1200); await p.evaluate(() => [...document.querySelectorAll('[data-id="vega"]')].at(-1).click()); await W(1200);
+await p.click('.ov-uhd [data-act="video"]'); await W(800); console.log("len", await p.evaluate(() => history.length)); await p.keyboard.press("Escape"); await W(600); console.log("closed", await p.evaluate(() => [history.length, location.href, !!document.querySelector("dialog")].join(" ")));
+await p.evaluate(() => { window.starmap.setView("map"); const i = document.querySelector("#search"); i.focus(); i.value = "Altair"; i.dispatchEvent(new Event("input", { bubbles: true })); }); await W(600);
+await p.keyboard.press("Enter"); await W(3000); console.log(await p.evaluate(() => [location.href, document.querySelector("#details").hidden].join(" ")).catch((e) => e.message));
+await p.evaluate(() => window.starmap.pages.open("planets")); await W(3000);
+console.log(await p.evaluate(() => [...document.querySelectorAll("#page button, .page button, .page li")].map((x) => x.textContent.trim().slice(0, 40)).slice(0, 30).join(" | ")));
+const own = await p.evaluate(() => { const x = [...document.querySelectorAll(".page button")].find((x) => /Solar System/.test(x.textContent)); x?.click(); return !!x; }); await W(3500); console.log(own); await p.screenshot({ path: "/tmp/films/w1.png" });
+await p.evaluate(() => [...document.querySelectorAll(".page button")].find((x) => /size|Side/i.test(x.textContent) && x.getAttribute("data-mode") !== null || /Sizes|Side by side/i.test(x.textContent))?.click()); await W(2500); await p.screenshot({ path: "/tmp/films/w2.png" });
+await b.close();

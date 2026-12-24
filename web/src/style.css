@@ -180,7 +180,6 @@ body.red .details .fly { color: #200; }
 #wiki img { width: 100%; max-height: 200px; object-fit: cover; border-radius: 3px; display: block; background: rgba(255, 255, 255, .03); }
 #wiki img[hidden] { display: none; }
 #wiki figcaption { font-size: .86rem; line-height: 1.5; margin: 10px 0; }
-#wiki a { color: var(--accent); font-size: .86rem; text-decoration: none; }
 #wiki small { display: block; color: var(--muted); font-size: .7rem; margin-top: 6px; }
 body.red #details-media, body.red #wiki img { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(5) brightness(.8); }
 kbd { font: inherit; font-size: .78rem; border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; background: rgba(255, 255, 255, .05); }
@@ -265,8 +264,8 @@ body.red .pop-x { background: #1a0000; }
 .pop:focus, .hub:focus { outline: none; }
 /* fingers need more room than the text has */
 @media (pointer: coarse) { .details .term { position: relative; } .details .term::before { content: ""; position: absolute; inset: -8px -6px; } }
-.details .links a, #wiki a { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 4px; border: 1px solid var(--line-strong); color: var(--accent); }
-.details .links a:hover, #wiki a:hover { background: var(--accent-soft); text-decoration: none; }
+.details .links button, #wiki button { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 4px; border: 1px solid var(--line-strong); color: var(--accent); }
+.details .links button:hover, #wiki button:hover { background: var(--accent-soft); text-decoration: none; }
 
 /* ---------------------------------------------------------------- motion */
 @keyframes rise { from { opacity: 0; translate: 0 8px; scale: .985; } to { opacity: 1; translate: 0 0; scale: 1; } }
@@ -470,7 +469,8 @@ body.mode-objects .locator, body.touring .locator, body.hunting .locator, body.f
 .ov-photo[hidden] { display: none; }
 .ov-photo img { width: 100%; max-height: 240px; object-fit: cover; border-radius: 3px; display: block; border: 1px solid var(--line); animation: fade .4s ease-out both; }
 .ov-photo figcaption { font-size: .76rem; color: var(--muted); margin-top: 6px; }
-.ov-photo a { color: var(--accent); text-decoration: none; }
+.ov-photo button { padding: 0; min-height: 32px; border: 0; background: none; color: var(--accent); font: inherit; }
+.ov-photo button:hover { text-decoration: underline; }
 .ov-mode { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; border-radius: 4px; background: rgba(10,14,28,.72); border: 1px solid var(--line); backdrop-filter: blur(8px); z-index: 2; }
 .ov-mode[hidden] { display: none; }
 .ov-mode button { border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 4px; font: inherit; font-size: .8rem; cursor: pointer; }
@@ -481,7 +481,7 @@ body.mode-objects .locator, body.touring .locator, body.hunting .locator, body.f
 .brand .name { font: 400 .86rem var(--display); letter-spacing: .16em; text-transform: uppercase; }
 .brand .logo { filter: drop-shadow(0 0 6px rgba(63, 208, 224, .35)); }
 .search input { font-family: var(--mono); font-size: .86rem; }
-.find-btn, .details .fly, .ov-sky, .ov-chips button, .open3d, .space-hud button, .finder .row-end .clear, .details .links a, #wiki a {
+.find-btn, .details .fly, .ov-sky, .ov-chips button, .open3d, .space-hud button, .finder .row-end .clear, .details .links button, #wiki button {
   font-family: var(--mono); font-size: .78rem; letter-spacing: .06em; text-transform: uppercase;
 }
 .details .fly, .ov-sky { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); font-weight: 500; box-shadow: none; }
@@ -1131,7 +1131,7 @@ body.presenter .scale-card { width: min(560px, calc(100vw - 44px)); }
 .page { position: fixed; inset: 0; z-index: 56; background: #020409; }
 .page:focus { outline: none; }
 .page[hidden] { display: none; }
-body.in-page > :not(.page.open):not(#toast):not(#teachbar):not(script) { visibility: hidden; }
+body.in-page > :not(.page.open):not(#toast):not(#teachbar):not(dialog):not(script) { visibility: hidden; }
 .page-wait { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; margin: 0; padding: 24px; text-align: center; color: var(--muted); }
 .page-wait button { padding: 10px 16px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--glass); }
 /* the 3D views, side by side */
@@ -1310,5 +1310,14 @@ body.touring .hub, body.intro-open .hub { display: none; }
 .ov-uhd button:disabled { opacity: .5; }
 .ov-uhd p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: .82rem; }
 .ov-uhd p:empty { display: none; }
-.ov-uhd a { flex: 1 1 130px; min-height: 38px; padding: 6px 10px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font: 500 .84rem var(--font); text-decoration: none; box-sizing: border-box; }
-.ov-uhd a:hover { border-color: var(--accent); }
+
+/* Who made it, and the one button that leaves the site: to the project on GitHub. */
+.by { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 40px; margin-top: 40px; padding: 22px 24px; border: 1px solid var(--line-strong); border-radius: 4px; background: rgba(255, 255, 255, .02); }
+.by-who { display: block; margin-bottom: 4px; color: var(--muted); font: 400 .78rem var(--mono); }
+.by b { display: block; font: 300 clamp(2.1rem, 5vw, 3rem)/1 "Antonio", "Arial Narrow", sans-serif; text-transform: uppercase; letter-spacing: .01em; color: var(--text); }
+.by p { margin: 0 0 12px; color: var(--muted); font-size: .92rem; line-height: 1.5; }
+.by .by-star { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 3px; background: var(--gold); color: #1c1200; font: 600 .92rem var(--font); text-decoration: none; transition: filter .15s; }
+.by .by-star:hover { filter: brightness(1.12); }
+.by .by-star:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.by-star svg { width: 19px; height: 19px; fill: currentColor; }
+@media (max-width: 560px) { .by .by-star { width: 100%; justify-content: center; box-sizing: border-box; } .by > div { flex-basis: 100%; } }

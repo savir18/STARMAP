@@ -197,10 +197,10 @@ function trappist1(): Scene {
   const P = [1.51, 2.42, 4.05, 6.1, 9.21, 12.35, 18.77], A = [0.0115, 0.0158, 0.0223, 0.0293, 0.0385, 0.0469, 0.0619];
   const R = [1.12, 1.1, 0.79, 0.92, 1.05, 1.13, 0.76]; // Earth radii
   const col: V3[] = [[0.75, 0.6, 0.5], [0.7, 0.6, 0.55], [0.6, 0.65, 0.75], [0.45, 0.6, 0.85], [0.5, 0.65, 0.8], [0.6, 0.7, 0.85], [0.7, 0.75, 0.85]];
-  const planets: Sphere[] = P.map((p, k) => ({ pos: [0, 0, 0], r: R[k] * 0.0092, teff: 0, planet: col[k], minPx: 7,
+  const planets: Sphere[] = P.map((p, k) => ({ pos: [0, 0, 0], r: R[k] * 0.0092, teff: 0, planet: col[k], minPx: 4,
     orbit: { a: A[k] * AU, period: p * 1.2, phase: k * 0.37 }, label: "bcdefgh"[k] }));
   return {
-    spheres: [{ pos: [0, 0, 0], r: 0.119, teff: 2566, minPx: 12, spots: 0.4, flare: 0.5, label: "TRAPPIST-1" }, ...planets],
+    spheres: [{ pos: [0, 0, 0], r: 0.119, teff: 2566, minPx: 22, spots: 0.4, flare: 0.5, label: "TRAPPIST-1" }, ...planets],
     clouds: [background(1, 500, 60)],
     rings: A.map((a, k) => ({ radius: a * AU, rgb: (k >= 3 && k <= 5 ? [0.45, 0.95, 0.6] : [0.5, 0.6, 0.9]) as V3 })),
     dist: 40, pitch: 35, autoSpin: 0.3,

@@ -21,7 +21,7 @@ describe("live data made compact", () => {
       { title: "A launch", news_site: "Somewhere", url: "https://example.org/a", published_at: "2026-12-21T10:00:00Z", summary: "long text" },
       { title: "Bad", news_site: "x", url: "javascript:alert(1)", published_at: "2026-12-21T10:00:00Z" },
       { title: "No date", news_site: "x", url: "https://example.org/b", published_at: "soon" }] }, now);
-    expect(d.items).toEqual([{ title: "A launch", site: "Somewhere", url: "https://example.org/a", at: "2026-12-21T10:00:00Z" }]);
+    expect(d.items).toEqual([{ title: "A launch", site: "Somewhere", url: "https://example.org/a", at: "2026-12-21T10:00:00Z", summary: "long text" }]);
   });
   it("lists coming launches in order and drops past ones", () => {
     const L = (name: string, net: string) => ({ name, net, status: { abbrev: "Go" }, launch_service_provider: { name: "ISRO" }, pad: { location: { name: "Sriharikota" } } });
