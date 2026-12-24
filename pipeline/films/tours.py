@@ -76,6 +76,7 @@ def film(name, sky_dir, models, out):
     for i, st in enumerate(stops):
         path = models / f"{MODELS.get(st['title'], '-')}-4k.mp4"; has = path.exists(); words = card(st["title"], st["text"], f"{st['name']} · {st['count']}")
         n_sky = int(SKY * FPS) if has else per; n = n_sky + (int(MODEL * FPS) if has else 0); cross = int(CROSS * FPS); new, last = Reader(path) if has else None, None
+        after = model is not None
         for k in range(max(n, per)):
             s = sky.next() if k < per else None
             if s is not None: last = s
@@ -90,7 +91,7 @@ def film(name, sky_dir, models, out):
             if not f.flags.writeable or f is last or f is tail: f = f.copy()  # the words go on a copy: the frame may be needed again
             t = k / FPS
             write(f, words, smooth(t, 0.7, 1.5) * (1 - smooth(t, n / FPS - 0.6, n / FPS - 0.05)))
-            if not has or k < n_sky - cross: corner(f, "Starloom · data: ESA/Gaia/DPAC", 1)
+            if not has or k < n_sky - cross: corner(f, "Starloom · data: ESA/Gaia/DPAC", smooth(k, cross, 1.6 * cross) if after else 1)  # not on top of the model's own
             edge = smooth(t, 0, 0.8) if i == 0 else 1 - smooth(t, n / FPS - 1, n / FPS - 0.05) if i == len(stops) - 1 else 1
             enc.stdin.write(cv2.convertScaleAbs(f, alpha=edge).data if edge < 1 else f.data); total += 1
         model = new
