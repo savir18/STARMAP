@@ -710,6 +710,10 @@ const seen = await page.evaluate(async () => {
 check("pointing in the headset names stars", seen.length >= 3, seen.join(", "));
 const inVr = (id) => page.evaluate((x) => { window.starmap.headsetDo(x); return window.starmap.headset; }, id);
 check("the headset menu starts a tour", (await inVr("tour0")).guide?.phase === "find" && (await page.evaluate(() => window.starmap.headset.menu)).includes("stop"));
+const lookAtStop = () => page.evaluate(() => { const [x, y, z] = window.starmap.headset.guide.to, yw = Math.atan2(-x, -z) / 2, pt = Math.asin(y) / 2; window.__xr.quaternion.set(Math.cos(yw) * Math.sin(pt), Math.sin(yw) * Math.cos(pt), -Math.sin(yw) * Math.sin(pt), Math.cos(yw) * Math.cos(pt)); });
+await inVr("next"); await lookAtStop(); await page.waitForFunction(() => window.starmap.headset.guide?.phase === "talk" && window.starmap.headset.guide.picture, { timeout: 15000 }).catch(() => {});
+const inTour = await page.evaluate(() => window.starmap.headset.guide); await wait(2500); await page.screenshot({ path: `${out}/headset-tour.png` });
+check("looking at a tour stop in the headset brings up its picture and story", inTour?.phase === "talk" && inTour.picture, JSON.stringify(inTour));
 await inVr("stop"); await inVr("room"); await page.waitForFunction(() => window.starmap.headset.room > 10, { timeout: 8000 }).catch(() => {});
 check("the star room shows the nearest stars by name", await page.evaluate(() => window.starmap.headset.room > 10));
 check("and leads back to the sky", (await inVr("sky")).room === -1 && (await page.evaluate(() => window.starmap.headset.menu)).includes("tour0"));

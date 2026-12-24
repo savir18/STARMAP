@@ -12,6 +12,7 @@
 - **Star count**: the title page shows how many people have starred the project on GitHub, with a button to add yours
 - The Moon has its face, bright planets glow, and Andromeda, the Orion Nebula and others appear as pictures when you zoom in on them
 - Fixed: links to `#discover`, `#learn`, `#games` and `#badges` opened the map instead
+- Fixed: on a device without a speaking voice, as in some headsets, tours raced through their stories. The words now stay long enough to read
 
 ### True proportions (#24)
 - Planetary systems have a new view, **True distances**: orbits, star and planets at one scale

@@ -820,7 +820,7 @@ body.intro-open .pointer-readout { display: none; }
 .lp-search { max-width: none; margin: 12px 0 0; width: 100%; }
 .lp-card .lp-search { order: 0; position: relative; z-index: 5; }
 .lp-search input { width: 100%; }
-#vr-start { position: sticky; bottom: 0; z-index: 1; }
+#vrsheet #vr-start { position: sticky; bottom: 0; z-index: 1; background: color-mix(in srgb, var(--accent) 18%, #070b12); box-shadow: 0 -14px 18px 6px #070b12, 0 14px 0 8px #070b12; } /* solid, over the list that scrolls under it */
 @media (max-height: 520px) { #vrsheet { top: 8px; bottom: 8px; max-height: none; } }
 .lp-search .results { text-align: left; }
 .by-count { display: inline-block; min-width: 1.5em; margin: 0 -8px 0 2px; padding: 3px 8px; border-radius: 3px; background: rgba(28, 18, 0, .16); font: 600 .84em/1.2 var(--mono); text-align: center; }

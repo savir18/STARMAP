@@ -351,5 +351,5 @@ export async function startHeadset(o: XrOptions): Promise<XrHandle> {
   };
   session.addEventListener("end", finish);
   await gl.xr.setSession(session as unknown as Parameters<typeof gl.xr.setSession>[0]);
-  return { end: () => { void session.end().catch(finish); }, state: () => ({ frames, shown, lines: lines.visible, time, stars: n, ended, menu: buttons.map((b) => b.id), room: room.visible ? roomStars.length : -1, lit: litAt >= 0 ? o.constellations[litAt].name : null, guide: guide && { phase: guide.phase, i: guide.i } }), act };
+  return { end: () => { void session.end().catch(finish); }, state: () => ({ frames, shown, lines: lines.visible, time, stars: n, ended, menu: buttons.map((b) => b.id), room: room.visible ? roomStars.length : -1, lit: litAt >= 0 ? o.constellations[litAt].name : null, guide: guide && { phase: guide.phase, i: guide.i, picture: art.visible, to: guide.stop ? tmp.set(...guide.stop.dir).applyMatrix4(sky.matrix).normalize().toArray() : null } }), act };
 }
