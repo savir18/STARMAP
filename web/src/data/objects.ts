@@ -327,7 +327,7 @@ function supernovaScene(): Scene {
       const st = supernovaAt(t);
       star.r = st.starRadius; star.teff = st.starTeff; star.spots = st.starTeff > 5000 ? 0 : 0.7;
       flash.r = st.photoRadius; flash.teff = st.photoTeff;
-      flash.glow = 1 + st.flash;
+      flash.glow = 1 + Math.min(1.5, st.flash * 5);
       if (st.starRadius > 0) star.glow = 1 + st.flash * 1.6;
       scene.spheres = [...(st.starRadius > 0 ? [star] : []), ...(st.photoRadius > 0.05 && st.starRadius === 0 ? [flash] : []), ...(st.neutronStar ? [core] : [])];
       scene.beams = st.neutronStar ? [{ at: [0, 0, 0], length: 10, turns: 0.6, tilt: 28 }] : undefined;

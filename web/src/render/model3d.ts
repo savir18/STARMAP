@@ -98,6 +98,7 @@ void main() {
     col *= mix(vec3(1.0), vec3(1.10, 0.84, 0.56), uWarm * pow(1.0 - mu, 1.5));   // and its edge, seen through cooler gas   // how a yellow star looks to the eye
     // a thin bright rim of glow over the limb
     col += glowCol * mix(vec3(1.0), vec3(1.05, 0.80, 0.50), uWarm) * pow(1.0 - mu, 4.0) * 0.45 * uGlow;
+    col = mix(col, glowCol * 1.15 + 0.25, clamp((uGlow - 1.5) * 0.7, 0.0, 1.0));   // an explosion outshines its own surface
     frag = vec4(col, 1.0);
     return;
   }
