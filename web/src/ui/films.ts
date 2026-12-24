@@ -35,9 +35,9 @@ const ESA: [string, string, string][] = [
 
 /** The guided tours as films: the real sky, with a stop at the 3D model of each thing it is about. */
 export const TOUR_FILMS: Film[] = [
-  { id: "tour-highlights", title: "Highlights of the sky", seconds: 0, mb: { hd: 0, uhd: 0 }, say: "Seven sights every stargazer should know", real: "" },
-  { id: "tour-neighbours", title: "Our stellar neighbourhood", seconds: 0, mb: { hd: 0, uhd: 0 }, say: "Fly through space to the nearest stars", real: "" },
-  { id: "tour-lifecycle", title: "The life of a star", seconds: 0, mb: { hd: 0, uhd: 0 }, say: "From cloud, to star, to giant, to remnant", real: "" },
+  { id: "tour-highlights", title: "Highlights of the sky", seconds: 80, mb: { hd: 22, uhd: 69 }, say: "Seven sights every stargazer should know", real: "" },
+  { id: "tour-neighbours", title: "Our stellar neighbourhood", seconds: 77, mb: { hd: 17, uhd: 57 }, say: "Fly through space to the nearest stars", real: "" },
+  { id: "tour-lifecycle", title: "The life of a star", seconds: 84, mb: { hd: 23, uhd: 73 }, say: "From cloud, to star, to giant, to remnant", real: "" },
 ];
 
 const filmCard = (f: Film): string => `<article data-film="${f.id}">
