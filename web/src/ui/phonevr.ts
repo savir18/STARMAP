@@ -107,6 +107,8 @@ export class HeadTracker {
   live = false;            // a sensor reading has arrived
   absolute = false;        // the compass is real (Android); otherwise north is set on start
   yaw = 0;                 // degrees added about the zenith when the compass isn't absolute
+  /** North is known: an absolute compass, or an iPhone's compass has been read. */
+  north = false;
   private wantYaw: number | null = null;
   private onEvent: Listener;
   private type = "deviceorientation";
@@ -117,6 +119,14 @@ export class HeadTracker {
       if (e.alpha == null || e.beta == null || e.gamma == null) return;
       const angle = (screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0) as number;
       const v = phoneView(e.alpha, e.beta, e.gamma, angle);
+      // an iPhone counts its turning from anywhere, but also has a compass: while the phone lies flattish the two can be
+      // matched, and from then on north is north
+      const c = e as DeviceOrientationEvent & { webkitCompassHeading?: number; webkitCompassAccuracy?: number };
+      if (typeof c.webkitCompassHeading === "number" && c.webkitCompassHeading >= 0 && (c.webkitCompassAccuracy ?? 0) >= 0 && Math.abs(e.beta) < 60 && Math.abs(e.gamma) < 45) {
+        const off = ((((360 - c.webkitCompassHeading - e.alpha - this.yaw) % 360) + 540) % 360) - 180;
+        this.yaw += this.north ? off * 0.1 : off;
+        this.north = true; this.wantYaw = null;
+      }
       if (this.wantYaw !== null) { // line the first reading up with where the camera was looking
         const now = Math.atan2(v.look[1], v.look[0]) / D;
         this.yaw = this.wantYaw - now;
@@ -147,6 +157,7 @@ export class HeadTracker {
     this.absolute = "ondeviceorientationabsolute" in window;
     this.type = this.absolute ? "deviceorientationabsolute" : "deviceorientation";
     this.yaw = 0;
+    this.north = this.absolute;
     this.wantYaw = this.absolute ? null : startAzimuthLon;
     addEventListener(this.type, this.onEvent as EventListener);
   }

@@ -4,6 +4,7 @@ import puppeteer from "puppeteer-core";
 import { mkdirSync, readFileSync } from "node:fs";
 import { checkPages } from "./page-checks.mjs";
 import { checkExtras } from "./extra-checks.mjs";
+import { checkTours } from "./tour-checks.mjs";
 
 const [url = "http://localhost:4173", out = "shots"] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
@@ -14,7 +15,7 @@ const browser = await puppeteer.launch({
 const errors = [];
 const page = await browser.newPage();
 // Requests to Wikipedia may be blocked where this runs; those are not the site's errors.
-page.on("console", (m) => { if (m.type() === "error" && !/wikipedia\.org|wikimedia\.org/.test(m.location()?.url ?? "")) errors.push(m.text()); });
+page.on("console", (m) => { if (m.type() === "error" && !/wikipedia\.org|wikimedia\.org|api\.github\.com/.test(m.location()?.url ?? "")) errors.push(m.text()); });
 page.on("error", (e) => console.error("the page crashed:", e.message));
 page.on("pageerror", (e) => errors.push(String(e)));
 // nothing may lead off the site: every link that ever appears is noted, and so is every new tab
@@ -326,11 +327,11 @@ async function run(width, height, prefix) {
   await page.waitForFunction(() => !window.starmap.slewing, { timeout: 5000 }).catch(() => {});
   await wait(300);
   const t2 = await page.$eval("#tour-title", (e) => e.textContent);
-  const ring = await page.evaluate(() => window.starmap.selected >= 0);
+  const ring = await page.evaluate(() => { const c = document.querySelector("#cine"), p = window.starmap.starScreen("Betelgeuse"); return c.classList.contains("spot") && !!p && Math.hypot(p.x - parseFloat(c.style.getPropertyValue("--sx")), p.y - parseFloat(c.style.getPropertyValue("--sy"))) < 12; });
   check(`${prefix}: tour moves to Betelgeuse and marks it`, t2 === "Betelgeuse" && ring, `${t2}, marked ${ring}`);
   await page.screenshot({ path: `${out}/${prefix}-11-tour.png` });
   const cinematic = await page.evaluate(() => document.body.classList.contains("touring") && document.querySelector("#cine").classList.contains("spot"));
-  check(`${prefix}: tour is cinematic (letterbox and spotlight on the stop)`, cinematic);
+  check(`${prefix}: tour clears the screen and rings the stop`, cinematic);
   await page.click("#tour-exit");
   check(`${prefix}: tour ends`, await page.$eval("#tourcard", (e) => e.hidden));
 
@@ -509,6 +510,7 @@ async function run(width, height, prefix) {
 
   await checkPages(page, { check, wait, out, prefix, url });
   await checkExtras(page, { check, wait, out, prefix });
+  await checkTours(page, { check, wait, out, prefix });
 
   // The map must survive heavy use. Browsers allow only so many 3D canvases and take away the oldest one's context
   // (the map's) when a page forgets to give its own back.

@@ -3,6 +3,9 @@ import type { NameEntry } from "../data/search";
 import type { SolarBody } from "../astro/planets";
 import type { DeepSky } from "../data/dso";
 import { LabelPlacer, type Rect } from "./labels";
+import { landHeight } from "./land";
+import { moonFace } from "./moonface";
+import { SKY_PICTURES, skyPicture } from "./skypics";
 
 const MONO = "'DM Mono', ui-monospace, monospace";
 const STAR_FONT = `12px ${MONO}`;
@@ -36,6 +39,10 @@ export interface OverlayState {
   showConstNames: boolean;
   /** a constellation to pick out (the quiz): its lines drawn bold in amber, the rest faint */
   focusConst?: string | null;
+  /** On a tour: only what the stop is about. Names of these stars alone (catalogue index), no markers or catalogue codes. */
+  cast?: Set<number> | null;
+  /** On a tour: lines drawn on the sky to follow, and circles that show how the sky turns. */
+  guide?: { path?: Vec3[]; grown?: number; turn?: number } | null;
   red: boolean;
   bodies: SolarBody[];
   selectedBody: string;
@@ -92,8 +99,15 @@ export class Overlay {
     // labels hide below the ground, except in phone VR where the whole sky is shown
     const zenith = cam.mode === "horizon" && !cam.perspective ? mat3MulVec(mat3Transpose(cam.base()), [0, 0, 1]) : null;
     const proj = (v: Vec3): Pt => cam.project(v, m);
-    // Labels skip anything below the horizon; lines are hidden by the ground instead.
-    const projLabel = (v: Vec3): Pt => (zenith && v[0] * zenith[0] + v[1] * zenith[1] + v[2] * zenith[2] < 0 ? null : proj(v));
+    // Labels skip anything behind the hills; lines are cut off there instead.
+    const base = zenith ? cam.base() : null;
+    const projLabel = (v: Vec3): Pt => {
+      if (base) {
+        const h = mat3MulVec(base, v);
+        if (h[2] < 0.1 && Math.asin(Math.max(-1, h[2])) / DEG < landHeight(Math.atan2(-h[1], h[0]) / DEG)) return null;
+      }
+      return proj(v);
+    };
 
     if (cam.mode === "map") this.mapOutline(cam);
     if (s.showGrid) this.grid(cam, proj);
@@ -105,7 +119,9 @@ export class Overlay {
     const area = cam.width * cam.height;
     const labels = new LabelPlacer(cam.width, cam.height, (t, font) => { ctx.font = this.big(font ?? STAR_FONT); return ctx.measureText(t).width; },
       s.avoid, Math.max(8, Math.round(area / 16000 / this.labelScale ** 2)), 14 * this.labelScale);
+    this.pictures(cam, projLabel, s);
     if (s.showLines && s.cat) this.constellationLines(cam, proj, s);
+    if (s.guide) this.guide(cam, proj, s.guide);
     if (s.showConstNames && cam.effectiveFieldDeg() < 200) this.constellationNames(cam, projLabel, s, labels);
     if (s.showDso) this.deepSky(cam, projLabel, s, labels);
     if (s.marks?.length) this.gaiaMarks(cam, projLabel, s, labels);
@@ -133,6 +149,8 @@ export class Overlay {
     }
     for (const l of labels.layout()) {
       ctx.font = this.big(l.font ?? STAR_FONT);
+      ctx.strokeStyle = "rgba(3,6,12,.72)"; ctx.lineWidth = 3; ctx.lineJoin = "round"; // readable over the Milky Way
+      ctx.strokeText(l.text, l.x + 1, l.y + 11 * this.labelScale);
       ctx.fillStyle = l.colour ?? this.colour("label");
       ctx.fillText(l.text, l.x + 1, l.y + 11 * this.labelScale);
     }
@@ -203,6 +221,7 @@ export class Overlay {
   private constellationLines(cam: Camera, proj: (v: Vec3) => Pt, s: OverlayState): void {
     const colour = this.colour("line");
     const focus = s.focusConst ?? null;
+    const pxDeg = cam.mode === "map" ? (cam.scale() * 2 * Math.SQRT2) / 180 : (cam.scale() * DEG) / (cam.perspective ? 1 : 2);
     for (const f of s.constellations) {
       const mine = focus !== null && f.id === focus;
       const col = focus === null ? colour : mine ? (s.red ? "rgba(255,90,90,1)" : "rgba(242,179,61,.95)") : (s.red ? "rgba(255,80,80,.12)" : "rgba(63,208,224,.13)");
@@ -213,14 +232,16 @@ export class Overlay {
         });
         for (let i = 0; i + 1 < verts.length; i++) {
           const a = verts[i], b = verts[i + 1];
-          const steps = Math.max(2, Math.ceil(angSepDeg(a, b)));
+          const far = angSepDeg(a, b), steps = Math.max(2, Math.ceil(far));
+          // stop short of the stars, so the line doesn't run through them
+          const gap = Math.min(0.28, (mine ? 9 : 7) / Math.max(1, far * pxDeg));
           const pts: Pt[] = [];
           for (let k = 0; k <= steps; k++) {
-            const t = k / steps;
+            const t = gap + (1 - 2 * gap) * (k / steps);
             pts.push(proj(normalize([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t])));
           }
-          // shorten the ends so lines don't run through the star discs
-          this.stroke(pts, cam, col, [], mine ? 2.2 : 0.9);
+          if (mine) this.stroke(pts, cam, s.red ? "rgba(255,60,60,.16)" : "rgba(242,179,61,.16)", [], 8);
+          this.stroke(pts, cam, col, [], mine ? 1.8 : 1);
         }
       });
     }
@@ -242,18 +263,17 @@ export class Overlay {
     if (cam.perspective) { this.horizonLine(cam, proj, toSky); return; }
     const pts: { x: number; y: number }[] = [];
     for (let az = 0; az <= 360; az += 1) {
-      const p = proj(mat3MulVec(toSky, radecToVec(-az, 0)));
+      const p = proj(mat3MulVec(toSky, radecToVec(-az, landHeight(az))));
       if (p) pts.push(p);
     }
+    // the hills are painted by the sky renderer: here, whatever lies behind them is wiped away
     const nadir = proj(mat3MulVec(toSky, [0, 0, -1]));
     ctx.beginPath();
     pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     ctx.closePath();
     const inside = nadir ? pointInPolygon(nadir, pts) : false;
     if (!inside) ctx.rect(0, 0, cam.width, cam.height);
-    ctx.fillStyle = this.redMode ? "rgba(25,0,0,.92)" : "rgba(14,20,18,.92)";
-    ctx.fill("evenodd");
-    this.stroke(pts, cam, this.colour("horizon"), [], 1.5);
+    ctx.save(); ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "#000"; ctx.fill("evenodd"); ctx.restore();
     ctx.font = "600 14px 'Inter', system-ui, sans-serif";
     ctx.fillStyle = this.colour("horizon");
     ctx.textAlign = "center";
@@ -297,6 +317,7 @@ export class Overlay {
     const ctx = this.ctx;
     const sun = s.bodies.find((b) => b.name === "Sun");
     const wide = cam.effectiveFieldDeg() > 60;
+    const pxDeg = cam.mode === "map" ? (cam.scale() * 2 * Math.SQRT2) / 180 : (cam.scale() * DEG) / (cam.perspective ? 1 : 2);
     for (const b of [...s.bodies].reverse()) {
       // Uranus and Neptune are invisible to the eye: only show them when zoomed in or selected.
       if (wide && b.mag > 5.5 && b.name !== s.selectedBody) continue;
@@ -306,14 +327,20 @@ export class Overlay {
       const visible = projLabel(v) !== null;
       ctx.globalAlpha = visible ? 1 : 0.25;
       if (b.name === "Sun") {
-        ctx.fillStyle = this.colour("sun");
-        ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, 2 * Math.PI); ctx.fill();
+        const r = Math.max(8, 0.266 * pxDeg);
+        this.halo(p, r * 5, this.redMode ? "255,80,80" : "255,214,140", 0.55);
+        ctx.fillStyle = this.redMode ? this.colour("sun") : "#fff3d2";
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); ctx.fill();
       } else if (b.name === "Moon") {
         const sp = sun ? proj(radecToVec(sun.ra, sun.dec)) : null;
         const angle = sp ? Math.atan2(sp.y - p.y, sp.x - p.x) : 0;
-        this.moon(p, 8, b.phase, angle);
+        const north = proj(radecToVec(b.ra, Math.min(89.9, b.dec + 0.5)));
+        const r = Math.max(cam.mode === "horizon" ? 11 : 9, 0.259 * pxDeg);
+        this.halo(p, r * 4.2, this.redMode ? "255,70,70" : "206,220,245", 0.12 + 0.34 * b.phase);
+        this.moon(p, r, b.phase, angle, north ? Math.atan2(north.x - p.x, p.y - north.y) : 0);
       } else {
-        const r = Math.max(2, Math.min(5, 3.5 - 0.6 * b.mag));
+        const r = Math.max(1.8, Math.min(4.4, 3.1 - 0.5 * b.mag));
+        if (b.mag < 2.5) this.halo(p, r * 6, this.redMode ? "255,80,80" : rgbOf(PLANET_COLOURS[b.name] ?? "#ffffff"), 0.42);
         ctx.fillStyle = this.redMode ? "rgba(255,80,80,1)" : PLANET_COLOURS[b.name] ?? "#fff";
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); ctx.fill();
       }
@@ -340,11 +367,12 @@ export class Overlay {
     ctx.strokeStyle = colour;
     ctx.lineWidth = 1.1;
     for (const d of s.dso) {
-      if ((d.mag ?? 99) > magLimit && d.id !== s.selectedDso) continue;
+      if (s.cast ? d.id !== s.selectedDso : (d.mag ?? 99) > magLimit && d.id !== s.selectedDso) continue;
       const p = projLabel(radecToVec(d.ra, d.dec));
       if (!p || p.x < -10 || p.y < -10 || p.x > cam.width + 10 || p.y > cam.height + 10) continue;
       ctx.beginPath();
-      if (d.kind === "galaxy") ctx.ellipse(p.x, p.y, 5, 2.5, -0.5, 0, 2 * Math.PI);
+      if (this.pictured.has(d.id)) { /* its picture is there: no symbol on top */ }
+      else if (d.kind === "galaxy") ctx.ellipse(p.x, p.y, 5, 2.5, -0.5, 0, 2 * Math.PI);
       else if (d.kind.includes("nebula") || d.kind.includes("remnant")) ctx.rect(p.x - 3.5, p.y - 3.5, 7, 7);
       else if (d.kind === "globular cluster") { ctx.arc(p.x, p.y, 4, 0, 2 * Math.PI); ctx.moveTo(p.x - 4, p.y); ctx.lineTo(p.x + 4, p.y); ctx.moveTo(p.x, p.y - 4); ctx.lineTo(p.x, p.y + 4); }
       else { ctx.setLineDash([2, 2]); ctx.arc(p.x, p.y, 4.5, 0, 2 * Math.PI); }
@@ -382,21 +410,85 @@ export class Overlay {
     }
   }
 
-  /** Moon with its lit fraction; `angle` points towards the Sun on screen. */
-  private moon(p: { x: number; y: number }, r: number, lit: number, angle: number): void {
+  private halo(p: { x: number; y: number }, r: number, rgb: string, a: number): void {
+    const g = this.ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(0.25, `rgba(${rgb},${a * 0.42})`); g.addColorStop(0.55, `rgba(${rgb},${a * 0.1})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    this.ctx.fillStyle = g;
+    this.ctx.beginPath(); this.ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); this.ctx.fill();
+  }
+
+  /** Moon with its lit fraction; `angle` points towards the Sun on screen, `north` is the turn of its north pole. */
+  private moon(p: { x: number; y: number }, r: number, lit: number, angle: number, north: number): void {
     const ctx = this.ctx;
     ctx.save();
     ctx.translate(p.x, p.y);
-    ctx.rotate(angle);
-    ctx.fillStyle = this.redMode ? "rgba(60,0,0,1)" : "#2a2f3a";
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, 2 * Math.PI); ctx.fill();
-    const light = this.redMode ? "rgba(255,90,90,1)" : "#f4f1e6";
-    ctx.fillStyle = light;
-    ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2); ctx.fill();
-    const w = r * Math.abs(1 - 2 * lit);
-    ctx.fillStyle = lit > 0.5 ? light : this.redMode ? "rgba(60,0,0,1)" : "#2a2f3a";
-    ctx.beginPath(); ctx.ellipse(0, 0, Math.max(w, 0.01), r, 0, 0, 2 * Math.PI); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 2 * Math.PI); ctx.clip();
+    ctx.save(); ctx.rotate(north);
+    if (this.redMode) { ctx.fillStyle = "rgba(255,90,90,1)"; ctx.fillRect(-r, -r, 2 * r, 2 * r); } else ctx.drawImage(moonFace(), -r, -r, 2 * r, 2 * r);
     ctx.restore();
+    // the night side: half the disc, more or less by the terminator's ellipse; earthshine keeps it from being quite black
+    ctx.rotate(angle);
+    ctx.fillStyle = this.redMode ? "rgba(40,0,0,.93)" : "rgba(9,13,24,.9)";
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 1, Math.PI / 2, (3 * Math.PI) / 2);
+    ctx.ellipse(0, 0, Math.max(0.01, (r + 1) * Math.abs(1 - 2 * lit)), r + 1, 0, -Math.PI / 2, Math.PI / 2, lit > 0.5);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Galaxies and nebulae as pictures, once they are big enough on screen to be worth it. */
+  private pictured = new Set<string>();
+  /** Called when a picture has arrived and the sky should be drawn again. */
+  onPicture: () => void = () => {};
+  private pictures(cam: Camera, projLabel: (v: Vec3) => Pt, s: OverlayState): void {
+    this.pictured.clear();
+    if (cam.mode === "map" ? cam.mapScale < 6 : cam.fovDeg > 45) return;
+    if (!s.showDso || s.years > 50000 || s.years < -50000) return;
+    const ctx = this.ctx;
+    for (const pic of SKY_PICTURES) {
+      const d = s.dso.find((x) => x.id === pic.id);
+      if (!d) continue;
+      const at = projLabel(radecToVec(d.ra, d.dec));
+      const north = at && cam.project(radecToVec(d.ra, d.dec + 0.25));
+      if (!at || !north) continue;
+      const px = Math.hypot(north.x - at.x, north.y - at.y) * 4 * pic.deg, w = px / pic.fill;
+      if (px < 16 || at.x < -w || at.y < -w || at.x > cam.width + w || at.y > cam.height + w) continue;
+      const img = skyPicture(pic, this.onPicture);
+      if (!img) continue;
+      ctx.save();
+      ctx.translate(at.x, at.y);
+      // the picture's long side lies along x; east is to the left of north on the sky
+      ctx.rotate(Math.atan2(north.y - at.y, north.x - at.x) - pic.pa * DEG);
+      ctx.globalAlpha = Math.min(1, (px - 16) / 40) * (this.redMode ? 0.35 : 0.95);
+      const h = (w * img.naturalHeight) / img.naturalWidth;
+      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      ctx.restore();
+      if (px > 40) this.pictured.add(pic.id);
+    }
+  }
+
+  /** What a tour points out: a dashed path that draws itself, or arcs showing the sky turning about the pole. */
+  private guide(cam: Camera, proj: (v: Vec3) => Pt, g: NonNullable<OverlayState["guide"]>): void {
+    const k = Math.max(0, Math.min(1, g.grown ?? 1)), gold = this.redMode ? "rgba(255,90,90,.9)" : "rgba(255,211,120,.95)";
+    if (g.path && g.path.length > 1) {
+      const pts: Pt[] = [], seg = g.path.length - 1;
+      for (let i = 0; i <= 80 * k; i++) {
+        const t = (i / 80) * seg, n = Math.min(seg - 1, Math.floor(t)), f = t - n, a = g.path[n], b = g.path[n + 1];
+        pts.push(proj(normalize([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f])));
+      }
+      this.stroke(pts, cam, gold, [9, 7], 2.2);
+      const end = pts[pts.length - 1];
+      if (end && k > 0.02) this.halo(end, 16, this.redMode ? "255,90,90" : "255,211,120", 0.7);
+    }
+    if (g.turn) {
+      const n = 26;
+      for (let i = 0; i < n; i++) {
+        const dec = 88.6 - i * 1.7, from = (i * 137.5) % 360;
+        const pts: Pt[] = [];
+        for (let j = 0; j <= 24; j++) pts.push(proj(radecToVec(from + (g.turn * j) / 24, dec)));
+        this.stroke(pts, cam, this.redMode ? "rgba(255,80,80,.4)" : `rgba(${i % 3 === 0 ? "255,224,180" : i % 3 === 1 ? "190,214,255" : "235,240,255"},${(0.5 - i * 0.012) * Math.min(1, g.turn / 12)})`, [], 1.5);
+      }
+    }
   }
 
   private starLabels(cam: Camera, proj: (v: Vec3) => Pt, s: OverlayState, labels: LabelPlacer): void {
@@ -404,7 +496,7 @@ export class Overlay {
     const f = cam.effectiveFieldDeg();
     const cutoff = Math.min(s.limitMag - 1.5, f > 250 ? 0.5 : f > 120 ? 1.3 : f > 60 ? 2.3 : f > 25 ? 3.5 : 5);
     for (const n of s.names) {
-      if (!n.name || c.g[n.index] > cutoff) continue;
+      if (!n.name || (s.cast ? !s.cast.has(n.index) : c.g[n.index] > cutoff)) continue;
       const p = proj(this.starPos(n.index, s));
       if (!p || p.x < 0 || p.y < 0 || p.x > cam.width || p.y > cam.height) continue;
       labels.add({ text: n.name, x: p.x, y: p.y, priority: 50 + c.g[n.index], font: STAR_FONT, colour: this.colour("label") });
@@ -432,6 +524,8 @@ export function targetBrackets(ctx: CanvasRenderingContext2D, x: number, y: numb
   }
   ctx.stroke();
 }
+
+const rgbOf = (hex: string): string => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",");
 
 function pointInPolygon(p: { x: number; y: number }, poly: { x: number; y: number }[]): boolean {
   let inside = false;

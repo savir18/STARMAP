@@ -2,6 +2,17 @@
 
 ## December 2026
 
+### Tours you can see, a real Milky Way, one search (#25)
+- **Guided tours rebuilt**: each stop picks out its constellation, swings the sky over to it, then dives in until the object itself fills the screen, turning. Drag to turn it. Three figures sit under the story, the dots at the bottom jump to any stop, and nothing else is on the sky. New tour: **Wonders of deep space**
+- **Tours in VR**: a VR button on every tour. The same pictures rise out of the sky at each stop, in phone VR and in headsets, and the neighbourhood tour can be taken in VR too. Headsets have hills round the horizon
+- **The Milky Way is real**: the light of two billion Gaia DR4 stars, in colour, with its dust lanes and the Magellanic Clouds. On the sky map, in the planetarium, Tonight, 3D and VR
+- **Tonight** has air and land: night, twilight and day skies, moonlight, hills and trees; stars fade, redden and twinkle near the horizon. Opened by day, it shows the sky at nightfall
+- **Tonight follows you**: it uses your GPS position (it asks once, and remembers it on your device only), names the nearest city, and on a phone turns to face the way you do. "Follow phone" keeps turning with you. iPhones now find true compass directions
+- **Search finds everything**: tours, lessons, games, pages, settings, badges and cities as well as the sky. It is on the title page too, and `/` or Ctrl+K opens it anywhere. It remembers your last five searches
+- **Star count**: the title page shows how many people have starred the project on GitHub, with a button to add yours
+- The Moon has its face, bright planets glow, and Andromeda, the Orion Nebula and others appear as pictures when you zoom in on them
+- Fixed: links to `#discover`, `#learn`, `#games` and `#badges` opened the map instead
+
 ### True proportions (#24)
 - Planetary systems have a new view, **True distances**: orbits, star and planets at one scale
 - **True sizes** (was "Side by side") shows the star at its real size too: the Sun is ten times as wide as Jupiter

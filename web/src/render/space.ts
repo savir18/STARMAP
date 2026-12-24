@@ -123,11 +123,13 @@ export class Flight {
 const GLOW_VS = "#version 300 es\nvoid main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.0-1.0,0.0,1.0); }";
 const GLOW_FS = `#version 300 es
 precision highp float;
-uniform vec3 u_r, u_u, u_f; uniform float u_s, u_dpr; uniform vec2 u_res, u_off; uniform mat3 u_eq; uniform int u_red; uniform sampler2D u_tex; out vec4 o;
+uniform vec3 u_r, u_u, u_f; uniform float u_s, u_dpr; uniform vec2 u_res, u_off; uniform mat3 u_eq; uniform int u_red, u_colour; uniform sampler2D u_tex; out vec4 o;
 void main(){
   vec2 q=(gl_FragCoord.xy/u_dpr-0.5*u_res-u_off)/u_s;
   vec3 s=u_eq*normalize(u_f+q.x*u_r+q.y*u_u);
-  float g=texture(u_tex,vec2(fract(atan(s.y,s.x)/6.283185307+1.0),(1.5707963-asin(clamp(s.z,-1.0,1.0)))/3.14159265)).r;
+  vec2 at=vec2(fract(atan(s.y,s.x)/6.283185307+1.0),(1.5707963-asin(clamp(s.z,-1.0,1.0)))/3.14159265);
+  if(u_colour==1){ vec3 t=pow(textureLod(u_tex,at,0.0).rgb,vec3(1.6))*0.55; if(u_red==1) t=vec3(dot(t,vec3(0.4)),0.0,0.0); o=vec4(t,1.0); return; }
+  float g=texture(u_tex,at).r;
   float a=pow(g,1.9)*0.24;
   vec3 col=mix(vec3(0.60,0.70,1.0),vec3(0.98,0.92,0.84),smoothstep(0.6,1.0,g));
   if(u_red==1) col=vec3(0.8,0.1,0.1);
@@ -136,8 +138,8 @@ void main(){
 const FAR_VS = `#version 300 es
 precision highp float;
 layout(location=0) in vec3 a_dir; layout(location=1) in float a_mag; layout(location=2) in vec3 a_col;
-uniform vec3 u_r,u_u,u_f; uniform float u_s,u_dpr; uniform vec2 u_res, u_off; out vec3 v_col; out float v_alpha; out float v_spike;
-void main(){ v_spike=0.0; float z=dot(a_dir,u_f); if(z<0.05){gl_Position=vec4(2.0,2.0,2.0,1.0);gl_PointSize=0.0;return;}
+uniform vec3 u_r,u_u,u_f; uniform float u_s,u_dpr; uniform vec2 u_res, u_off; out vec3 v_col; out float v_alpha; out float v_spike; out float v_glow;
+void main(){ v_spike=0.0; v_glow=0.0; float z=dot(a_dir,u_f); if(z<0.05){gl_Position=vec4(2.0,2.0,2.0,1.0);gl_PointSize=0.0;return;}
   gl_Position=vec4((vec2(dot(a_dir,u_r),dot(a_dir,u_u))/z*u_s+u_off)/(0.5*u_res),0.0,1.0);
   gl_PointSize=clamp(1.2+0.5*(6.5-a_mag),1.2,4.5)*u_dpr; v_alpha=clamp(0.10+0.075*(6.5-a_mag),0.0,0.5); v_col=a_col; }`;
 
@@ -152,8 +154,9 @@ uniform vec2 u_res, u_off;
 out vec3 v_col;
 out float v_alpha;
 out float v_spike;
+out float v_glow;
 void main() {
-  v_spike = 0.0;
+  v_spike = 0.0; v_glow = 0.0;
   vec3 v = a_pos - u_eye;
   float z = dot(v, u_f);
   float m = a_abs + 5.0 * log(max(length(v), 0.01) / 10.0) / log(10.0);
@@ -165,6 +168,7 @@ void main() {
   v_spike = clamp((1.2 - a_abs) / 3.0, 0.0, 1.0) * smoothstep(1.0, 4.0, rel);
   gl_PointSize = clamp(2.2 + 1.45 * rel, 1.6, 26.0) * (1.0 + 1.1 * v_spike) * u_dpr;
   v_alpha = clamp(0.42 + 0.3 * rel, 0.0, 1.0);
+  v_glow = clamp((rel - 5.0) / 5.0, 0.0, 0.7);
   v_col = a_col;
 }
 `;
@@ -178,7 +182,7 @@ export class SpaceRenderer {
   private glow: { prog: WebGLProgram; u: Record<string, WebGLUniformLocation | null> } | null = null;
   private far: { prog: WebGLProgram; u: Record<string, WebGLUniformLocation | null>; vao: WebGLVertexArrayObject; n: number } | null = null;
   /** The Milky Way texture (shared with the sky map), when it has loaded. */
-  tex: () => WebGLTexture | null = () => null;
+  tex: () => { tex: WebGLTexture; colour: boolean } | null = () => null;
 
   private build(vs: string, fs: string, names: string[]): { prog: WebGLProgram; u: Record<string, WebGLUniformLocation | null> } {
     const gl = this.gl, prog = gl.createProgram()!;
@@ -256,14 +260,14 @@ export class SpaceRenderer {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     const tex = this.tex();
     if (tex) {
-      this.glow ??= this.build(GLOW_VS, GLOW_FS, ["u_r", "u_u", "u_f", "u_s", "u_dpr", "u_res", "u_off", "u_eq", "u_red", "u_tex"]);
+      this.glow ??= this.build(GLOW_VS, GLOW_FS, ["u_r", "u_u", "u_f", "u_s", "u_dpr", "u_res", "u_off", "u_eq", "u_red", "u_tex", "u_colour"]);
       const g = this.glow;
       gl.useProgram(g.prog);
       gl.uniform3fv(g.u.u_r, r); gl.uniform3fv(g.u.u_u, u); gl.uniform3fv(g.u.u_f, f);
       gl.uniform1f(g.u.u_s, cam.pxPerUnit()); gl.uniform1f(g.u.u_dpr, dpr); gl.uniform2f(g.u.u_res, cam.width, cam.height); gl.uniform2f(g.u.u_off, cam.offX, -cam.offY);
       gl.uniformMatrix3fv(g.u.u_eq, false, EQ_TO_GAL); // row by row = the transpose: galactic back to equatorial
       gl.uniform1i(g.u.u_red, red ? 1 : 0);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(g.u.u_tex, 0);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.tex); gl.uniform1i(g.u.u_tex, 0); gl.uniform1i(g.u.u_colour, tex.colour ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     if (this.far?.n) {

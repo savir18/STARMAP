@@ -18,7 +18,8 @@ import { altAz, skyToHorizonMatrix } from "./astro/time";
 import { solarSystem, type SolarBody } from "./astro/planets";
 import { propagate } from "./astro/motion";
 import { DEG, angSepDeg, radecToVec, vecToRadec, type Vec3 } from "./astro/vec";
-import { Camera, type ViewMode } from "./render/camera";
+import { landHeight } from "./render/land";
+import { HORIZON_ALT, HORIZON_FOV, Camera, type ViewMode } from "./render/camera";
 import { StarRenderer } from "./render/gl";
 import { limitingMag } from "./render/limits";
 import { Overlay, type ConstellationFigure } from "./render/overlay";
@@ -30,7 +31,7 @@ import { hashForView, viewFromHash } from "./ui/hash";
 import { Finder } from "./ui/finder";
 import { animate, describeStar, type Depiction } from "./ui/depict";
 import { fetchWiki, wikiCandidates } from "./data/wiki";
-import { openArticle } from "./ui/inside";
+import { insideOpen, openArticle } from "./ui/inside";
 import { spectralClass, starFacts } from "./data/query";
 import { temperatureFromBpRp } from "./ui/format";
 import { MAX_YEARS, TimeTravel } from "./astro/timetravel";
@@ -38,12 +39,17 @@ import { parseDso, type DeepSky } from "./data/dso";
 import { bayerKey, bayerOf, constellationSpan, fold, gaiaIdFromQuery, gaiaIdPosition, parseDeepSky, prepareDeepSky, searchConstellations, searchDeepSky, type Constellation } from "./data/find";
 import { Glide, Slew, prefersReducedMotion } from "./render/motion";
 import { drawHR } from "./ui/learn";
+import { SearchBox, type Found, type SearchDeps } from "./ui/searchbox";
+import { KIND_NOTE, THINGS, fits, type Thing } from "./data/things";
+import { showStars } from "./ui/repo";
+import { gps, gpsState, heading, keepSpot, savedSpot, spotName } from "./ui/where";
+import { TourStage, stageModel } from "./ui/tourstage";
 import { LESSONS, TOURS, TourPlayer, type Check, type Tour } from "./ui/tour";
 import { EQ_TO_GAL, lookAt, mat3MulVec } from "./astro/galactic";
 import { birthdayStars, decodeFigure, encodeFigure, spawnStreak, upcomingShowers, type MyFigure, type Shower, type Streak } from "./ui/fun";
 import { medalSvg } from "./ui/badges";
 import { LESSON_PLANS, worksheetHtml, type LessonPlan } from "./ui/teach";
-import { dateLocale, savedLang, startI18n } from "./i18n/i18n";
+import { dateLocale, savedLang, startI18n, translateNow } from "./i18n/i18n";
 import { setupAccount } from "./account/panel";
 import { setupOffline } from "./ui/offline-panel";
 import { Pages, pageFromHash, type PageName } from "./ui/pages";
@@ -68,12 +74,13 @@ import { blackHoleBinary, planetSystem } from "./data/objects";
 import { blackHoleHtml, planetHtml } from "./ui/panel";
 import { radiusSun } from "./ui/depict";
 import { alsoKnown, nearest } from "./data/suggest";
-import { phaseName, tonight } from "./astro/tonight";
+import { firstDark, phaseName, tonight } from "./astro/tonight";
 import { moonAt } from "./astro/moon";
 import { moonPanel, worldsPanel, type MoonView } from "./ui/extras";
 import { compose, noteColour, play, type Playing, type SkyStar } from "./ui/listen";
 
 const DATA = "./data";
+const ARRIVED = location.hash; // read before anything tidies the address
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
 type View = ViewMode | "space" | "objects";
@@ -102,7 +109,9 @@ const glCanvas = $<HTMLCanvasElement>("#gl");
 const ovCanvas = $<HTMLCanvasElement>("#overlay");
 const status = $<HTMLDivElement>("#status");
 
-const [lat0, lon0] = settings.city.split(",").map(Number);
+const spot0 = settings.city === "geo" ? savedSpot() : null;
+if (settings.city === "geo" && !spot0) settings.city = DEFAULTS.city;
+const [lat0, lon0] = spot0 ? [spot0.lat, spot0.lon] : settings.city.split(",").map(Number);
 const cam = new Camera(innerWidth, innerHeight, { latDeg: lat0 || 12.9165, lonDeg: lon0 || 79.1325, date: new Date() });
 let renderer!: StarRenderer;
 let space!: SpaceRenderer;
@@ -117,17 +126,27 @@ let hasGl = true;
 function makeRenderers(): void {
   renderer = new StarRenderer(glCanvas);
   space = new SpaceRenderer(renderer.gl);
-  space.tex = () => renderer.glowTexture;
+  space.tex = () => renderer.milkyWay;
 }
 try { makeRenderers(); } catch {
   hasGl = false;
   status.textContent = "Your browser doesn't support WebGL2, which Starloom needs to draw the stars. Try a recent Chrome, Edge, Firefox or Safari.";
 }
 const overlay = new Overlay(ovCanvas);
+overlay.onPicture = () => { dirty = true; };
 
 // A browser may take the map's WebGL context away: too many 3D canvases, low memory, or a phone that slept.
 // Everything on the graphics card is gone then, so when it comes back all of it is built again.
 let milkyWay: Parameters<StarRenderer["setMilkyWay"]>[0] | null = null;
+let gaiaSky: ImageBitmap | null = null; // the same in colour, from all 1.8 billion Gaia stars
+async function loadGaiaSky(): Promise<void> {
+  const big = renderer.maxTexture >= 4096 && Math.max(innerWidth, innerHeight) * Math.min(2, devicePixelRatio || 1) > 1500;
+  const r = await fetch(`./sky/milkyway-${big ? "4k" : "2k"}.webp`);
+  if (!r.ok) return;
+  gaiaSky = await createImageBitmap(await r.blob());
+  renderer.setGaiaSky(gaiaSky);
+  dirty = true;
+}
 let glLost = false;
 glCanvas.addEventListener("webglcontextlost", (e) => {
   e.preventDefault(); // asks the browser to give it back
@@ -139,6 +158,7 @@ glCanvas.addEventListener("webglcontextrestored", () => {
     makeRenderers();
     if (cat) renderer.setCatalog(cat);
     if (milkyWay) renderer.setMilkyWay(milkyWay);
+    if (gaiaSky) renderer.setGaiaSky(gaiaSky);
     for (const [k, t] of loadedTiles) renderer.setChunk(k, t.cat);
     if (near) space.setStars(near);
     farSet = 0;
@@ -163,8 +183,8 @@ let names: NameEntry[] = [];
 let constellations: ConstellationFigure[] = [];
 let selected = -1;                                  // index into the base catalogue
 let selTile: { cat: Catalog; i: number } | null = null;
-type VrStop = GuideStop & { ra: number; dec: number };
-let vr: { prev: { view: View; fov: number; names: boolean; lines: boolean }; tour: VrGuide<VrStop> | null; started: number; menu: { lon: number; on: string | null; since: number } | null; wake: { release: () => Promise<void> } | null;
+type VrStop = GuideStop & { ra: number; dec: number; picture: string | null; figure: string | null };
+let vr: { risen: { title: string; at: number } | null; prev: { view: View; fov: number; names: boolean; lines: boolean }; tour: VrGuide<VrStop> | null; started: number; menu: { lon: number; on: string | null; since: number } | null; wake: { release: () => Promise<void> } | null;
   gaze: { key: string; since: number } | null; locked: { key: string; title: string; lines: string[]; at: Vec3 } | null; lostAt: number } | null = null;
 let maker: { lines: [number, number][][]; lifted: boolean } | null = null;   // making your own constellation
 let shown: MyFigure | null = null;      // a home-made constellation on the map (yours or a shared link)
@@ -180,6 +200,7 @@ const TILE_BUDGET = innerWidth < 720 ? 600_000 : 1_500_000;
 const tt = new TimeTravel();   // time-travel slider and playback
 let lastFrame = performance.now();
 let followNow = true;     // horizon clock follows real time
+let evening = false;      // ...or was set to nightfall, because Tonight was opened by day
 let dirty = true;
 let bodies: SolarBody[] = [];
 let bodiesFor = "";
@@ -191,7 +212,7 @@ let selectedDso = "";
 let gaia: GaiaExtras | null = null;   // black holes, planets and bright-star measurements from Gaia DR4
 let selectedMark = "";                // "bh:<name>" or "planet:<name>"
 let marksCache: { all: Marker[]; few: Marker[] } = { all: [], few: [] };
-const visibleMarks = (): Marker[] => (!settings.showGaia || !gaia ? [] : cam.effectiveFieldDeg() < 40 ? marksCache.all : marksCache.few);
+const visibleMarks = (): Marker[] => (!settings.showGaia || !gaia || (cam.effectiveFieldDeg() > 85 && !selectedMark) ? [] : cam.effectiveFieldDeg() < 40 ? marksCache.all : marksCache.few);
 
 function updateBodies(): void {
   const key = `${cam.observer.date.getTime()}|${cam.observer.latDeg}|${cam.observer.lonDeg}`;
@@ -222,20 +243,26 @@ function resize(): void {
   dirty = true;
 }
 
-function twilight(): { dim: number; bg: [number, number, number] } {
-  if (vr) return { dim: 1, bg: settings.red ? [0.02, 0, 0] : [0.008, 0.01, 0.02] }; // VR is a planetarium: always night
-  if (cam.mode !== "horizon") return { dim: 1, bg: settings.red ? [0.02, 0, 0] : [0.012, 0.016, 0.03] };
+/** How bright the stars are: washed out by daylight and twilight. */
+function twilight(): number {
+  if (vr || cam.mode !== "horizon") return 1; // VR is a planetarium: always night
   const s = bodies[0];
   const alt = s ? altAz(radecToVec(s.ra, s.dec), cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date).alt : -90;
   const t = Math.max(0, Math.min(1, (alt + 18) / 18)); // 0 = full night, 1 = sunrise
-  const day = alt > 0 ? Math.min(1, alt / 10) : 0;
-  const night: [number, number, number] = settings.red ? [0.02, 0, 0] : [0.012, 0.016, 0.03];
-  const dusk: [number, number, number] = settings.red ? [0.12, 0, 0] : [0.09, 0.13, 0.26];
-  const sky: [number, number, number] = settings.red ? [0.25, 0.02, 0.02] : [0.25, 0.45, 0.72];
-  const mix = (a: number[], b: number[], k: number) => a.map((x, i) => x + (b[i] - x) * k) as [number, number, number];
-  const bg = alt > 0 ? mix(dusk, sky, day) : mix(night, dusk, t * t);
-  return { dim: alt > 0 ? Math.max(0.03, 0.25 * (1 - day)) : 1 - 0.75 * t * t, bg };
+  return alt > 0 ? Math.max(0.03, 0.25 * (1 - Math.min(1, alt / 10))) : 1 - 0.75 * t * t;
 }
+
+/** Tonight's air and land: where the Sun and Moon stand, and the time for the twinkling. */
+let twinkles = !prefersReducedMotion();
+function airNow(now: number): { sun: number[]; moon: number[]; moonLit: number; time: number; land: number } | undefined {
+  if (cam.mode !== "horizon") return undefined;
+  const base = cam.base(), at = (b: SolarBody | undefined) => (b ? mat3MulVec(base, radecToVec(b.ra, b.dec)) : [0, 0, -1]);
+  const moon = bodies.find((b) => b.name === "Moon");
+  if (vr) return { sun: [0, 0, -1], moon: [0, 0, -1], moonLit: 0, time: now / 1000, land: 0.6 }; // a planetarium: always night, and you can see through the ground
+  return { sun: at(bodies[0]), moon: at(moon), moonLit: moon?.phase ?? 0, time: twinkles ? (now / 1000) % 3600 : 0, land: 1 };
+}
+let slowDraws = 0;
+let lastSky: { opts: Parameters<StarRenderer["draw"]>[1]; at: number } | null = null;
 
 /** Swap in a deeper catalogue, keeping the selection and name links. */
 function useCatalog(next: Catalog): void {
@@ -311,7 +338,8 @@ function frame(): void {
   if (vr || pointing) vrHead(); else stepMotion(now, dtMs);
   // on a tour: keep the spotlight on the stop, and push in very slowly while holding on it
   if (tours.tour) {
-    if (tours.playing && !slew && !prefersReducedMotion() && (settings.view === "planetarium" || settings.view === "horizon") && cam.fovDeg > 6) {
+    if (tourLook && (tourLook.turning || tourLook.path) && !stage.shown) dirty = true; // lines that draw themselves, stars that turn
+    if (tours.playing && !slew && !stage.shown && !prefersReducedMotion() && (settings.view === "planetarium" || settings.view === "horizon") && cam.fovDeg > 6) {
       cam.fovDeg *= 1 - dtMs * 0.000014; dirty = true;
     }
     placeSpotlight();
@@ -362,14 +390,17 @@ function paint(now: number): void {
     if (tileSet) updateTiles(); else maybeLoadDeeper();
     updateBodies();
     const limit = limitingMag(cam.effectiveFieldDeg(), deepestMag());
-    const tw = twilight();
-    renderer.draw(cam, { limitMag: limit, years: yearsOffset(), dim: tw.dim, red: settings.red, background: tw.bg });
+    lastSky = { opts: { limitMag: limit, years: yearsOffset(), dim: twilight(), red: settings.red, air: airNow(now) }, at: now };
+    renderer.draw(cam, lastSky.opts);
+    overlay.labelScale = document.body.classList.contains("presenter") ? overlay.labelScale : tourLook ? 1.25 : 1;
     overlay.draw(cam, {
       cat, names, constellations, years: yearsOffset(), selectedRef: selRef(), limitMag: limit,
       showGrid: settings.showGrid, showLines: settings.showLines, showNames: settings.showNames,
-      showConstNames: settings.showLines && cam.fieldDeg() > 25 && !focusConst, red: settings.red, focusConst: focusConst ?? litConst,
-      bodies: tt.years === 0 ? bodies : [], selectedBody, dso, showDso: settings.showDso && !focusConst, selectedDso,
-      marks: tt.years === 0 && !focusConst && !vr ? visibleMarks() : [], selectedMark,
+      showConstNames: settings.showLines && cam.fieldDeg() > 25 && !focusConst && !tourLook, red: settings.red, focusConst: focusConst ?? tourLook?.figure ?? vr?.tour?.stop?.figure ?? litConst,
+      cast: tourLook?.cast ?? null,
+      guide: tourLook && (tourLook.path || tourLook.turning) ? { path: tourLook.path ?? undefined, grown: Math.max(0, (now - tourLook.since - 2000) / 2600), turn: tourLook.turning ? Math.min(70, Math.max(0, (now - tourLook.since - 2000) / 110)) : undefined } : null,
+      bodies: tt.years === 0 && !tourLook ? bodies : [], selectedBody, dso, showDso: settings.showDso && !focusConst, selectedDso,
+      marks: tt.years === 0 && !focusConst && !tourLook && !vr ? visibleMarks() : [], selectedMark,
       highlights: finder.matches, avoid: uiRects(), selectedLabel: selRef() ? starLabel(selRef()!.i, selRef()!.cat, selRef()!.cat === cat ? names : []) : "",
     });
     drawExtras(now);
@@ -380,6 +411,14 @@ function paint(now: number): void {
     if (vr) vrComposite(now);
     else if (selRef() || selectedBody || tonightShown || selectedDso || selectedMark) renderDetails();
   } else if (vr && cat) vrComposite(now);
+  else if (lastSky?.opts.air?.time && cam.mode === "horizon" && settings.view === "horizon" && !document.hidden && now - lastSky.at > 66 && lastSky.opts.dim > 0.3 && !document.body.classList.contains("intro-open")) {
+    // the stars twinkle: only they are drawn again, not the names and lines over them
+    // on a device that can't keep up they stop, and the sky stays still
+    slowDraws = now - lastSky.at > 100 ? slowDraws + 1 : Math.max(0, slowDraws - 0.25);
+    if (slowDraws > 5) { twinkles = false; lastSky.opts.air!.time = 0; return; }
+    lastSky.at = now; lastSky.opts.air!.time = (now / 1000) % 3600;
+    renderer.draw(cam, lastSky.opts);
+  }
 }
 
 // ---------------------------------------------------------------- selection and details
@@ -868,7 +907,7 @@ let zoomPending = 0; // natural log of the zoom still to apply
 let zoomAnchor: { x: number; y: number } | undefined;
 
 /** Glide the sky view to a direction; fov (degrees) only for planetarium-style views. */
-function goTo(ra: number, dec: number, fov?: number): void {
+function goTo(ra: number, dec: number, fov?: number, time = 1100): void {
   glide.stop(); zoomPending = 0;
   let to: { lon: number; lat: number };
   if (cam.mode === "horizon") {
@@ -882,7 +921,7 @@ function goTo(ra: number, dec: number, fov?: number): void {
   }
   const fov0 = cam.mode === "map" ? 60 : cam.fovDeg;
   const fov1 = cam.mode === "map" ? 60 : fov ?? cam.fovDeg;
-  const ms = prefersReducedMotion() ? 0 : 1100;
+  const ms = prefersReducedMotion() ? 0 : time;
   slew = { s: new Slew(cam.centre, cam.mode === "map" ? { lon: to.lon, lat: 0 } : to, fov0, fov1, ms, performance.now()) };
   pendingLook = cam.mode === "map" ? { ra, dec } : null;
   dirty = true;
@@ -1122,6 +1161,8 @@ function setView(v: View): void {
   cam.frame = settings.galactic && v !== "horizon" ? "galactic" : "equatorial";
   if (v === "planetarium") cam.lookAtRaDec(83.8, 0); // Orion
   document.body.classList.toggle("mode-horizon", v === "horizon");
+  if (v === "horizon") { if (!vr && !pointing) { toEvening(); void orientTonight(); } }
+  else if (evening) { evening = false; followNow = true; cam.observer.date = new Date(); syncWhen(); }
   saveSettings(settings);
   dirty = true;
   renderDetails();
@@ -1208,19 +1249,20 @@ function toLocalInput(d: Date): string {
 function syncWhen(): void { when.value = toLocalInput(cam.observer.date); syncPlaceChip(); }
 function syncPlaceChip(): void {
   const c = document.querySelector<HTMLSelectElement>("#city");
-  const place = !c ? "" : c.value === "geo" ? "My location" : c.options[c.selectedIndex]?.text ?? "";
+  const place = !c ? "" : c.value === "geo" ? spotName({ lat: cam.observer.latDeg, lon: cam.observer.lonDeg }, CITIES).replace(/^near /, "Near ") : c.options[c.selectedIndex]?.text ?? "";
   const d = cam.observer.date;
-  const t = followNow ? "now" : d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const t = followNow ? "now" : evening ? `tonight ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   $<HTMLSpanElement>("#place-text").textContent = `${place} · ${t}`;
+  $<HTMLElement>("#gps-btn").setAttribute("aria-pressed", String(c?.value === "geo"));
 }
 when.addEventListener("change", () => {
   const d = new Date(when.value);
-  if (!Number.isNaN(d.getTime())) { cam.observer.date = d; followNow = false; syncPlaceChip(); dirty = true; }
+  if (!Number.isNaN(d.getTime())) { cam.observer.date = d; followNow = false; evening = false; syncPlaceChip(); dirty = true; }
 });
-$<HTMLButtonElement>("#now").addEventListener("click", () => { cam.observer.date = new Date(); followNow = true; syncWhen(); dirty = true; });
+$<HTMLButtonElement>("#now").addEventListener("click", () => { cam.observer.date = new Date(); followNow = true; evening = false; syncWhen(); dirty = true; });
 $<HTMLButtonElement>("#tonight").addEventListener("click", () => {
   const d = new Date(); d.setHours(21, 0, 0, 0);
-  cam.observer.date = d; followNow = false; syncWhen(); dirty = true;
+  cam.observer.date = d; followNow = false; evening = false; syncWhen(); dirty = true;
 });
 $<HTMLButtonElement>("#whatsup").addEventListener("click", () => {
   const noon = new Date(cam.observer.date);
@@ -1233,21 +1275,55 @@ $<HTMLButtonElement>("#whatsup").addEventListener("click", () => {
   dirty = true;
   renderDetails();
 });
+const gpsBtn = $<HTMLButtonElement>("#gps-btn");
+gpsBtn.addEventListener("click", () => { void useGps(true); });
+$<HTMLButtonElement>("#compass-btn").addEventListener("click", () => { void startPointing(); });
 const city = $<HTMLSelectElement>("#city");
 city.value = settings.city;
 city.addEventListener("change", () => {
-  if (city.value === "geo") {
-    navigator.geolocation?.getCurrentPosition(
-      (pos) => { cam.observer.latDeg = pos.coords.latitude; cam.observer.lonDeg = pos.coords.longitude; syncPlaceChip(); dirty = true; refreshCalendarSoon(); },
-      () => { status.textContent = ""; city.value = settings.city; },
-    );
-    return;
-  }
+  if (city.value === "geo") { void useGps(true); return; }
   const [la, lo] = city.value.split(",").map(Number);
   cam.observer.latDeg = la; cam.observer.lonDeg = lo;
   settings.city = city.value; saveSettings(settings); syncPlaceChip(); dirty = true;
   refreshCalendarSoon();
 });
+const CITIES = [...city.options].filter((o) => o.value !== "geo").map((o) => { const [lat, lon] = o.value.split(",").map(Number); return { name: o.text, lat, lon }; });
+/** The sky for where you stand: the GPS position, and on a phone the way you're facing too. `asked`: from a tap, so questions are fine. */
+let gpsBusy = false;
+async function useGps(asked: boolean): Promise<void> {
+  if (gpsBusy) return;
+  gpsBusy = true; gpsBtn.classList.add("busy");
+  const turn = settings.view === "horizon" ? heading(asked) : Promise.resolve(null); // first, while the tap still counts
+  try {
+    const at = keepSpot(await gps());
+    cam.observer.latDeg = at.lat; cam.observer.lonDeg = at.lon;
+    city.value = "geo"; settings.city = "geo"; saveSettings(settings);
+    refreshCalendarSoon();
+    if (asked) showToastText(`Your sky, ${spotName(at, CITIES)}`);
+  } catch (e) {
+    if (settings.city !== "geo") city.value = settings.city;
+    if (asked) showToastText((e as GeolocationPositionError).code === 1 ? "Location is off for this site. Allow it in your browser, or pick a city." : "Your position could not be found. Pick a city instead.");
+  } finally { gpsBusy = false; gpsBtn.classList.remove("busy"); syncPlaceChip(); dirty = true; }
+  if (evening) toEvening(); // dark comes at another time there
+  const az = await turn;
+  if (az !== null && settings.view === "horizon" && !vr && !pointing) slew = { s: new Slew(cam.centre, { lon: -az, lat: cam.centre.lat }, cam.fovDeg, cam.fovDeg, prefersReducedMotion() ? 0 : 1100, performance.now()) };
+}
+/** Tonight means tonight: opened by day, it shows the sky once it gets dark. "Now" is a tap away, and leaving goes back to it. */
+function toEvening(): void {
+  if (settings.view !== "horizon" || vr || pointing || (!followNow && !evening)) return;
+  const d = firstDark(cam.observer.latDeg, cam.observer.lonDeg, new Date());
+  if (!d) { if (evening) { evening = false; followNow = true; cam.observer.date = new Date(); syncWhen(); dirty = true; } return; }
+  if (!evening && !intro.open) showToastText(`It's still light, so this is your sky at ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} tonight`);
+  evening = true; followNow = false; cam.observer.date = d; syncWhen(); dirty = true;
+}
+/** Opening Tonight: use the position at once where it is allowed, and ask for it once where it isn't settled. */
+async function orientTonight(): Promise<void> {
+  const st = await gpsState();
+  let before = false; try { before = localStorage.getItem("starmap.gpsAsked") === "1"; } catch { /* private mode */ }
+  if (settings.view !== "horizon" || intro.open || st === "denied" || (st === "prompt" && before) || (st === "granted" && before && settings.city !== "geo")) return; // a city picked by hand stays
+  try { localStorage.setItem("starmap.gpsAsked", "1"); } catch { /* private mode */ }
+  await useGps(false);
+}
 const placeName = () => (city.value === "geo" ? "your location" : city.options[city.selectedIndex]?.text ?? "your place");
 let calTimer: ReturnType<typeof setTimeout> | null = null;
 function refreshCalendarSoon(): void {
@@ -1288,7 +1364,6 @@ $<HTMLButtonElement>("#travel-reset").addEventListener("click", () => { tt.reset
 // search
 const searchBox = $<HTMLInputElement>("#search");
 const results = $<HTMLUListElement>("#results");
-let active = 0;
 function bodyHits(q: string): SolarBody[] {
   const t = q.trim().toLowerCase();
   return t.length >= 2 ? bodies.filter((b) => b.name.toLowerCase().startsWith(t)) : [];
@@ -1326,15 +1401,12 @@ function chooseMark(m: Marker): void {
   goTo(m.ra, m.dec, cam.mode === "planetarium" ? Math.min(cam.fovDeg, 30) : undefined);
   renderDetails();
 }
-/** One line in the search list: what it is, a short note on the right, and what picking it does. */
-interface Found { label: string; note: string; score: number; group: number; act: () => void }
-
 // The big NGC/IC list is ~200 kB, so it loads the first time someone uses the search box.
 let deepSky: DeepSky[] = [];
 let deepSkyLoad: Promise<void> | null = null;
 function ensureDeepSky(): Promise<void> {
   deepSkyLoad ??= fetch(`${DATA}/deepsky.json`).then((r) => (r.ok ? r.json() : null))
-    .then((j) => prepareDeepSky(parseDeepSky(j))).then((l) => { deepSky = l; if (searchBox.value.trim()) showResults(); })
+    .then((j) => prepareDeepSky(parseDeepSky(j))).then((l) => { deepSky = l; for (const b of boxes) if (document.activeElement === b.input && b.input.value.trim()) b.show(); })
     .catch(() => { deepSkyLoad = null; });
   return deepSkyLoad;
 }
@@ -1416,8 +1488,17 @@ function* everyName(): Generator<string> {
   for (const f of FAMOUS) yield f.name;
   for (const d of dso) if (d.name) yield d.name;
 }
-/** What was typed, then what it is also called, then the nearest spelling. */
+/** What was typed, on the sky and on the site; then an offer to read about it. */
 function gather(q: string): Found[] {
+  const sky = gatherSky(q), site = thingHits(q);
+  // the best of the site's own things first when the words fit them better than anything in the sky
+  const all = [...sky.map((f, i) => ({ f, k: (f.note === "did you mean this?" ? 5 : f.score) + i * 0.001 })), ...site.map((f) => ({ f, k: f.score }))].sort((a, b) => a.k - b.k).map((x) => x.f);
+  const t = q.trim(), out = all.slice(0, 11);
+  if (t.length > 2 && /\p{L}{3}/u.test(t) && !/^(gaia|hip|ngc|ic|m)\s*\d/i.test(t)) out.push({ label: `Read about “${t}”`, note: "Wikipedia", score: 9, group: 9, icon: "read", act: () => openArticle(t[0].toUpperCase() + t.slice(1), t) });
+  return out;
+}
+/** What it is in the sky, then what it is also called, then the nearest spelling. */
+function gatherSky(q: string): Found[] {
   const also = alsoKnown(q), hits = gatherAs(q);
   if (also) { const l = gatherAs(also.name).slice(0, 3); return [...l.map((f, i) => (i ? f : { ...f, label: `${f.label}: ${also.via}` })), ...hits.filter((h) => !l.some((x) => x.label === h.label))].slice(0, 10); }
   if (hits.length || !cat) return hits;
@@ -1428,7 +1509,7 @@ function gatherAs(q: string): Found[] {
   const t = q.trim();
   if (!t) return [];
   const out: Found[] = [];
-  for (const b of bodyHits(t)) out.push({ label: b.name, note: b.name === "Sun" || b.name === "Moon" ? "" : "planet", score: fold(b.name) === fold(t) ? 0 : 1, group: 0, act: () => chooseBody(b) });
+  for (const b of bodyHits(t)) out.push({ label: b.name, note: b.name === "Sun" || b.name === "Moon" ? "" : "planet", score: fold(b.name) === fold(t) ? 0 : 1, group: 0, icon: "sky", act: () => chooseBody(b) });
   for (const h of searchConstellations(t, constellations as Constellation[])) {
     const name = h.c.name.replace(/^Serpens \S+$/, "Serpens");
     if (out.some((o) => o.label === name && o.group === 1)) continue;
@@ -1450,7 +1531,8 @@ function gatherAs(q: string): Found[] {
       starIdx.add(h.index);
       const n = names.find((e) => e.index === h.index);
       const exact = !!n && (fold(n.name) === fold(t) || fold(n.bayer) === fold(t));
-      out.push({ label: h.label, note: `mag ${cat.g[h.index].toFixed(1)}`, score: exact ? 0 : 1, group: 2, act: () => choose(h.index) });
+      const inside = !!n && !exact && ![n.name, n.bayer].some((x) => fold(x).startsWith(fold(t))); // "iss" is in Meissa, but is not what it starts with
+      out.push({ label: h.label, note: `mag ${cat.g[h.index].toFixed(1)}`, score: exact ? 0 : inside ? 2 : 1, group: 2, act: () => choose(h.index) });
     }
   }
   for (const h of searchDeepSky(t, [dso, deepSky])) out.push({ label: h.d.name === h.d.id ? h.d.id : `${h.d.name} (${h.d.id})`, note: h.d.kind, score: h.score, group: 3, act: () => chooseDeep(h.d) });
@@ -1459,36 +1541,12 @@ function gatherAs(q: string): Found[] {
   if (ft.length >= 3) for (const f of FAMOUS) {
     const n = fold(f.name.replace(/^The /, ""));
     const sc = n === ft ? 0 : n.startsWith(ft) ? 1 : ft.length >= 4 && n.includes(ft) ? 3 : 9;
-    if (sc < 9) out.push({ label: f.name, note: "3D model", score: sc + 0.5, group: 5, act: () => { results.hidden = true; searchBox.blur(); openObject(f.id); } });
+    if (sc < 9) out.push({ label: f.name, note: "3D model", score: sc + 0.5, group: 5, icon: "page", act: () => { results.hidden = true; searchBox.blur(); openObject(f.id); } });
   }
   for (const m of gaia?.search(t) ?? []) out.push({ label: m.label, note: m.kind === "bh" ? "black hole (Gaia)" : "planet (Gaia)", score: fold(m.label) === fold(t) ? 0 : 1.5, group: 4, act: () => chooseMark(m) });
   return out.sort((a, b) => a.score - b.score || a.group - b.group).slice(0, 10);
 }
 
-let found: Found[] = [];
-function showResults(): void {
-  if (!cat) return;
-  updateBodies();
-  void ensureDeepSky();
-  found = gather(searchBox.value);
-  active = Math.min(active, Math.max(0, found.length - 1));
-  results.innerHTML = "";
-  found.forEach((f, k) => {
-    const li = document.createElement("li");
-    li.setAttribute("role", "option");
-    li.setAttribute("aria-selected", String(k === active));
-    li.innerHTML = `<span></span><span class="mag"></span>`;
-    (li.firstChild as HTMLElement).textContent = f.label;
-    (li.lastChild as HTMLElement).textContent = f.note;
-    li.addEventListener("mousedown", (e) => { e.preventDefault(); f.act(); });
-    results.appendChild(li);
-  });
-  results.hidden = found.length === 0;
-  if (searchBox.value.trim() && !found.length) {
-    results.innerHTML = `<li class="none">No match. Try a star, constellation, Messier or NGC number, or a Gaia id</li>`;
-    results.hidden = false;
-  }
-}
 function choose(i: number): void {
   if (settings.view === "objects") setView("planetarium");
   results.hidden = true;
@@ -1501,16 +1559,76 @@ function choose(i: number): void {
   }
   select(i, true);
 }
-searchBox.addEventListener("focus", () => { void ensureDeepSky(); });
-searchBox.addEventListener("input", () => { active = 0; showResults(); });
-searchBox.addEventListener("keydown", (e) => {
-  const n = found.length;
-  if (e.key === "ArrowDown") { active = Math.min(n - 1, active + 1); showResults(); e.preventDefault(); }
-  if (e.key === "ArrowUp") { active = Math.max(0, active - 1); showResults(); e.preventDefault(); }
-  if (e.key === "Enter") { found = gather(searchBox.value); found[Math.min(active, found.length - 1)]?.act(); e.preventDefault(); }
-  if (e.key === "Escape") { results.hidden = true; searchBox.blur(); }
-});
-searchBox.addEventListener("blur", () => setTimeout(() => (results.hidden = true), 100));
+/** Things on the site, for a word typed: tours, lessons, games, pages, settings, films, badges and cities. */
+const ICON_OF: Record<string, string> = { view: "sky", tour: "tour", lesson: "tour", game: "game", tool: "page", page: "page", setting: "setting", film: "tour", place: "place", badge: "star" };
+let moreThings: Thing[] | null = null;
+function siteThings(): Thing[] {
+  moreThings ??= [
+    ...TOURS.map((t): Thing => ({ kind: "tour", label: t.title, go: `tour:${t.id}`, words: `guided tour ${t.blurb} ${t.steps.map((x) => x.title).join(" ")}` })),
+    ...LESSONS.map((t): Thing => ({ kind: "lesson", label: t.title, go: `tour:${t.id}`, words: `lesson sky school ${t.blurb}` })),
+    ...BADGES.map((b): Thing => ({ kind: "badge", label: b.name, go: `badge:${b.id}`, words: "badge medal" })),
+    ...[...city.querySelectorAll("option")].filter((o) => o.value !== "geo").map((o): Thing => ({ kind: "place", label: o.text, go: `city:${o.value}`, words: "sky over tonight city" })),
+    ...THINGS,
+  ];
+  return moreThings;
+}
+function thingFound(t: Thing, score: number): Found {
+  return { label: t.label, note: t.kind === "setting" && t.go.startsWith("toggle:") ? (settings[t.go.slice(7) as ToggleKey] ? "turn off" : "turn on") : t.kind === "place" ? "sky from here" : KIND_NOTE[t.kind], score, group: 6, icon: ICON_OF[t.kind], act: () => goThing(t.go) };
+}
+function thingHits(q: string): Found[] {
+  const out: Found[] = [];
+  const of = q.trim().toLowerCase().replace(/s$/, ""); // "tours", "games": all of that kind
+  for (const t of siteThings()) { const s = of === t.kind && of.length > 3 ? 0.5 : fits(q, t.label, t.words, translateNow(t.label)); if (s !== null) out.push(thingFound(t, s + (t.kind === "badge" ? 2.6 : t.kind === "place" ? 0.6 : 0.2))); }
+  return out.sort((a, b) => a.score - b.score).slice(0, 6);
+}
+function goThing(go: string): void {
+  const [what, arg = ""] = go.split(/:(.*)/s);
+  if (what === "view") setView(arg as View);
+  else if (what === "game") startGame(arg);
+  else if (what === "page") { openPage(arg as PageName); }
+  else if (what === "hub") openHub(arg as HubTab);
+  else if (what === "tour") { if (hunt) endHunt(); tours.start(arg); }
+  else if (what === "toggle") { toggle(arg as ToggleKey); const t = THINGS.find((x) => x.go === go); showToastText(`${t?.label ?? ""}: ${settings[arg as ToggleKey] ? "on" : "off"}`); }
+  else if (what === "panel") { if (arg === "place") { if (settings.view !== "horizon") setView("horizon"); togglePanel(placeBtn, placePanel, true); } else if (arg === "time") { toSkyView(); togglePanel(timeBtn, timePanel, true); } else togglePanel(layersBtn, layersPanel, true); }
+  else if (what === "city") { if (settings.view !== "horizon") setView("horizon"); city.value = arg; city.dispatchEvent(new Event("change")); }
+  else if (what === "gps") { if (settings.view !== "horizon") setView("horizon"); void useGps(true); }
+  else if (what === "tonight") { if (settings.view !== "horizon") setView("horizon"); $<HTMLButtonElement>("#whatsup").click(); }
+  else if (what === "vr") openVrSheet();
+  else if (what === "finder") { toSkyView(); if (!finder.open) finder.toggle(); }
+  else if (what === "badge") { badgeShown = arg; openHub("badges"); renderBadges(); }
+  else if (what === "shot") { if (settings.view === "objects") setView("planetarium"); $<HTMLButtonElement>("#sky-shot").click(); }
+  else if (what === "help") { if (!helpShown) showHelp(); }
+  else if (what === "intro") openIntro();
+}
+const OFFERS = ["tour:highlights", "tour:deep", "view:horizon", "page:satellites", "game:daily", "vr"];
+const searchDeps: SearchDeps = {
+  gather, offers: () => OFFERS.flatMap((g) => { const t = siteThings().find((x) => x.go === g); return t ? [thingFound(t, 0)] : []; }),
+  wake: () => { updateBodies(); void ensureDeepSky(); },
+  leave: () => {
+    if (searchAll.open) searchAll.close();
+    if (pages.current) { hubBack = null; pages.close(); }
+    if (intro.open) intro.hide();
+    for (const [b, p] of pops) if (!p.hidden) togglePanel(b, p, false);
+    if (tours.tour) tours.stop();
+    if (scale) closeScale();
+  },
+};
+const searchAll = $<HTMLDialogElement>("#searchall");
+const boxes = [new SearchBox(searchBox, results, searchDeps), new SearchBox($<HTMLInputElement>("#intro-search"), $<HTMLElement>("#intro-results"), searchDeps), new SearchBox($<HTMLInputElement>("#all-search"), $<HTMLElement>("#all-results"), searchDeps)];
+/** The search window, over whatever is open. */
+function openSearch(): void {
+  if (searchAll.open || vr) return;
+  if (intro.open) { boxes[1].open(); boxes[1].input.scrollIntoView({ block: "center" }); return; }
+  boxes[2].input.value = "";
+  searchAll.showModal(); boxes[2].open();
+}
+searchAll.addEventListener("click", (e) => { if (e.target === searchAll || (e.target as HTMLElement).closest(".sa-close")) searchAll.close(); });
+document.addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-search]")) openSearch(); });
+document.addEventListener("keydown", (e) => {
+  const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement;
+  const bar = !intro.open && !pages.current && playPanel.hidden && !tours.tour && $<HTMLElement>(".topbar").offsetParent !== null;
+  if ((e.key === "k" || e.key === "K") && (e.ctrlKey || e.metaKey) || (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)) { e.preventDefault(); if (insideOpen()) return; if (bar) boxes[0].open(); else openSearch(); }
+}, true);
 
 $<HTMLElement>("#details-media").addEventListener("click", (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>("[data-action=open3d]");
@@ -1559,8 +1677,8 @@ addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+C is copy, not "constellation lines"
   const k = e.key;
   if (k === " " && (e.target as HTMLElement).closest?.("button, a, summary, [role=tab]")) return; // Space presses the focused button
-  if (k === "/") { searchBox.focus(); e.preventDefault(); }
-  else if (k === "1") setView("map");
+  if (k === "/" || searchAll.open) return; // search has its own keys
+  if (k === "1") setView("map");
   else if (k === "2") setView("planetarium");
   else if (k === "3") setView("horizon");
   else if (k === "4") setView("space");
@@ -1642,6 +1760,9 @@ const hipIndex = (hip: number): number => names.find((n) => n.hip === hip)?.inde
 let tourStep = 0; // bumps on every step, so a slow step that finishes late does nothing
 // cinematic touches: letterbox, a spotlight on the stop, a title card, a progress bar and optional narration
 const cine = $<HTMLElement>("#cine");
+const stage = new TourStage($<HTMLElement>("#tourstage"), () => settings.red);
+let tourLook: { cast: Set<number>; figure: string | null; path: Vec3[] | null; turning: boolean; since: number } | null = null; // what the sky shows for this stop
+let dive: ReturnType<typeof setTimeout> | null = null;
 let tourTarget: { ra: number; dec: number } | null = null;
 let lastSpot = "";
 // Narration: phrase by phrase with pauses, the caption following along, the tour moving on when the voice finishes.
@@ -1709,9 +1830,42 @@ function showTitleCard(title: string, blurb: string): void {
   cine.querySelector(".cine-blurb")!.textContent = blurb;
   cine.classList.remove("titled"); void cine.offsetWidth; cine.classList.add("titled");
 }
-/** Keep the spotlight on the stop as the camera moves. */
+/** Where the stop should sit: in the part of the screen the words leave free. */
+function tourOffset(): { dx: number; dy: number } {
+  return innerWidth <= 720 ? { dx: 0, dy: -innerHeight * 0.2 } : { dx: Math.min(330, innerWidth * 0.17), dy: 0 };
+}
+/** The direction to point the camera so that a place on the sky lands off the middle by that much. */
+function aimBeside(ra: number, dec: number, fov: number): { ra: number; dec: number } {
+  if (cam.mode !== "planetarium") return { ra, dec };
+  const { dx, dy } = tourOffset(), keep = { ...cam.centre }, f = cam.fovDeg;
+  cam.lookAtRaDec(ra, dec); cam.fovDeg = fov;
+  const v = cam.unproject(cam.width / 2 - dx, cam.height / 2 - dy);
+  cam.centre = keep; cam.fovDeg = f;
+  return v ? vecToRadec(v) : { ra, dec };
+}
+/** Once the sky has settled on a stop, dive in: its model comes up from that very point. */
+function diveTo(model: string, wait: number): void {
+  const mine = tourStep, still = prefersReducedMotion();
+  stage.prepare(model);
+  dive = setTimeout(() => {
+    dive = null;
+    if (mine !== tourStep || !tours.tour) return;
+    let at = { x: innerWidth / 2 + tourOffset().dx, y: innerHeight / 2 + tourOffset().dy };
+    if (tourTarget && settings.view === "planetarium") {
+      const p = cam.project(radecToVec(tourTarget.ra, tourTarget.dec));
+      if (p) at = p;
+      const near = Math.max(2.5, cam.fovDeg * 0.22), to = aimBeside(tourTarget.ra, tourTarget.dec, near);
+      if (!still) goTo(to.ra, to.dec, near, 1900);
+    }
+    void stage.show(model, at, still).then((ok) => { if (ok && mine === tourStep) { document.body.classList.add("tour-close"); cine.classList.remove("spot"); } });
+  }, still ? 200 : wait);
+}
+function renderFacts(facts: [string, string][] | undefined): void {
+  $<HTMLElement>("#tour-facts").innerHTML = (facts ?? []).slice(0, 3).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
+}
+/** Keep the ring on the stop as the camera moves. */
 function placeSpotlight(): void {
-  let x = cam.width / 2, y = cam.height / 2, on = settings.view !== "space";
+  let x = cam.width / 2, y = cam.height / 2, on = settings.view !== "space" && !stage.shown;
   if (tourTarget && settings.view !== "space") {
     const p = cam.project(radecToVec(tourTarget.ra, tourTarget.dec));
     if (p) { x = p.x; y = p.y; } else on = false;
@@ -1729,23 +1883,32 @@ const tours = new TourPlayer(async (step, i, t) => {
   if (!document.body.classList.contains("touring")) showTitleCard(t.title, t.blurb);
   document.body.classList.add("touring");
   tours.manual = narrate;
-  tours.secondsPerStep = 9;
+  tours.secondsPerStep = step.model ? 14 : 11; // time to arrive, look and read
   if (narrate) {
     if (i > 0) ambience.chime();
     if (narrator.settings.ambience) ambience.start();
     speakStep();
   } else restartProgress(tours.secondsPerStep);
   tourTarget = null;
+  if (dive) { clearTimeout(dive); dive = null; }
+  stage.hide();
+  document.body.classList.remove("tour-close");
+  const hips = (l: number[] | undefined) => (l ?? []).map(hipIndex).filter((k) => k >= 0);
+  tourLook = { cast: new Set(hips(step.cast)), figure: step.figure ?? null, turning: !!step.turning, since: performance.now(),
+    path: step.path ? hips(step.path).map((k) => { const p = starNow(k); return radecToVec(p.ra, p.dec); }) : null };
   tourCard.hidden = false;
+  tourCard.classList.remove("fresh"); void tourCard.offsetWidth; tourCard.classList.add("fresh");
   $<HTMLElement>("#tour-name").textContent = t.title;
   $<HTMLElement>("#tour-count").textContent = `${i + 1} of ${t.steps.length}`;
   $<HTMLElement>("#tour-title").textContent = step.title;
   renderTourText(step.text);
-  $<HTMLElement>("#tour-dots").innerHTML = t.steps.map((_, k) => `<i class="${k === i ? "on" : k < i ? "past" : ""}"></i>`).join("");
-  $<HTMLButtonElement>("#tour-next").textContent = i === t.steps.length - 1 ? "Finish" : "Next ▶";
+  renderFacts(step.facts ?? (step.model ? stageModel(step.model)?.facts : undefined));
+  $<HTMLElement>("#tour-dots").innerHTML = t.steps.map((st, k) => `<button data-stop="${k}" class="${k === i ? "on" : k < i ? "past" : ""}" aria-label="${esc(st.title)}" title="${esc(st.title)}"${k === i ? ' aria-current="step"' : ""}></button>`).join("");
+  $<HTMLElement>("#tour-next span").textContent = i === t.steps.length - 1 ? "Finish" : "Next";
   $<HTMLButtonElement>("#tour-back").disabled = i === 0;
   syncTourPlay();
   if (settings.view !== step.view) setView(step.view);
+  setTimeout(() => { if (mine === tourStep && tours.tour) stage.prepare(t.steps[i + 1]?.model); }, 6000);
   const tg = step.target;
   if (!tg) return;
   if ("fly" in tg) {
@@ -1755,26 +1918,30 @@ const tours = new TourPlayer(async (step, i, t) => {
     flight = null;
     nearSelected = j;
     flyTo(j);
-    renderDetails();
+    if (step.model) diveTo(step.model, 3300);
     return;
   }
-  if ("look" in tg) { select(-1); tourTarget = { ra: tg.look[0], dec: tg.look[1] }; goTo(tg.look[0], tg.look[1], step.fov); return; }
+  // swing over to the stop, set beside the words, with its constellation picked out
+  const swing = (ra: number, dec: number) => {
+    const fov = step.model ? 56 : step.fov ?? 50; // wide enough to know the constellation before the dive
+    tourTarget = { ra, dec };
+    const to = aimBeside(ra, dec, fov);
+    goTo(to.ra, to.dec, fov, 1700);
+    if (step.model) diveTo(step.model, i === 0 ? 4200 : 3100);
+  };
+  if ("look" in tg) { select(-1); swing(tg.look[0], tg.look[1]); return; }
   if ("star" in tg) {
     const k = hipIndex(tg.star);
     if (k < 0) return;
-    select(k);
+    select(-1);
     const p = starNow(k);
-    tourTarget = { ra: p.ra, dec: p.dec };
-    goTo(p.ra, p.dec, step.fov);
+    swing(p.ra, p.dec);
     return;
   }
   const d = dso.find((o) => o.id === tg.dso);
   if (d) {
     select(-1);
-    tourTarget = { ra: d.ra, dec: d.dec };
-    selectedDso = d.id;
-    if (!settings.showDso) toggle("showDso", true);
-    goTo(d.ra, d.dec, step.fov);
+    swing(d.ra, d.dec);
   }
 }, (finished, t) => {
   tourStep++;
@@ -1788,8 +1955,10 @@ const tours = new TourPlayer(async (step, i, t) => {
       if (lesson.check) setTimeout(() => startQuiz("lesson", lesson.check, `${lesson.title} · quick check`), 400);
     } else { earn("first-tour"); count("grand-tour", t.id); }
   }
-  tourTarget = null;
-  document.body.classList.remove("touring");
+  tourTarget = null; tourLook = null; dirty = true;
+  if (dive) { clearTimeout(dive); dive = null; }
+  stage.close();
+  document.body.classList.remove("touring", "tour-close");
   cine.classList.remove("titled", "spot");
   lastSpot = "";
   narrator.stop();
@@ -1798,7 +1967,7 @@ const tours = new TourPlayer(async (step, i, t) => {
 });
 function syncTourPlay(): void {
   const b = $<HTMLButtonElement>("#tour-play");
-  b.textContent = tours.playing ? "❚❚" : "▶";
+  b.classList.toggle("paused", !tours.playing);
   b.setAttribute("aria-label", tours.playing ? "Pause" : "Play");
 }
 // narration settings: voice, speed, ambience, and a sample
@@ -1850,7 +2019,16 @@ const tracker = new HeadTracker();
 const vrSettings = loadVrSettings();
 let vrMode = "free";
 
-const VR_TOURS = TOURS.filter((t) => t.steps.some((st) => st.view !== "space" && st.target && !("fly" in st.target)));
+const VR_TOURS = TOURS;
+/** Pictures that rise out of the sky at a tour's stops, in VR (black is see-through). */
+const VR_PICTURES = new Set(["betelgeuse", "rigel", "sirius", "pleiades", "m31", "alphacen", "barnard", "vega", "arcturus", "m42", "m57", "m1", "m16", "etacar", "m13", "sgra", "m51", "m104", "m87star"]);
+const vrPictures = new Map<string, HTMLImageElement>();
+function vrPicture(id: string | null): HTMLImageElement | null {
+  if (!id) return null;
+  let i = vrPictures.get(id);
+  if (!i) { i = new Image(); i.src = `./sky/vr/${id}.webp`; vrPictures.set(id, i); }
+  return i.complete && i.naturalWidth ? i : null;
+}
 function renderVrSheet(): void {
   $<HTMLElement>("#vr-modes").innerHTML = [
     `<label><input type="radio" name="vrmode" value="free"${vrMode === "free" ? " checked" : ""}><span><b>Look around</b><span>Tonight's sky from your place, all around you</span></span></label>`,
@@ -1904,7 +2082,7 @@ async function enterVr(mode: string): Promise<void> {
   if (hunt) endHunt();
   if (quiz) endQuiz();
   if (intro.open) intro.hide();
-  vr = { prev: { view: settings.view, fov: cam.fovDeg, names: settings.showNames, lines: settings.showLines }, tour: null, started: performance.now(), gaze: null, locked: null, lostAt: 0, menu: null, wake: null };
+  vr = { risen: null, prev: { view: settings.view, fov: cam.fovDeg, names: settings.showNames, lines: settings.showLines }, tour: null, started: performance.now(), gaze: null, locked: null, lostAt: 0, menu: null, wake: null };
   void (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request("screen").then((w) => { if (vr) vr.wake = w; else void w.release(); }).catch(() => { /* the screen may dim */ });
   select(-1);
   if (settings.view !== "horizon") setView("horizon");
@@ -1938,7 +2116,7 @@ function exitVr(): void {
   if (prev.lines !== settings.showLines) toggle("showLines", prev.lines);
   resize();
   setView(prev.view);
-  if (prev.view !== "objects" && prev.view !== "space") cam.fovDeg = prev.view === "horizon" ? 120 : prev.fov;
+  if (prev.view !== "objects" && prev.view !== "space") cam.fovDeg = prev.view === "horizon" ? HORIZON_FOV : prev.fov;
   dirty = true;
 }
 
@@ -2082,7 +2260,7 @@ function stopPointing(): void {
   document.body.classList.remove("pointing");
   $<HTMLElement>("#pointbar").hidden = true;
   setView(prev.prev);
-  cam.fovDeg = prev.prev === "horizon" ? 120 : prev.fov;
+  cam.fovDeg = prev.prev === "horizon" ? HORIZON_FOV : prev.fov;
   dirty = true;
 }
 $<HTMLButtonElement>("#pointbar-stop").addEventListener("click", () => stopPointing());
@@ -2094,6 +2272,7 @@ function updatePointLabel(now: number): void {
   const c = cam.unproject(cam.width / 2, cam.height / 2);
   const dir = c ? altAz(c, cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
   const compass = dir ? `${["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((dir.az % 360) + 360) % 360 / 45) % 8]} · ${Math.round(dir.alt)}° up` : "";
+  if (tracker.live && !tracker.north) { $<HTMLElement>("#pointbar-text").textContent = "Hold the phone flat for a second to find north"; return; }
   $<HTMLElement>("#pointbar-text").textContent = g ? `${g.title} · ${compass}` : compass || "Hold your phone up to the sky";
 }
 
@@ -2147,16 +2326,20 @@ function vrGazeTarget(): { key: string; title: string; lines: string[]; at: Vec3
 /** A tour's stops that can be shown on the sky around you. */
 function vrStops(t: Tour): VrStop[] {
   const out: VrStop[] = [];
-  for (const { target: tg, view, title, text } of t.steps) {
-    if (!tg || view === "space" || "fly" in tg) continue;
-    if ("look" in tg) out.push({ title, text, ra: tg.look[0], dec: tg.look[1] });
-    else if ("star" in tg) { const k = hipIndex(tg.star); if (k >= 0) { const p = starNow(k); out.push({ title, text, ra: p.ra, dec: p.dec }); } }
-    else { const d = dso.find((o) => o.id === tg.dso); if (d) out.push({ title, text, ra: d.ra, dec: d.dec }); }
+  for (const { target: tg, title, text, model, figure } of t.steps) {
+    if (!tg || ("fly" in tg && tg.fly === "sun")) continue; // the Sun is where you stand
+    const base = { title, text, picture: model && VR_PICTURES.has(model) ? model : null, figure: figure ?? null };
+    if ("look" in tg) out.push({ ...base, ra: tg.look[0], dec: tg.look[1] });
+    else if ("dso" in tg) { const d = dso.find((o) => o.id === tg.dso); if (d) out.push({ ...base, ra: d.ra, dec: d.dec }); }
+    else { const k = hipIndex("star" in tg ? tg.star : (tg.fly as number)); if (k >= 0) { const p = starNow(k); out.push({ ...base, ra: p.ra, dec: p.dec }); } }
   }
   return out;
 }
 function startVrTour(t: Tour): void {
-  if (vr) vr.tour = new VrGuide(t.title, vrStops(t), vrSay, performance.now());
+  if (!vr) return;
+  const stops = vrStops(t);
+  vr.tour = new VrGuide(t.title, stops, vrSay, performance.now());
+  vrPicture(stops[0]?.picture ?? null);
 }
 function vrTourTick(now: number, centre: Vec3 | null): void {
   const s = vr?.tour?.stop;
@@ -2224,6 +2407,9 @@ function vrComposite(now: number): void {
   vrTourTick(now, centre);
   const vt = vr.tour, stop = vt?.stop ?? null;
   const stopPx = stop ? cam.project(radecToVec(stop.ra, stop.dec)) : null;
+  // the stop's picture grows out of the sky while its story is told
+  if (stop && vt?.telling) { if (vr.risen?.title !== stop.title) { vr.risen = { title: stop.title, at: now }; vrPicture(vt.stops[vt.i + 1]?.picture ?? null); } } else vr.risen = null;
+  const pic = stop && vt?.telling ? vrPicture(stop.picture) : null, up = vr.risen ? Math.min(1, (now - vr.risen.at - 500) / 1700) : 0, grown = up <= 0 ? 0 : 1 - (1 - up) ** 3;
   const accent = settings.red ? "#ff5a4a" : "#7fe3ff";
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2240,6 +2426,14 @@ function vrComposite(now: number): void {
     ctx.drawImage(ovCanvas, x0, 0, half, H);
     ctx.translate(x0, 0);
     const mx = half / 2, my = H / 2;
+    if (pic && grown > 0 && stopPx) {
+      ctx.fillStyle = `rgba(2,4,8,${0.74 * grown})`; ctx.fillRect(0, 0, half, H);
+      const w = Math.min(half * 0.86, H * 0.78) * (0.12 + 0.88 * grown), h = (w * pic.naturalHeight) / pic.naturalWidth;
+      ctx.globalAlpha = Math.min(1, grown * 1.6);
+      // each eye sees it a little nearer the nose, so it hangs in front of the stars
+      ctx.drawImage(pic, stopPx.x - w / 2 + (k === 0 ? 1 : -1) * 7 * grown, stopPx.y - h / 2 - H * 0.09 * grown, w, h);
+      ctx.globalAlpha = 1;
+    }
     // reticle, filling up while the gaze holds
     ctx.strokeStyle = accent; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.85;
     ctx.beginPath(); ctx.arc(mx, my, 7, 0, Math.PI * 2); ctx.stroke();
@@ -2252,8 +2446,9 @@ function vrComposite(now: number): void {
     if (stop) {
       if (stopPx && stopPx.x > 10 && stopPx.x < half - 10 && stopPx.y > 10 && stopPx.y < H - 10) {
         ctx.strokeStyle = "#ffc46b"; ctx.lineWidth = 2;
-        const r = 26 + 3 * Math.sin(now / 300);
-        ctx.beginPath(); ctx.arc(stopPx.x, stopPx.y, r, 0, Math.PI * 2); ctx.stroke();
+        const r = (26 + 3 * Math.sin(now / 300)) * (1 + grown);
+        ctx.globalAlpha = 1 - grown;
+        ctx.beginPath(); ctx.arc(stopPx.x, stopPx.y, r, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
       } else if (centre) {
         const m = cam.matrix(), v = radecToVec(stop.ra, stop.dec);
         const w = [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2]];
@@ -2270,7 +2465,7 @@ function vrComposite(now: number): void {
     // cards: what you're looking at, and the tour caption
     // on a tour, the stop's story replaces the gaze card while it's being told
     if (menu.busy) for (const it of menu.items) drawButton(ctx, it.at.x, it.at.y, it.label, it.part, accent);
-    else if (stop && vt?.telling) drawCard(ctx, mx, my + 34, Math.min(320, half - 24), stop.title, [stop.text], "#ffc46b");
+    else if (stop && vt?.telling) drawCard(ctx, mx, my + (pic ? H * 0.2 : 34), Math.min(340, half - 24), stop.title, [stop.text], "#ffc46b");
     else if (vr.locked) drawCard(ctx, mx, my + 26, Math.min(300, half - 30), vr.locked.title, vr.locked.lines, accent);
     if (vt) {
       const title = vt.phase === "done" ? "Tour complete" : stop ? (vt.phase === "find" ? `Find: ${stop.title}` : stop.title) : "";
@@ -2327,8 +2522,9 @@ $<HTMLButtonElement>("#vr-xr").addEventListener("click", async () => {
       }),
       lines: Float32Array.from(lines),
       constellations: constellations.filter((f) => f.lines.length).map((f) => ({ name: f.name, dir: middle(f), from: spans.get(f.id)![0], count: spans.get(f.id)![1] })),
-      tours: VR_TOURS.map((t) => ({ title: t.title, stops: vrStops(t).map((s) => ({ title: s.title, text: s.text, dir: radecToVec(s.ra, s.dec) })) })),
+      tours: VR_TOURS.map((t) => ({ title: t.title, stops: vrStops(t).map((s) => ({ title: s.title, text: s.text, dir: radecToVec(s.ra, s.dec), picture: s.picture ? `./sky/vr/${s.picture}.webp` : null })) })),
       say: vrSay, hush: () => narrator.stop(),
+      sky: gaiaSky, hills: Array.from({ length: 361 }, (_, a) => landHeight(a)),
       glow: milkyWay ? { width: milkyWay.width, height: milkyWay.height, px: Uint8Array.from(atob(milkyWay.data), (ch) => ch.charCodeAt(0)) } : null,
       near: async () => {
         await ensureNear();
@@ -2351,6 +2547,7 @@ $<HTMLButtonElement>("#vr-xr").addEventListener("click", async () => {
 
 $<HTMLButtonElement>("#tour-next").addEventListener("click", () => tours.next());
 $<HTMLButtonElement>("#tour-back").addEventListener("click", () => tours.back());
+$<HTMLElement>("#tour-dots").addEventListener("click", (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>("[data-stop]"); if (b) tours.go(Number(b.dataset.stop)); });
 $<HTMLButtonElement>("#tour-play").addEventListener("click", () => {
   tours.toggle(); syncTourPlay();
   if (narrate) {
@@ -2362,6 +2559,14 @@ $<HTMLButtonElement>("#tour-play").addEventListener("click", () => {
   $<HTMLElement>(".tour-progress i").style.animationPlayState = tours.playing ? "running" : "paused";
 });
 $<HTMLButtonElement>("#tour-exit").addEventListener("click", () => tours.stop());
+/** The VR window, with a tour (or free looking) chosen. */
+function openVrSheet(mode = "free"): void {
+  vrMode = VR_TOURS.some((t) => t.id === mode) ? mode : "free";
+  if (tours.tour) tours.stop();
+  renderVrSheet(); togglePanel(vrOpenBtn, vrSheet, true);
+}
+$<HTMLButtonElement>("#tour-vr").addEventListener("click", () => openVrSheet(tours.tour?.id));
+document.addEventListener("click", (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>("[data-vr-tour]"); if (b) openVrSheet(b.dataset.vrTour); });
 
 // ---------------------------------------------------------------- star hunt game
 let hunt: StarHunt | null = null;
@@ -2469,7 +2674,7 @@ function syncHub(): void {
   document.body.classList.toggle("in-hub", open);
   document.querySelectorAll<HTMLElement>(".rail [data-hub]").forEach((b) => { const on = open && b.dataset.hub === hubTab; b.setAttribute("aria-expanded", String(on)); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   $<HTMLElement>("#sky-btn").toggleAttribute("aria-current", !open);
-  if (!open && hubFromHash(location.hash)) { try { history.replaceState(null, "", hashForView(settings.view)); } catch { /* ignore */ } }
+  if (!open && hubFromHash(location.hash) && location.hash !== ARRIVED) { try { history.replaceState(null, "", hashForView(settings.view)); } catch { /* ignore */ } }
 }
 document.querySelectorAll<HTMLElement>(".rail [data-hub]").forEach((b) => b.addEventListener("click", () => {
   const tab = b.dataset.hub as HubTab;
@@ -2511,9 +2716,10 @@ gallery.onHolo = (id) => void openHologramMode(id);
 gallery.onSimEnd = (id) => count("witness", id);
 
 const nums = (list: [number | string, string][]): string => list.map(([n, t]) => `<div><dd>${n}</dd><dt>${t}</dt></div>`).join("");
+const TOUR_PICTURE: Record<string, string> = { highlights: "m31", deep: "m16", neighbours: "sirius", lifecycle: "m1" };
 function refreshPlayPanel(): void {
   const toured = new Set(logbook.items("tours"));
-  $<HTMLElement>("#tour-list").innerHTML = TOURS.map((t) => `<button class="tour-item" data-tour="${t.id}"><b>${t.title}${toured.has(t.id) ? ' <i class="pp-done" aria-label="done">✓</i>' : ""}</b><span>${t.blurb} · ${t.steps.length} stops</span></button>`).join("");
+  $<HTMLElement>("#tour-list").innerHTML = TOURS.map((t) => `<article class="tour-card"><button class="tour-item" data-tour="${t.id}"><img src="./thumbs/${TOUR_PICTURE[t.id]}.webp" alt="" loading="lazy"><b>${t.title}${toured.has(t.id) ? ' <i class="pp-done" aria-label="done">✓</i>' : ""}</b><span>${t.blurb} · ${t.steps.length} stops</span></button><button class="tour-vr" data-vr-tour="${t.id}" aria-label="${t.title} in VR"><svg viewBox="0 0 24 24" aria-hidden="true">${CARD_ICONS.vr}</svg>In VR</button></article>`).join("");
   $<HTMLElement>("#learn-nums").innerHTML = nums([[`${toured.size}/${TOURS.length}`, "tours finished"], [`${LESSONS.filter((l) => logbook.has(`lesson:${l.id}`)).length}/${LESSONS.length}`, "lessons finished"]]);
   $<HTMLElement>("#game-nums").innerHTML = nums([[logbook.counted("days"), "daily challenges"], [bestStreak(logbook.items("days")), "days in a row"], [huntBest(), "best star hunt"]]);
   $<HTMLElement>("#lesson-list").innerHTML = LESSONS.map((l, i) => `<button class="tour-item" data-lesson="${l.id}"><b>${i + 1}. ${l.title}${logbook.has(`lesson:${l.id}`) ? ' <i class="pp-done" aria-label="done">✓</i>' : ""}</b><span>${l.blurb}</span></button>`).join("");
@@ -2702,8 +2908,8 @@ $<HTMLElement>("#birth-out").addEventListener("click", (e) => {
     if (Number.isNaN(d.getTime())) return;
     togglePanel(playBtn, birthPanel, false);
     if (settings.view !== "horizon") setView("horizon");
-    cam.observer.date = d; followNow = false; syncWhen(); select(-1);
-    cam.lookAtAltAz(35, 180); cam.fovDeg = 120;
+    cam.observer.date = d; followNow = false; evening = false; syncWhen(); select(-1);
+    cam.lookAtAltAz(HORIZON_ALT, 180); cam.fovDeg = HORIZON_FOV;
     dirty = true;
   }
 });
@@ -2836,7 +3042,7 @@ function seeEvent(id: string): void {
   else if (/morning sky/.test(e.title)) d.setHours(5, 30, 0, 0);
   else if (/evening sky/.test(e.title)) d.setHours(19, 0, 0, 0);
   else if (e.kind === "planet" || (e.kind === "meeting" && d.getHours() > 6 && d.getHours() < 18)) d.setHours(21, 0, 0, 0);
-  cam.observer.date = d; followNow = false; syncWhen();
+  cam.observer.date = d; followNow = false; evening = false; syncWhen();
   bodies = solarSystem(cam.observer);
   select(-1);
   let ra = e.look?.ra, dec = e.look?.dec;
@@ -2906,7 +3112,7 @@ function watchShower(s: Shower, peak: Date): void {
   endQuiz(); tours.stop(); stopMaker();
   if (settings.view !== "horizon") setView("horizon");
   const d = new Date(peak); d.setHours(2, 0, 0, 0); d.setDate(d.getDate() + 1); // the small hours after the peak evening are best
-  cam.observer.date = d; followNow = false; syncWhen();
+  cam.observer.date = d; followNow = false; evening = false; syncWhen();
   select(-1);
   goTo(s.ra, s.dec, 110);
   meteors = { shower: s, streaks: [], last: 0 };
@@ -2931,7 +3137,7 @@ $<HTMLElement>("#moon-body").addEventListener("click", (e) => {
   if (!t.closest("[data-moon-show]")) return;
   togglePanel(playBtn, moonPop, false);
   const now = new Date(), today = now.getFullYear() === moonView.year && now.getMonth() === moonView.month && now.getDate() === moonView.day;
-  cam.observer.date = today ? now : new Date(moonView.year, moonView.month, moonView.day, 21); followNow = today; syncWhen();
+  cam.observer.date = today ? now : new Date(moonView.year, moonView.month, moonView.day, 21); followNow = today; evening = false; syncWhen();
   const moon = solarSystem(cam.observer).find((b) => b.name === "Moon");
   if (moon) chooseBody(moon, cam.mode === "map" ? undefined : Math.min(cam.fovDeg, 30));
 });
@@ -3347,7 +3553,7 @@ document.body.appendChild(locator.el);
 function resetView(): void {
   if (settings.view === "space") { flyTo(-1); return; }
   if (cam.mode === "map") { cam.setMode("map"); cam.centre = { lon: 0, lat: 0 }; dirty = true; return; }
-  if (cam.mode === "horizon") { slew = { s: new Slew(cam.centre, { lon: 180, lat: 35 }, cam.fovDeg, 120, prefersReducedMotion() ? 0 : 900, performance.now()) }; return; }
+  if (cam.mode === "horizon") { slew = { s: new Slew(cam.centre, { lon: 180, lat: HORIZON_ALT }, cam.fovDeg, HORIZON_FOV, prefersReducedMotion() ? 0 : 900, performance.now()) }; return; }
   goTo(83.8, 0, 90);
 }
 const raText = (ra: number) => { const h = ((ra / 15) % 24 + 24) % 24; return `${Math.floor(h)}h ${String(Math.floor((h % 1) * 60)).padStart(2, "0")}m`; };
@@ -3406,7 +3612,7 @@ const intro = new Intro($<HTMLElement>("#intro"), (a: IntroAction, arg?: string)
   else if (a === "tonight") sky("horizon");
   else if (a === "objects") sky("objects");
   else if (a === "tour") { if (settings.view === "objects") sky("map"); openHub("learn"); }
-  else if (a === "vr") { if (settings.view === "objects") sky("map"); void dataReady.then(() => { renderVrSheet(); togglePanel(vrOpenBtn, vrSheet, true); }); }
+  else if (a === "vr") { if (settings.view === "objects") sky("map"); void dataReady.then(() => openVrSheet()); }
   else if (a === "game") { if (settings.view === "objects" || settings.view === "space") sky("planetarium"); void dataReady.then(() => startGame(arg ?? "daily")); }
   else if (a === "map") sky("map");
   else if (a === "space") sky("space");
@@ -3444,6 +3650,7 @@ intro.setInfo(() => {
     tonight: tonightLine.text,
   };
 });
+void showStars();
 intro.onAllHidden = () => earn("hidden");
 const brandEl = $<HTMLElement>(".brand");
 const openIntro = () => { if (!intro.open) { tours.stop(); renderLpMedals(); intro.show(); } };
@@ -3463,7 +3670,7 @@ new Cursor((x, y) => {
 // ---------------------------------------------------------------- start
 async function start(): Promise<void> {
   resize();
-  const arrivedWith = location.hash; // setView rewrites the hash, so decide about the title screen first
+  const arrivedWith = ARRIVED; // setView rewrites the hash, so decide about the title screen first
   setView(viewFromHash(arrivedWith) ?? settings.view);
   const page = pageFromHash(arrivedWith);
   const tab = hubFromHash(arrivedWith);
@@ -3520,7 +3727,7 @@ async function start(): Promise<void> {
     .then((j) => { if (j) { tileSet = new TileSet(j, TILE_BUDGET); dirty = true; } })
     .catch(() => { /* no tiles: the site uses the single deeper band if there is one */ });
   fetch(`${DATA}/milkyway.json`).then((r) => (r.ok ? r.json() : null))
-    .then((d) => { if (d) { milkyWay = d; renderer.setMilkyWay(d); dirty = true; } })
+    .then((d) => { if (d) { milkyWay = d; renderer.setMilkyWay(d); dirty = true; } void loadGaiaSky().catch(() => { /* the plain map stays */ }); })
     .catch(() => { /* the glow is optional */ });
   const model = (f: string) => fetch(`./models/${f}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   // Gaia's extra measurements (1.4 MB) wait until the stars themselves have arrived

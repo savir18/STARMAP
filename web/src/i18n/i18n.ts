@@ -58,6 +58,10 @@ export function translateTree(root: Node, t: Translate): void {
   for (const c of root.childNodes) translateTree(c, t);
 }
 
+let now: Translate = (s) => s;
+/** A phrase in the language the page is in. */
+export const translateNow: Translate = (s) => now(s);
+
 /** Loads the chosen language and keeps the page in it as things change. Does nothing for English. */
 export async function startI18n(): Promise<void> {
   const lang = savedLang();
@@ -68,6 +72,7 @@ export async function startI18n(): Promise<void> {
   }
   if (lang === "en") return;
   const t = translator((await DICTS[lang]()).default);
+  now = t;
   document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
   translateTree(document.body, t);
   new MutationObserver((list) => {

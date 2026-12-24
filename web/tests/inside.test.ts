@@ -12,7 +12,7 @@ describe("nothing leads off the site", () => {
   const body = (f: string) => { const s = readFileSync(f, "utf8"); return f.endsWith(".html") ? s.slice(s.indexOf("<body")) : s; };
   const REPO = /<a class="by-star" href="https:\/\/github\.com\/savir18\/STARMAP" target="_blank" rel="noopener">/g; // the one button that may: "Star the repo"
   it("no link opens another site or another tab, but for the button to the project", () => {
-    expect(readFileSync("index.html", "utf8").match(REPO)).toHaveLength(2);
+    expect(readFileSync("index.html", "utf8").match(REPO)).toHaveLength(3); // the top of the title page, its foot, and Discover
     for (const f of [...files("src"), "index.html"]) {
       const s = body(f).replace(REPO, "");
       expect(s.match(/target=\\?["']?_blank|window\.open\(|location\.(assign|replace)\(|location\.href\s*=[^=]/g), f).toBeNull();

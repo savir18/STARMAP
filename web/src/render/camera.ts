@@ -8,6 +8,8 @@ export type Frame = "equatorial" | "galactic";
 export interface Observer { latDeg: number; lonDeg: number; date: Date }
 
 const SQRT2 = Math.SQRT2;
+/** How Tonight opens: degrees across the shorter side of the screen, and how high it looks. */
+export const HORIZON_FOV = 92, HORIZON_ALT = 31;
 
 /**
  * One camera for every layer. "Base" frames are right-handed with +z up:
@@ -32,7 +34,7 @@ export class Camera {
     this.mode = mode;
     if (mode === "map") { this.mapScale = 1; this.mapOffsetY = 0; }
     if (mode === "planetarium") { this.fovDeg = 90; }
-    if (mode === "horizon") { this.fovDeg = 120; this.centre = { lon: -180, lat: 35 }; }
+    if (mode === "horizon") { this.fovDeg = HORIZON_FOV; this.centre = { lon: -180, lat: HORIZON_ALT }; }
   }
 
   resize(width: number, height: number): void { this.width = width; this.height = height; }

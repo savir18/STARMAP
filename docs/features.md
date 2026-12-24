@@ -18,19 +18,25 @@ The bar on the left (at the bottom on a phone) has two parts: the ways of seeing
 | Sky map: the whole sky on one page | Left bar | `#map` |
 | Planetarium: look around freely | Left bar | `#planetarium` |
 | Tonight: your horizon, place and time | Left bar | `#tonight` |
-| Search: stars, constellations, Messier, NGC/IC, Gaia ids, other names, near spellings | Top bar, or `/` | |
+| Search: everything in the sky (names, other names, near spellings, Messier, NGC/IC, Gaia ids) and on the site (tours, lessons, games, pages, settings, cities) | Top bar and title page; `/` or Ctrl+K anywhere | |
 | Find stars by brightness, distance, colour, motion | Top right, or `f` | |
 | Time travel, ±100,000 years along each star's motion | Time, or `t` | |
 | Red light, to protect night vision | Left bar, or `r` | |
 
-There are 48 cities to choose from, or your own location.
+The Milky Way behind the stars is the added light of the two billion stars in Gaia DR4 fainter than magnitude 8, in the colours Gaia measured (made a little stronger). See [data-pipeline.md](data-pipeline.md#the-milky-way).
+
+### Tonight
+- **Where**: the first time, your browser asks for your location; the GPS button asks again. The position is rounded to about a kilometre and stays on your device. Or pick one of 48 cities.
+- **When**: opened by day it goes to nightfall; otherwise it follows the clock. The place button sets any date and time.
+- **Which way**: on a phone the view turns to face the way you do, and **Follow phone** keeps turning with you. On an iPhone, hold it flat for a second first so it can find north. Compasses point to magnetic north, which in most places is within a few degrees of true north.
+- The hills, trees and observatory are made up. The colours of the sky, the Sun and the Moon follow the real time and place.
 
 ## 3D
 
 Open **3D** in the left bar; the strip at the bottom (at the top on a phone) switches between these.
 
 ### Nearby stars (`#3d`)
-Every star within 50 parsecs (163 light-years), at its measured distance. Thin stems show how far a star is above or below the plane of the rings. Behind them are the farther naked-eye stars and the Milky Way's glow from Gaia star counts. Tap a star, then fly to it. Left alone, the view turns slowly.
+Every star within 50 parsecs (163 light-years), at its measured distance. Thin stems show how far a star is above or below the plane of the rings. Behind them are the farther naked-eye stars and the Milky Way in Gaia's light. Tap a star, then fly to it. Left alone, the view turns slowly.
 
 ### Constellations in depth (`?play=depth`)
 Shows a constellation as seen from Earth, then moves the camera to the side to show how far apart its stars are. Distances marked "about" are less certain. Stars whose distance isn't known well enough are left out, and the card says how many.
@@ -82,7 +88,7 @@ Twelve narrated steps from Earth to the observable universe, or a free slider.
 
 In the **Learn**, **Games** and **Badges** tabs, and on the title page.
 
-- Guided tours and four Sky school lessons, read aloud if you like
+- Four guided tours and four Sky school lessons, read aloud if you like. Each stop shows where it is on the sky, then its model up close. Every tour can be taken in VR
 - Daily challenge, constellation quiz, higher or lower, light time machine, star hunt
 - Your birthday star, meteor showers, make your own constellation
 - **The Moon tonight** (`?play=moon`): its phase now and on every day of a month, rising and setting for your place, the next full and new Moon, and a button that shows it in the sky. South of the equator it is drawn the other way up, as you see it
@@ -98,7 +104,7 @@ In the **Learn**, **Games** and **Badges** tabs, and on the title page.
 
 - **Point your phone at the sky** names what is behind the phone.
 - **Phone VR** shows one picture per eye for a VR box. Pick the kind of box (cardboard, plastic, or no lenses), then fine-tune the eye distance, field of view and lens correction. Look at a star for a moment to learn its name; look down for a menu that starts and steers a tour, moves time or goes back.
-- **VR headset**: in a headset's own browser, open **Discover → Virtual reality** and choose "Enter with the headset". You stand under a dome of the real sky with the Milky Way. Point at a star for its name; the thumbstick moves time. A menu at waist height starts guided tours, lights up constellations and opens a room of nearby stars you can walk around.
+- **VR headset**: in a headset's own browser, open **Discover → Virtual reality** and choose "Enter with the headset". You stand under a dome of the real sky with the Milky Way, with hills round the horizon. On a tour the object rises out of the sky in front of you. Point at a star for its name; the thumbstick moves time. A menu at waist height starts guided tours, lights up constellations and opens a room of nearby stars you can walk around.
 
 ## Offline
 

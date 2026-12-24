@@ -75,6 +75,7 @@
         <div class="lp-brand"><svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><ellipse cx="32" cy="50" rx="21" ry="6" fill="none" class="lc" stroke-opacity=".55" stroke-width="2"/><path d="M11 50 32 16 53 50" fill="none" class="lc" stroke-width="2.4" stroke-linejoin="round"/><circle cx="11" cy="50" r="3.8" class="lf"/><circle cx="53" cy="50" r="3.8" class="lf"/><path d="M32 4 35.3 11.7 43 15 35.3 18.3 32 26 28.7 18.3 21 15 28.7 11.7Z" class="star"/></svg><span>Starloom</span></div>
         <nav aria-label="Sections"><a href="#lp-idea"><span>01</span> Idea</a><a href="#lp-data"><span>02</span> Data</a><a href="#lp-how"><span>03</span> Gaia</a><a href="#lp-do"><span>04</span> Explore</a><a href="#lp-play"><span>05</span> More</a><a href="#lp-cal"><span>06</span> Calendar</a><a href="#lp-built"><span>07</span> Credits</a></nav>
         <span class="intro-status">LOADING STAR DATA…</span>
+        <a class="by-star" href="https://github.com/savir18/STARMAP" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.800 2.850 5.900 6.450.900-4.700 4.500 1.150 6.400L12 17.400l-5.750 3.100 1.150-6.400-4.700-4.500 6.450-.900z"/></svg><span>Star on GitHub</span><b class="by-count" data-stars hidden translate="no"></b></a>
         <select class="lang-pick" aria-label="Language" translate="no"></select>
       </header>
       <div class="lp-strip">
@@ -92,8 +93,9 @@
         <div class="lp-card">
           <p>A star map of every star the Gaia space telescope has pinned down, placed where it really is. Find tonight's sky over you, fly between the stars in 3D, and see what's out there.</p>
           <button class="intro-launch" data-intro="launch">Launch star map <span aria-hidden="true">→</span></button>
+          <div class="search lp-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="intro-search" type="search" placeholder="Search anything…" autocomplete="off" spellcheck="false" aria-label="Search everything" /><ul class="results" id="intro-results" role="listbox" hidden></ul></div>
           <div class="intro-more" role="group" aria-label="Or start with">
-            <button data-intro="tonight">Tonight's sky</button><button data-intro="objects">Objects in 3D</button><button data-page="satellites">Satellites</button>
+            <button data-intro="tonight">Tonight's sky</button><button data-intro="objects">Objects in 3D</button><button data-page="satellites">Satellites</button><button data-intro="vr">VR</button>
             <button data-intro="game" data-arg="discover">Discover</button><button data-intro="game" data-arg="learn">Learn</button><button data-intro="game" data-arg="games">Games</button>
           </div>
           <button class="lp-install" id="lp-install" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg> Install the app</button>
@@ -123,6 +125,7 @@
           <div><dt>Famous objects in 3D</dt><dd data-count="32">32</dd><dd class="lp-note">stars, clusters, nebulae and galaxies</dd></div>
         </dl>
         <p class="lp-note rv">Gaia's fourth data release came out in December 2026. The very brightest stars are too bright for Gaia to measure well, so for those Starloom uses the earlier Hipparcos catalogue.</p>
+        <p class="lp-note rv">The Milky Way behind them is the light of all two billion stars in Gaia's catalogue, added together.</p>
       </section>
 
       <section id="lp-how" class="lp-sec lp-how">
@@ -199,7 +202,7 @@
         <aside class="by" aria-label="Who made this">
           <div><span class="by-who">Made by</span><b translate="no">Savir Ghai</b></div>
           <div><p>If you like Starloom, please give it a star on GitHub.</p>
-          <a class="by-star" href="https://github.com/savir18/STARMAP" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.800 2.850 5.900 6.450.900-4.700 4.500 1.150 6.400L12 17.400l-5.750 3.100 1.150-6.400-4.700-4.500 6.450-.900z"/></svg><span>Star the repo</span></a></div>
+          <a class="by-star" href="https://github.com/savir18/STARMAP" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.800 2.850 5.900 6.450.900-4.700 4.500 1.150 6.400L12 17.400l-5.750 3.100 1.150-6.400-4.700-4.500 6.450-.900z"/></svg><span>Star the repo</span><b class="by-count" data-stars hidden translate="no"></b></a></div>
         </aside>
       </section>
 
@@ -218,12 +221,14 @@
     <div class="brand" role="button" tabindex="0" aria-label="Starloom title screen" title="Title screen"><svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><ellipse cx="32" cy="50" rx="21" ry="6" fill="none" class="lc" stroke-opacity=".55" stroke-width="2"/><path d="M11 50 32 16 53 50" fill="none" class="lc"  stroke-width="2.4" stroke-linejoin="round"/><circle cx="11" cy="50" r="3.8" class="lf"/><circle cx="53" cy="50" r="3.8" class="lf"/><path d="M32 4 35.3 11.7 43 15 35.3 18.3 32 26 28.7 18.3 21 15 28.7 11.7Z" class="star"/></svg><span class="name">Starloom</span></div>
     <div class="search">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
-      <input id="search" type="search" placeholder="Search stars, constellations, clusters, NGC…" autocomplete="off" spellcheck="false" aria-label="Search" />
+      <input id="search" type="search" placeholder="Search anything: stars, tours, games…" autocomplete="off" spellcheck="false" aria-label="Search everything" />
       <kbd class="slash" aria-hidden="true">/</kbd>
-      <ul id="results" role="listbox" hidden></ul>
+      <ul id="results" class="results" role="listbox" hidden></ul>
     </div>
     <button id="find" class="find-btn" title="Find stars by brightness, distance, type and motion (f)"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Find stars</span></button>
     <div class="place-chips horizon-only">
+      <button id="gps-btn" class="chip gps" aria-pressed="false" title="Use your GPS position"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.500"/><circle cx="12" cy="12" r="2"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3"/></svg><span>GPS</span></button>
+      <button id="compass-btn" class="chip gps touch-only" title="Turn the sky with your phone"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.500 8.500-2 5-5 2 2-5z"/></svg><span>Follow phone</span></button>
       <button id="place-btn" class="chip" aria-expanded="false" aria-controls="placepanel"><span id="place-text">Vellore</span></button>
       <button id="whatsup" class="chip accent">What's up tonight?</button>
     </div>
@@ -305,6 +310,7 @@
   <section class="hub" id="playpanel" hidden aria-labelledby="hub-title" tabindex="-1">
     <header class="hub-head">
       <h2 id="hub-title">Games</h2>
+      <button class="pg-search" data-search aria-label="Search everything" title="Search everything (/)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Search</span></button>
       <button class="pg-close" id="hub-close" aria-label="Back to the sky">✕</button>
     </header>
 
@@ -338,7 +344,7 @@
       <aside class="by" aria-label="Who made this">
         <div><span class="by-who">Made by</span><b translate="no">Savir Ghai</b></div>
         <div><p>If you like Starloom, please give it a star on GitHub.</p>
-        <a class="by-star" href="https://github.com/savir18/STARMAP" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.800 2.850 5.900 6.450.900-4.700 4.500 1.150 6.400L12 17.400l-5.750 3.100 1.150-6.400-4.700-4.500 6.450-.900z"/></svg><span>Star the repo</span></a></div>
+        <a class="by-star" href="https://github.com/savir18/STARMAP" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.800 2.850 5.900 6.450.900-4.700 4.500 1.150 6.400L12 17.400l-5.750 3.100 1.150-6.400-4.700-4.500 6.450-.900z"/></svg><span>Star the repo</span><b class="by-count" data-stars hidden translate="no"></b></a></div>
       </aside>
     </div>
 
@@ -481,10 +487,10 @@
     <button id="vr-exit">Exit VR</button>
   </div>
 
+  <dialog id="searchall" class="searchall" aria-label="Search everything"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="all-search" type="search" placeholder="Search anything: stars, tours, games…" autocomplete="off" spellcheck="false" aria-label="Search everything" /><button class="sa-close" aria-label="Close">✕</button></div><ul class="results" id="all-results" role="listbox" hidden></ul></dialog>
+  <div id="tourstage" class="tourstage" hidden aria-hidden="true"><canvas class="ts-model"></canvas><canvas class="ts-labels"></canvas></div>
   <div id="cine" aria-hidden="true">
-    <div class="cine-vignette"></div>
-    <div class="cine-spot"><span class="cine-ring"></span></div>
-    <div class="cine-bar top"></div><div class="cine-bar bottom"></div>
+    <span class="cine-ring"></span>
     <div class="cine-title"><small class="cine-kicker">Guided tour</small><h2 class="cine-name"></h2><p class="cine-blurb"></p></div>
   </div>
   <section id="tourcard" class="card tourcard" hidden aria-live="polite">
@@ -492,13 +498,15 @@
     <div class="card-top"><span id="tour-name"></span><span id="tour-count"></span></div>
     <h2 id="tour-title"></h2>
     <p id="tour-text"></p>
+    <dl class="tour-facts" id="tour-facts"></dl>
     <div class="dots" id="tour-dots"></div>
     <div class="card-actions">
-      <button id="tour-back" aria-label="Previous stop">◀</button>
-      <button id="tour-play" aria-label="Pause">❚❚</button>
-      <button id="tour-next" class="primary">Next ▶</button>
+      <button id="tour-back" aria-label="Previous stop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button id="tour-play" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M9 5v14M15 5v14"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button>
       <button id="tour-voice" aria-pressed="false" aria-label="Read aloud" title="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none"/></svg></button>
-      <button id="tour-exit" class="ghost" aria-label="End the tour">✕</button>
+      <button id="tour-vr" aria-label="Take this tour in VR" title="Take this tour in VR"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.500a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3.200a2 2 0 0 1-1.600-.8l-1-1.300a1.500 1.500 0 0 0-2.400 0l-1 1.300a2 2 0 0 1-1.600.8H5a2 2 0 0 1-2-2z"/><path d="M7.500 11.500h1.500M15 11.500h1.500"/></svg><span>VR</span></button>
+      <button id="tour-next" class="primary"><span>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button id="tour-exit" class="ghost" aria-label="End the tour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
   </section>
 

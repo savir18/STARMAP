@@ -63,6 +63,7 @@ export class Finder {
     });
   }
 
+  get open(): boolean { return !this.el.hidden; }
   toggle(open = this.el.hidden): void {
     this.el.hidden = !open;
     if (open) this.run(); else { this.matches = []; this.onChange(); }

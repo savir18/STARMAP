@@ -7,7 +7,7 @@ const [url = "http://localhost:4174", out = "shots"] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const page = await browser.newPage(), errors = [], results = [];
-page.on("console", (m) => { if (m.type() === "error" && !/wikipedia\.org|wikimedia\.org/.test(m.location()?.url ?? "")) errors.push(m.text()); });
+page.on("console", (m) => { if (m.type() === "error" && !/wikipedia\.org|wikimedia\.org|api\.github\.com/.test(m.location()?.url ?? "")) errors.push(m.text()); });
 page.on("pageerror", (e) => errors.push(String(e)));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const check = (name, ok, detail = "") => { results.push(!!ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`); };

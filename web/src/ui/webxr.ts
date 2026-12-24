@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { VrGuide, type GuideStop } from "./vrguide";
 
 export interface XrStar { dir: [number, number, number]; name: string; note: string; mag: number }
-export type XrStop = GuideStop & { dir: [number, number, number] };
+export type XrStop = GuideStop & { dir: [number, number, number]; picture?: string | null };
 export interface XrBody extends XrStar { colour: string; size: number }
 export interface XrOptions {
   /** Equatorial unit vectors, magnitudes and colours of every star to draw. */
@@ -20,6 +20,10 @@ export interface XrOptions {
   hush: () => void;
   /** Milky Way glow: brightness by right ascension (across) and declination (down). */
   glow: { width: number; height: number; px: Uint8Array } | null;
+  /** The Milky Way in colour, when it has loaded: used instead of the glow. */
+  sky?: ImageBitmap | null;
+  /** How high the hills stand, in degrees, for each degree of the horizon from north round by east. */
+  hills?: number[];
   /** The nearest stars, in parsecs from the Sun, for the star room. */
   near: () => Promise<{ xyz: [number, number, number]; rgb: number; absmag: number; name: string }[]>;
   /** Rows of the matrix from equatorial to (north, east, up) at a moment. */
@@ -124,7 +128,13 @@ export async function startHeadset(o: XrOptions): Promise<XrHandle> {
     if (i >= 0) { const c = o.constellations[i]; lit.geometry.dispose(); lit.geometry = new THREE.BufferGeometry(); lit.geometry.setAttribute("position", new THREE.BufferAttribute(o.lines.slice(3 * c.from, 3 * (c.from + c.count)).map((v) => v * R * 0.985) as Float32Array<ArrayBuffer>, 3)); }
   };
   // the Milky Way
-  if (o.glow) {
+  if (o.sky) {
+    const tex = new THREE.Texture(o.sky as unknown as HTMLImageElement); tex.flipY = false; tex.wrapS = THREE.RepeatWrapping; tex.generateMipmaps = false; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(R * 1.02, 96, 48), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { map: { value: tex } },
+      vertexShader: "varying vec3 d; varying float h; void main(){ d=position; vec4 w=modelMatrix*vec4(position,1.0); h=w.y-1.5; gl_Position=projectionMatrix*viewMatrix*w; }",
+      fragmentShader: "varying vec3 d; varying float h; uniform sampler2D map; void main(){ vec3 s=normalize(d); float a=atan(s.y,s.x)/6.2831853; vec3 t=texture2D(map,vec2(fract(a+1.0),(1.5707963-asin(clamp(s.z,-1.0,1.0)))/3.1415927)).rgb; gl_FragColor=vec4(pow(t,vec3(1.6))*0.6*smoothstep(-0.5,14.0,h),1.0); }" }));
+    m.frustumCulled = false; m.renderOrder = -1; sky.add(m);
+  } else if (o.glow) {
     const tex = new THREE.DataTexture(o.glow.px, o.glow.width, o.glow.height, THREE.RedFormat); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.wrapS = THREE.RepeatWrapping; tex.unpackAlignment = 1; tex.needsUpdate = true;
     const m = new THREE.Mesh(new THREE.SphereGeometry(R * 1.02, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { map: { value: tex } },
       vertexShader: "varying vec3 d; varying float h; void main(){ d=position; vec4 w=modelMatrix*vec4(position,1.0); h=w.y-1.5; gl_Position=projectionMatrix*viewMatrix*w; }",
@@ -152,6 +162,12 @@ export async function startHeadset(o: XrOptions): Promise<XrHandle> {
     vertexShader: "varying vec2 p; void main(){ p=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
     fragmentShader: "varying vec2 p; void main(){ float r=length(p); float ring=smoothstep(0.05,0.0,abs(r-3.0))+smoothstep(0.08,0.0,abs(r-12.0)); vec3 c=vec3(0.012,0.022,0.030)+vec3(0.05,0.16,0.18)*ring*0.5; gl_FragColor=vec4(c,0.93); }" }));
   ground.rotation.x = -Math.PI / 2; ground.renderOrder = 5; scene.add(ground);
+  if (o.hills) { // hills all round, so there is a horizon to stand in
+    const p: number[] = [], idx: number[] = [], D2 = Math.PI / 180;
+    o.hills.forEach((h, a) => { const x = Math.sin(a * D2) * R, z = -Math.cos(a * D2) * R; p.push(x, -4, z, x, 1.5 + Math.tan(h * D2) * R, z); if (a) idx.push(2 * a - 2, 2 * a - 1, 2 * a, 2 * a - 1, 2 * a + 1, 2 * a); });
+    const g2 = new THREE.BufferGeometry(); g2.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g2.setIndex(idx);
+    const hills = new THREE.Mesh(g2, new THREE.MeshBasicMaterial({ color: 0x060b11, side: THREE.DoubleSide, transparent: true, opacity: 0.94, depthWrite: false })); hills.frustumCulled = false; hills.renderOrder = 4; ground.add(hills); hills.rotation.x = Math.PI / 2;
+  }
   const compass = new THREE.Group(); scene.add(compass);
   for (const [t, x, z] of [["N", 0, -1], ["E", 1, 0], ["S", 0, 1], ["W", -1, 0]] as [string, number, number][]) { const s = textSprite([{ text: t, size: 60, colour: "#7ddc9b", weight: 700 }], 2.4); s.position.set(x * 40, 2.6, z * 40); s.renderOrder = 6; compass.add(s); }
   // a small board in front with the place, the time and how it works
@@ -189,12 +205,17 @@ export async function startHeadset(o: XrOptions): Promise<XrHandle> {
   };
 
   // tours
+  // each stop's picture grows out of the sky above its story
+  const pictures = new Map<string, THREE.Texture>(), loader = new THREE.TextureLoader();
+  const art = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, opacity: 0 })); art.visible = false; art.renderOrder = 8; scene.add(art);
+  let artAt = 0, artOf = "";
+  const picture1 = (url?: string | null): THREE.Texture | null => { if (!url) return null; let x = pictures.get(url); if (!x) { x = loader.load(url); x.colorSpace = THREE.SRGBColorSpace; pictures.set(url, x); } return x.image ? x : null; };
   let guide: VrGuide<XrStop> | null = null, story: THREE.Sprite | null = null, told = "";
   const ringTex = picture(128, 128, (x) => { x.strokeStyle = "#ffc46b"; x.lineWidth = 7; x.beginPath(); x.arc(64, 64, 54, 0, 7); x.stroke(); });
   const arrowTex = picture(128, 128, (x) => { x.fillStyle = "#ffc46b"; x.beginPath(); x.moveTo(118, 64); x.lineTo(24, 112); x.lineTo(46, 64); x.lineTo(24, 16); x.closePath(); x.fill(); });
   const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTex, transparent: true, depthTest: false })); mark.scale.setScalar(6); mark.visible = false; mark.renderOrder = 9; scene.add(mark);
   const arrow = new THREE.Sprite(new THREE.SpriteMaterial({ map: arrowTex, transparent: true, depthTest: false })); arrow.scale.setScalar(0.13); arrow.visible = false; arrow.renderOrder = 10; scene.add(arrow);
-  const clearTour = () => { mark.visible = arrow.visible = false; drop(story); story = null; told = ""; };
+  const clearTour = () => { mark.visible = arrow.visible = art.visible = false; artOf = ""; drop(story); story = null; told = ""; };
 
   // the menu, at waist height; it comes along when you turn round
   interface Item { id: string; label: string }
@@ -301,7 +322,16 @@ export async function startHeadset(o: XrOptions): Promise<XrHandle> {
         if (arrow.visible) { const a = arrowTo(v, right, up, fwd); arrow.position.copy(head).addScaledVector(a.dir, 1.6); arrow.material.rotation = a.turn; }
         const key = guide.telling ? stop.title : "";
         if (key !== told) { told = key; drop(story); story = null; if (key) { story = textSprite([{ text: stop.title, size: 46, colour: "#ffc46b", weight: 600 }, ...wrapText(stop.text, 46).map((l) => ({ text: l, size: 32, colour: "#eaf2f7" }))], 11, true); story.center.set(0.5, 1); story.renderOrder = 9; scene.add(story); } }
-        if (story) { story.position.copy(v).multiplyScalar(R * 0.8).add(dome.position); story.position.y -= 4.5; setCard(null, null); }
+        const pt = key ? picture1(stop.picture) : null;
+        if (pt && artOf !== key) { artOf = key; artAt = t; art.material.map = pt; art.material.needsUpdate = true; picture1(guide.stops[guide.i + 1]?.picture); }
+        if (!key) artOf = "";
+        art.visible = !!pt && artOf === key;
+        if (art.visible) { // nearer than the stars, so it stands out in depth
+          const k2 = Math.min(1, (t - artAt) / 1800), e = 1 - (1 - k2) ** 3, img = pt!.image as HTMLImageElement, size = 17 * (0.15 + 0.85 * e);
+          art.material.opacity = Math.min(1, e * 1.5); art.scale.set(size, (size * img.height) / Math.max(1, img.width), 1);
+          art.position.copy(v).multiplyScalar(R * 0.42).add(dome.position); art.position.y += 2.5 * e; mark.visible = e < 0.4;
+        }
+        if (story) { story.position.copy(v).multiplyScalar(R * (art.visible ? 0.42 : 0.8)).add(dome.position); story.scale.setScalar(1); const im = (story.material.map!.image as HTMLCanvasElement), hgt = art.visible ? 5.6 : 11; story.scale.set((hgt * im.width) / im.height, hgt, 1); story.position.y -= art.visible ? 5.4 : 4.5; setCard(null, null); }
         guide.tick(performance.now(), off, v.y < 0);
       } else guide.tick(performance.now(), 0, false);
       if (guide.phase !== was && guide.phase === "done") { clearTour(); buildMenu(); }
@@ -312,7 +342,7 @@ export async function startHeadset(o: XrOptions): Promise<XrHandle> {
     if (ended) return;
     ended = true;
     o.hush();
-    for (const b of buttons) { b.plain.dispose(); b.hot.dispose(); } ringTex.dispose(); arrowTex.dispose();
+    for (const b of buttons) { b.plain.dispose(); b.hot.dispose(); } ringTex.dispose(); arrowTex.dispose(); pictures.forEach((x) => x.dispose());
     gl.setAnimationLoop(null);
     scene.traverse((x) => { const mm = x as THREE.Mesh; mm.geometry?.dispose?.(); const mt = mm.material as THREE.SpriteMaterial | undefined; mt?.map?.dispose?.(); mt?.dispose?.(); });
     gl.dispose();
