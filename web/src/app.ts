@@ -25,11 +25,12 @@ import { Overlay, type ConstellationFigure } from "./render/overlay";
 import { Flight, SpaceCamera, SpaceRenderer, parseNear, type NearStars } from "./render/space";
 import { drawSpaceOverlay, pickNear } from "./render/space-overlay";
 import { buildDepth, depthCaption, missingNote, drawDepth, earthView, sideView, type Depth, type View as DepthView } from "./render/depth";
-import { bodyHtml, detailsHtml, dsoHtml, helpHtml, inFrame, nearHtml, tonightHtml } from "./ui/panel";
+import { bodyHtml, detailsHtml, dsoHtml, helpHtml, nearHtml, tonightHtml } from "./ui/panel";
 import { hashForView, viewFromHash } from "./ui/hash";
 import { Finder } from "./ui/finder";
 import { animate, describeStar, type Depiction } from "./ui/depict";
 import { fetchWiki, wikiCandidates } from "./data/wiki";
+import { openArticle } from "./ui/inside";
 import { spectralClass, starFacts } from "./data/query";
 import { temperatureFromBpRp } from "./ui/format";
 import { MAX_YEARS, TimeTravel } from "./astro/timetravel";
@@ -656,6 +657,7 @@ function setMedia(m: MediaSubject | null): void {
   }
   const old = box.querySelector<HTMLCanvasElement>("canvas.depict")!;
   const key = m.key;
+  let in3d = false;
   if (m.scene && webgl2Available()) {
     // one 3D viewer, kept and reused: making a new one per star meant compiling its shaders again each time
     const d = ensureDetailViewer();
@@ -672,22 +674,23 @@ function setMedia(m: MediaSubject | null): void {
         d.viewer.start();
         requestAnimationFrame(() => requestAnimationFrame(() => d.canvas.classList.remove("loading")));
       }).catch(() => {});
-      return;
+      in3d = true;
     }
-    if (!m.depiction) return;
   }
-  // the 2D pictures need a plain canvas (a canvas cannot switch between 2D and WebGL)
-  const canvas = document.createElement("canvas");
-  canvas.className = "depict";
-  old.replaceWith(canvas);
-  box.querySelector(".depict-labels")?.remove();
-  box.classList.remove("is3d");
-  if (m.depiction) {
-    const dep = m.depiction;
-    requestAnimationFrame(() => { if (mediaKey === key) stopAnim = animate(canvas, dep); });
+  if (!in3d) {
+    // the 2D pictures need a plain canvas (a canvas cannot switch between 2D and WebGL)
+    const canvas = document.createElement("canvas");
+    canvas.className = "depict";
+    old.replaceWith(canvas);
+    box.querySelector(".depict-labels")?.remove();
+    box.classList.remove("is3d");
+    if (m.depiction) {
+      const dep = m.depiction;
+      requestAnimationFrame(() => { if (mediaKey === key) stopAnim = animate(canvas, dep); });
+    }
   }
+  // the words and photo from Wikipedia belong to both kinds of picture
   if (m.wiki?.cands.length) {
-    const key = m.key;
     void fetchWiki(m.wiki.cands, m.wiki.kind).then((w) => {
       if (!w || mediaKey !== key) return;
       const img = fig.querySelector("img")!;
@@ -695,9 +698,7 @@ function setMedia(m: MediaSubject | null): void {
       if (w.image) { img.src = w.image; img.alt = w.title; }
       const text = w.extract.length > 420 ? `${w.extract.slice(0, w.extract.lastIndexOf(" ", 410))}…` : w.extract;
       fig.querySelector("figcaption")!.textContent = text;
-      const a = fig.querySelector("a")!;
-      a.href = w.url;
-      if (inFrame()) { a.removeAttribute("target"); a.removeAttribute("rel"); }
+      fig.querySelector("button")!.onclick = () => openArticle(w.title);
       fig.hidden = false;
     });
   }
@@ -1370,9 +1371,11 @@ function constellationHtml(id: string): string {
   const list = stars.length ? `<div class="const-stars">${stars.map((e) => `<button data-star="${e.index}"><b>${esc(e.name || e.bayer)}</b><span>${esc(e.bayer)} · mag ${cat!.g[e.index].toFixed(1)}</span></button>`).join("")}</div>` : "";
   return `<h2>${esc(name)}</h2><div class="sub">${esc(sub)}</div>
 ${stars.length ? `<p>Its brightest named stars:</p>${list}` : `<p>None of its stars has a common name.</p>`}
-<div class="links"><a href="https://en.wikipedia.org/wiki/${encodeURIComponent(name.replace(/ /g, "_"))}_(constellation)" target="_blank" rel="noopener">Read about ${esc(name)} on Wikipedia ↗</a></div>`;
+<div class="links"><button data-read="${esc(name)} (constellation)">Read about ${esc(name)}</button></div>`;
 }
 $<HTMLElement>("#details-body").addEventListener("click", (e) => {
+  const read = (e.target as HTMLElement).closest<HTMLElement>("[data-read]");
+  if (read) { openArticle(read.dataset.read!.replace(/ \(constellation\)$/, ""), read.dataset.read); return; }
   const b = (e.target as HTMLElement).closest<HTMLElement>("[data-star]");
   if (b) select(Number(b.dataset.star), true);
 });
@@ -1514,6 +1517,8 @@ $<HTMLElement>("#details-media").addEventListener("click", (e) => {
   if (b?.dataset.id) openObject(b.dataset.id);
 });
 $<HTMLElement>("#details-body").addEventListener("click", (e) => {
+  const read = (e.target as HTMLElement).closest<HTMLElement>("[data-read]");
+  if (read) { openArticle(read.dataset.read!.replace(/ \(constellation\)$/, ""), read.dataset.read); return; }
   const term = (e.target as HTMLElement).closest<HTMLElement>(".term");
   if (term?.dataset.term) {
     const key = term.dataset.term, open = term.getAttribute("aria-expanded") !== "true";

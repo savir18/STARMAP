@@ -91,6 +91,13 @@ export async function checkPages(page, { check, wait, out, prefix, url }) {
   s = await state();
   check(`${prefix}: planets: our own Solar System to compare with`, s.system === "Solar System" && s.planets === 8 && await page.$eval("[data-sky]", (e) => e.offsetParent === null) && /Saturn/.test(await text("[data-chips]")));
   await shot("25-solar-system");
+  const made = await page.evaluate(() => { const sc = window.starmap.pages.handle.scene, r = (n) => sc.worlds.find((w) => w.planet.name === n).r; return [sc.star.geometry.parameters.radius / r("Jupiter"), r("Jupiter") / r("Earth")]; });
+  check(`${prefix}: planets: true sizes: the Sun is 9.7 Jupiters wide, Jupiter 11 Earths`, Math.abs(made[0] - 9.73) < 0.1 && Math.abs(made[1] - 11.21) < 0.1, JSON.stringify(made));
+  await click('[data-mode="real"]'); await wait(1900);
+  const far = await page.evaluate(() => { const sc = window.starmap.pages.handle.scene, w = (n) => sc.worlds.find((x) => x.planet.name === n), d = (n) => w(n).mesh.position.length(); return [d("Neptune") / d("Earth"), sc.worlds.length, w("Neptune").r / d("Neptune")]; });
+  check(`${prefix}: planets: true distances: Neptune is 30 times as far as Earth`, far[0] > 29 && far[0] < 31.2 && far[1] === 8 && far[2] < 1e-4, JSON.stringify(far));
+  check(`${prefix}: planets: true distances: names do not cover each other`, await page.evaluate(() => { const r = [...document.querySelectorAll(".wo-tag.planet")].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden" && +getComputedStyle(e).opacity > 0.1).map((e) => e.getBoundingClientRect()); return r.length > 2 && !r.some((a, i) => r.some((b, j) => j > i && a.left < b.right - 4 && b.left < a.right - 4 && a.top < b.bottom - 4 && b.top < a.bottom - 4)); }));
+  await shot("25-true-distances");
   await click('[data-mode="orbits"]');
   check(`${prefix}: planets: a mild planet and the line-up earn badges`, await has("planets", "goldilocks", "sizes"));
   if (await page.evaluate(() => getComputedStyle(document.querySelector("[data-toggle-list]")).display !== "none" && !document.querySelector(".wo-side").classList.contains("open"))) await click("[data-toggle-list]");
@@ -107,7 +114,10 @@ export async function checkPages(page, { check, wait, out, prefix, url }) {
   check(`${prefix}: news page loads`, await ready());
   s = await state();
   check(`${prefix}: news: headlines and launches`, s.news > 5 && s.launches > 0, JSON.stringify(s));
-  check(`${prefix}: news: every headline links out safely`, await page.$$eval(".nw-list a", (l) => l.length > 5 && l.every((a) => a.href.startsWith("https://") && a.rel.includes("noopener"))));
+await page.click('.nw-list [data-story="0"]'); await wait(150);
+  check(`${prefix}: news: a headline opens its summary here, with the address of the story as text`, await page.$eval("dialog.inside", (e) => [...e.querySelectorAll(".in-text p")].every((p) => p.textContent.length > 5) && /^[a-z0-9.-]+\.[a-z]+\/./i.test(e.querySelector(".in-url").textContent) && !e.querySelector("a")));
+  await page.keyboard.press("Escape"); await wait(200);
+  check(`${prefix}: news: Escape closes the summary, not the page`, await page.evaluate(() => !document.querySelector("dialog.inside") && window.starmap.page?.name === "news"));
   check(`${prefix}: news: nothing wider than the screen`, await page.$eval(".nw", (e) => e.scrollWidth <= e.clientWidth + 1));
   await shot("26-news");
   await click("[data-close]"); await wait(150);
@@ -119,14 +129,38 @@ export async function checkPages(page, { check, wait, out, prefix, url }) {
   await wait(600);
   check(`${prefix}: films: every one has its picture and two downloads`, await page.$$eval(".fm article", async (l) => {
     const seen = await Promise.all(l.map((a) => { const i = new Image(); i.src = a.querySelector("video").poster; return i.decode().then(() => i.naturalWidth > 900, () => false); }));
-    return l.length === 8 && seen.every(Boolean) && l.every((a) => { const [big, small] = a.querySelectorAll(".fm-get a"); return /^https:.*-4k\.mp4$/.test(big.href) && /-1080p\.mp4$/.test(small.href) && small.hasAttribute("download"); });
+    return l.length === 8 && seen.every(Boolean) && l.every((a) => { const small = a.querySelector(".fm-get a"); return a.querySelector("[data-watch]") && a.querySelector("[data-get]") && /-1080p\.mp4$/.test(small.href) && small.hasAttribute("download"); });
   }));
-  check(`${prefix}: films: every object in 4K`, await page.$$eval(".fm-things li", async (l) => (await Promise.all(l.map((e) => { const i = new Image(); i.src = e.querySelector("img").src; return i.decode().then(() => i.naturalWidth >= 640 && /-4k\.jpg$/.test(e.querySelector("a").href), () => false); }))).filter(Boolean).length) === 34);
+  check(`${prefix}: films: every object in 4K`, await page.$$eval(".fm-things li", async (l) => (await Promise.all(l.map((e) => { const i = new Image(); i.src = e.querySelector("img").src; return i.decode().then(() => i.naturalWidth >= 640 && e.querySelectorAll("span [data-show]").length === 2, () => false); }))).filter(Boolean).length) === 34);
   check(`${prefix}: films: nothing wider than the screen`, await page.$eval(".fm", (e) => e.scrollWidth <= e.clientWidth + 1));
   // the films themselves are only there on the live site, or when copied into dist/films
   const film = await page.evaluate(async () => { const v = document.querySelector('[data-film="orbits"] video'); v.muted = true; v.parentElement.querySelector(".fm-play").click(); for (let i = 0; i < 40 && v.currentTime < 0.2 && !v.error; i++) await new Promise((r) => setTimeout(r, 250)); return { t: v.currentTime, wide: v.videoWidth, said: !v.closest("article").querySelector(".fm-bad").hidden }; });
   check(`${prefix}: films: one plays, or says why not`, (film.t > 0.1 && film.wide === 1920) || film.said, JSON.stringify(film));
   await shot("27-films");
+  // the viewer: the 4K files come from another server; a film in the build stands in for them when there is one
+  await page.evaluate(async () => {
+    const real = window.fetch; window.realFetch = real;
+    const here = /video/.test((await real("./films/collision-1080p.mp4", { method: "HEAD" })).headers.get("content-type") ?? ""); // without films in the build, the real file is fetched
+    window.fetch = (u, o) => (here && /-4k\.mp4$/.test(String(u)) ? real("./films/collision-1080p.mp4", o) : real(u, o));
+    window.saves = []; const was = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.saves.push(this.download); else was.call(this); };
+  });
+  const until = async (f, ms = 60000) => { for (const t = Date.now(); Date.now() - t < ms;) { const r = await page.evaluate(f); if (r) return r; await wait(200); } return null; };
+  const say = () => page.$eval("dialog.inside .in-say", (e) => e.textContent), tabs = page.browser(), before = (await tabs.pages()).length;
+  await page.evaluate(() => document.querySelector('[data-object="vega"] [data-show="video"]').click());
+  const vid = await until(() => { const v = document.querySelector("dialog.inside video"); return v?.src.startsWith("blob:") && v.currentTime > 0 && !v.paused ? { t: v.currentTime, w: v.videoWidth } : null; });
+  const seen = await page.evaluate(() => { const v = document.querySelector('dialog.inside video'), r = v.getBoundingClientRect(); return r.height > innerHeight * 0.4 && getComputedStyle(v).visibility === 'visible' && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === v; });
+  check(`${prefix}: films: a 4K video plays inside the site, in full view`, seen && vid?.w >= 1920, JSON.stringify(vid) + (await say()));
+  await page.evaluate(() => [...document.querySelectorAll("dialog.inside footer button")].find((b) => /Download/.test(b.textContent)).click());
+  check(`${prefix}: films: and downloads without leaving it`, (await until(() => window.saves[0])) === "starloom-vega-4k.mp4", JSON.stringify(await page.evaluate(() => window.saves)));
+  await page.evaluate(() => document.querySelector("dialog.inside footer button").click()); await wait(200);
+  check(`${prefix}: films: its picture is one tap away`, await page.$eval("dialog.inside .in-pic .big", (i) => /starloom-vega-4k\.jpg$/.test(i.src)));
+  check(`${prefix}: films: the viewer fits the screen`, await page.$eval("dialog.inside", (e) => { const r = e.getBoundingClientRect(); return r.width <= innerWidth + 1 && r.height <= innerHeight + 1 && e.scrollWidth <= e.clientWidth + 1 && [...e.querySelectorAll("button:not([hidden])")].filter((b) => b.getClientRects().length).every((b) => { const q = b.getBoundingClientRect(); return q.left >= 0 && q.right <= innerWidth + 1 && q.bottom <= innerHeight + 1; }); }));
+  await page.goBack(); await wait(300);
+  check(`${prefix}: films: the back button closes the viewer and stays on the page`, await page.evaluate(() => !document.querySelector("dialog.inside") && window.starmap.page?.name === "films"));
+  await page.evaluate(() => document.querySelector('[data-object="m31"] [data-show="picture"]').click()); await wait(1500); await shot("27-viewer"); await page.keyboard.press("Escape"); await wait(250);
+  check(`${prefix}: films: Escape closes the viewer, not the page`, await page.evaluate(() => !document.querySelector("dialog.inside") && window.starmap.page?.name === "films"));
+  check(`${prefix}: films: no new tab was opened`, (await tabs.pages()).length === before);
+  await page.evaluate(() => { window.fetch = window.realFetch; });
   await page.keyboard.press("Escape"); await wait(150);
   check(`${prefix}: films closes with Escape`, await page.evaluate(() => !window.starmap.page));
   void url;

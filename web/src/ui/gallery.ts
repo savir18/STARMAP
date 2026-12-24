@@ -3,7 +3,8 @@ import { FAMOUS, type ClusterData, type Famous, type ObjectKind } from "../data/
 import { ModelViewer, webgl2Available } from "../render/model3d";
 import { teffToRgb, type Scene } from "../render/scene";
 import { fetchWiki, wikiImage } from "../data/wiki";
-import { pictureUrl, videoUrl } from "../data/uhd-files";
+import { objectMedia } from "../data/uhd-files";
+import { openArticle, openMedia } from "./inside";
 import { isUhd, photoWidth } from "../render/quality";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -16,7 +17,7 @@ const clusterCache = new Map<string, Promise<ClusterData | undefined>>();
 const sceneCache = new Map<string, Promise<Scene>>();
 
 /** The 4K downloads of an object, and a picture of the view on screen. The ready-made ones have far more detail than a browser can draw. */
-const uhdHtml = (f: Famous): string => `<div class="ov-uhd">${[pictureUrl(f.id) && `<a href="${pictureUrl(f.id)}" rel="noopener">4K picture</a>`, videoUrl(f.id) && `<a href="${videoUrl(f.id)}" rel="noopener">4K video</a>`].filter(Boolean).join("")}<button data-act="shot">Save this view in 4K</button><button data-act="film">Film this view in 4K</button><p role="status"></p></div>`;
+const UHD_HTML = `<div class="ov-uhd"><button data-act="picture">4K picture</button><button data-act="video">4K video</button><button data-act="shot">Save this view in 4K</button><button data-act="film">Film this view in 4K</button><p role="status"></p></div>`;
 
 /** A copy of the model that nothing else uses, for pictures and videos. */
 export async function freshScene(f: Famous): Promise<Scene> {
@@ -120,6 +121,9 @@ export class Gallery {
       if (t.closest("[data-act=back]")) this.close();
       if (t.closest("[data-act=sky]") && this.current) this.onSky(this.current);
       if (t.closest("[data-act=holo]") && this.current) { this.viewer?.stop(); this.onHolo?.(this.current.id); }
+      const see = t.closest<HTMLElement>("[data-act=picture], [data-act=video]"), v = this.viewer;
+      if (see && this.current && !this.saving) { v?.stop(); openMedia(objectMedia(this.current), see.dataset.act as "picture" | "video", () => { if (this.current && !this.el.hidden) this.viewer?.start(); }); } // leave the graphics card to the video
+      if (t.closest("[data-act=photo]") && this.photoTitle) openArticle(this.current!.name, this.photoTitle);
       if (t.closest("[data-act=shot]")) void this.saveUhd(false);
       if (t.closest("[data-act=film]")) { if (this.saving) this.saving = false; else void this.saveUhd(true); }
       if (t.closest("[data-act=play]")) this.setPlaying(!this.playing);
@@ -226,9 +230,9 @@ export class Gallery {
 <p>${esc(f.text)}</p>
 <dl>${f.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
 <p class="note"></p>
-<figure class="ov-photo" hidden><img alt="" /><figcaption>The real thing. <a target="_blank" rel="noopener">Photo and credit on Wikipedia ↗</a></figcaption></figure>
+<figure class="ov-photo" hidden><img alt="" /><figcaption>The real thing. <button data-act="photo">Its story and credit</button></figcaption></figure>
 ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}<button class="ov-sky ov-holo" data-act="holo">See it as a hologram</button>
-${uhdHtml(f)}`;
+${UHD_HTML}`;
     if (f.kind !== "simulation") void this.showPhoto(f);
     if (!webgl2Available()) { this.viewerBox.querySelector(".ov-hint")!.textContent = "3D needs WebGL 2, which this browser lacks."; return; }
     if (this.viewer?.lost) { // the browser took its context away: start again on fresh canvases
@@ -257,6 +261,7 @@ ${uhdHtml(f)}`;
   }
 
   /** The real photograph from the object's Wikipedia article (live; needs a connection). */
+  private photoTitle = "";
   private async showPhoto(f: Famous): Promise<void> {
     const kind = f.kind === "star" || f.kind === "system" || f.kind === "blackhole" ? "star" : "dso";
     const w = await fetchWiki([f.wiki ?? f.name, f.name], f.id === "sun" ? "planet" : kind).catch(() => null);
@@ -271,9 +276,7 @@ ${uhdHtml(f)}`;
     img.onerror = () => { if (img.src !== w.image && w.image) img.src = w.image; };
     img.src = big;
     img.alt = `Photo of ${f.name}`;
-    const a = fig.querySelector("a")!;
-    a.href = w.url;
-    if (window.top !== window.self) { a.removeAttribute("target"); a.removeAttribute("rel"); }
+    this.photoTitle = w.title;
     // nebulae, galaxies and clusters: also offer the photograph itself as a 3D relief
     if (f.kind !== "star" && f.kind !== "system" && this.viewer) {
       const ok = (await this.viewer.setPhoto(big)) || (big !== w.image && await this.viewer.setPhoto(w.image));

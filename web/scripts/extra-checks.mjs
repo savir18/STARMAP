@@ -100,7 +100,11 @@ export async function checkExtras(page, { check, wait, out, prefix }) {
   await page.evaluate(() => { window.saved = []; const was = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download && this.href.startsWith("blob:")) { const i = new Image(); i.src = this.href; window.saved.push(i.decode().then(() => [this.download, i.naturalWidth, i.naturalHeight])); } else was.call(this); }; });
   const last = () => page.evaluate(async () => (await window.saved.at(-1)) ?? null), until = async (f) => { for (let i = 0; i < 240; i++) { const r = await f(); if (r) return r; await wait(250); } return null; };
   await page.evaluate(() => [...document.querySelectorAll('[data-id="vega"]')].at(-1).click()); await wait(1500);
-  check(`${prefix}: 4K: an object offers its picture and video`, await page.$$eval(".ov-uhd a", (l) => l.length >= 1 && l.every((a) => /-4k\.(jpg|mp4)$/.test(a.href))));
+  check(`${prefix}: 4K: an object offers its picture and video`, (await page.$$(".ov-uhd button")).length === 4);
+  await page.click('.ov-uhd [data-act="video"]'); await wait(400);
+  check(`${prefix}: 4K: they open here`, await page.$eval("dialog.inside video", (v) => /films\/starloom-vega-1080p\.mp4$/.test(v.src) || v.src.startsWith("blob:")));
+  await page.keyboard.press("Escape"); await wait(300);
+  check(`${prefix}: 4K: and closing it leaves the object open`, await page.evaluate(() => !document.querySelector("dialog.inside") && !document.querySelector(".ov-viewer").hidden));
   await page.click('.ov-uhd [data-act="shot"]');
   let got = await until(last); check(`${prefix}: 4K: this view of an object is saved at 3840 × 2160`, got?.[1] === 3840 && got[2] === 2160, JSON.stringify(got));
   await until(async () => /Saved/.test(await text(".ov-uhd p")));
@@ -113,4 +117,20 @@ export async function checkExtras(page, { check, wait, out, prefix }) {
   got = await until(last); check(`${prefix}: 4K: the sky is saved`, got && Math.max(got[1], got[2]) === 3840 && Math.min(got[1], got[2]) === 2160, JSON.stringify(got));
   await page.evaluate(() => document.querySelector('#layers [data-toggle="uhd"]').click()); await wait(300);
   check(`${prefix}: 4K: and back to automatic`, (await page.evaluate(() => document.querySelector("#gl").width)) === before);
+
+  // ---------------------------------------------------------------- articles
+  await page.evaluate(() => {
+    window.realFetch = window.fetch; const say = (o) => Promise.resolve(new Response(JSON.stringify(o)));
+    window.fetch = (u, o) => { u = String(u); if (!/wikipedia\.org/.test(u)) return window.realFetch(u, o); if (/imageinfo/.test(u)) return say({});
+      if (/page\/summary/.test(u)) return say({ title: "Vega", description: "star", extract: "Vega is a bright star.", content_urls: {} });
+      return say({ query: { pages: [{ title: "Vega", extract: "Vega is a bright star.\n\n== Name ==\nIt is Arabic.\n\n== References ==\nx" }] } }); };
+  });
+  await page.evaluate(() => { window.starmap.setView("map"); const i = document.querySelector("#search"); i.focus(); i.value = "Altair"; i.dispatchEvent(new Event("input", { bubbles: true })); }); await wait(500);
+  await page.keyboard.press("Enter"); await until(() => page.evaluate(() => !document.querySelector("#wiki").hidden)); 
+  const read = await page.evaluate(() => { const b = document.querySelector("#wiki button"); if (!b || document.querySelector("#wiki").hidden) return "no summary"; b.click(); return ""; }); await wait(400);
+  const got2 = read || await page.$eval("dialog.inside", (e) => [...e.querySelectorAll(".in-text > *")].map((x) => x.textContent).join("|") + "|" + e.querySelectorAll("a").length);
+  check(`${prefix}: articles: the whole Wikipedia article opens here`, got2 === "Vega is a bright star.|Name|It is Arabic.|0", got2);
+  await shot("48-article"); await page.keyboard.press("Escape"); await wait(250);
+  await page.evaluate(() => { window.fetch = window.realFetch; });
+  await page.evaluate(() => { const i = document.querySelector("#search"); i.value = ""; i.dispatchEvent(new Event("input", { bubbles: true })); i.blur(); window.starmap.setView("planetarium"); });
 }

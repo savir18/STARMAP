@@ -10,20 +10,6 @@ import type { DeepSky } from "../data/dso";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-/** Inside a sandboxed preview frame, new tabs are blocked; a plain link opens outside the page instead. */
-export const inFrame = (): boolean => { try { return typeof window !== "undefined" && window.top !== window.self; } catch { return true; } };
-
-export function extLink(href: string, text: string, framed = inFrame()): string {
-  return `<a href="${esc(href)}"${framed ? "" : ' target="_blank" rel="noopener"'}>${esc(text)}</a>`;
-}
-
-const SIMBAD = "https://simbad.cds.unistra.fr/simbad";
-export function simbadUrl(o: { hip?: number; id?: string; ra?: number; dec?: number }): string {
-  if (o.hip) return `${SIMBAD}/sim-id?Ident=HIP+${o.hip}`;
-  if (o.id) return `${SIMBAD}/sim-id?Ident=${encodeURIComponent(o.id)}`;
-  return `${SIMBAD}/sim-coo?Coord=${o.ra!.toFixed(6)}+${o.dec! >= 0 ? "+" : ""}${o.dec!.toFixed(6)}&CooFrame=ICRS&Radius=10&Radius.unit=arcsec`.replace("++", "+%2B");
-}
-
 export interface PanelExtras { altAz?: { alt: number; az: number } | null; ra: number; dec: number; epochLabel: string; nowYear?: number; gaia?: StarProps | null }
 
 const fmtSun = (x: number, unit: string) => `${x >= 100 ? Math.round(x).toLocaleString("en") : x >= 10 ? x.toFixed(0) : x.toFixed(x < 1 ? 2 : 1)} ${unit}`;
@@ -69,10 +55,9 @@ export function detailsHtml(i: number, cat: Catalog, names: NameEntry[], extra: 
   if (cat.hip[i] > 0) rows.push(["Hipparcos", `HIP ${cat.hip[i]}`]);
   if (cat.ids[i] > 0n) rows.push([releaseName(cat.release), cat.ids[i].toString()]);
 
-  const simbad = cat.hip[i] > 0 ? simbadUrl({ hip: cat.hip[i] }) : simbadUrl({ ra: cat.ra[i], dec: cat.dec[i] });
   const trusted = cat.plx[i] > 0 && (fromHip || preview || cat.plxOverErr[i] > 10);
   const light = trusted ? lightTravel((1000 / cat.plx[i]) * 3.26156, extra.nowYear ?? new Date().getFullYear()) : null;
-  const link = `${light ? `<p class="light">✦ ${esc(light.text)}</p>` : ""}${trusted && colourOk ? hrHtml() : ""}<div class="links">${extLink(simbad, "Look up in SIMBAD ↗")}</div>`;
+  const link = `${light ? `<p class="light">✦ ${esc(light.text)}</p>` : ""}${trusted && colourOk ? hrHtml() : ""}`;
   const sub = [entry?.bayer, entry?.name && name !== entry.name ? entry.name : ""].filter(Boolean).join(" · ");
   return `<h2>${esc(name)}</h2><div class="sub">${esc(sub || (preview ? "Preview data" : releaseName(cat.release)))}</div>
 ${dlHtml(rows)}${link}`;
@@ -132,8 +117,7 @@ export function blackHoleHtml(b: BlackHole): string {
   if (b.ly) rows.push(["Distance", `about ${b.ly.toLocaleString("en")} light-years`]);
   rows.push(["Gaia DR4", b.id]);
   return `<h2>${esc(b.name)}</h2><div class="sub">A dormant black hole found by Gaia</div>
-${dlHtml(rows)}<p class="light">✦ It gives off no light. Gaia found it by the wobble it gives the star it orbits with. <button class="term" data-term="bh" aria-expanded="false">What is a black hole?</button></p>
-<div class="links">${extLink(simbadUrl({ ra: b.ra, dec: b.dec }), "Look up the star in SIMBAD ↗")}</div>`;
+${dlHtml(rows)}<p class="light">✦ It gives off no light. Gaia found it by the wobble it gives the star it orbits with. <button class="term" data-term="bh" aria-expanded="false">What is a black hole?</button></p>`;
 }
 
 export function planetHtml(p: Planet): string {
@@ -145,7 +129,7 @@ export function planetHtml(p: Planet): string {
   if (p.g !== null) rows.push(["Host star", `magnitude ${p.g.toFixed(1)}`]);
   if (p.ly) rows.push(["Distance", `about ${p.ly.toLocaleString("en")} light-years`]);
   return `<h2>${esc(p.name)}</h2><div class="sub">${p.confirmed ? "A planet" : "A possible planet"} found by Gaia</div>
-${dlHtml(rows)}<div class="links">${extLink(simbadUrl({ ra: p.ra, dec: p.dec }), "Look up the star in SIMBAD ↗")}</div>`;
+${dlHtml(rows)}`;
 }
 
 export function tonightHtml(t: Tonight, place: string, fmt: (d: Date) => string): string {
@@ -177,8 +161,7 @@ export function dsoHtml(d: DeepSky, aa: { alt: number; az: number } | null): str
   rows.push(["Dec (J2000)", formatDec(d.dec)]);
   const sub = [d.id !== d.name ? d.id : "", d.ngc].filter(Boolean).join(" · ");
   return `<h2>${esc(d.name)}</h2><div class="sub">${esc(sub || "Messier catalogue")}</div>
-${dlHtml(rows)}
-<div class="links">${extLink(simbadUrl({ id: d.id }), "Look up in SIMBAD ↗")}</div>`;
+${dlHtml(rows)}`;
 }
 
 export function helpHtml(): string {

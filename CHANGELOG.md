@@ -2,6 +2,20 @@
 
 ## December 2026
 
+### True proportions (#24)
+- Planetary systems have a new view, **True distances**: orbits, star and planets at one scale
+- **True sizes** (was "Side by side") shows the star at its real size too: the Sun is ten times as wide as Jupiter
+- In the Orbits view the star is clearly the largest thing, and small planets are no longer drawn nearly as big as giants
+- TRAPPIST-1's star and planets are closer to their real proportions; Betelgeuse, Andromeda and the Large Magellanic Cloud corrected in the scale of the universe
+
+### Everything stays on the site (#24)
+- 4K pictures and videos open in a viewer inside the site: a 1080p copy plays at once and the 4K one takes over when it has loaded. Pictures zoom to their real pixels. The cross, Escape and the phone's back button close it.
+- Downloads run in the page and show how far they are
+- Wikipedia articles can be read in the site, with the maker and licence of each photo
+- Stars show their Wikipedia summary and photo again: it had gone missing for every star with a 3D model
+- Headlines open their summary in the site, with the address of the story to copy
+- No link leads to another site any more, except the new card that says who made Starloom and asks for a star on GitHub. A test keeps it that way. Gone with them: the look-ups in SIMBAD, NASA's archive and CelesTrak, and the list of ESA films, whose addresses had stopped working
+
 ### Films and 4K (#23)
 - **Films page** (`#films`): five films rendered from the Gaia data, to watch in 1080p or download in 4K: the Milky Way meeting Andromeda with 3 million stars, 3.5 million neighbours of the Sun going twice round the galaxy, a flight out of the solar neighbourhood, and two films of the sky in motion
 - **Tours as 4K films**: the three guided tours, filmed through the real sky, with a cut to the 3D model at each stop

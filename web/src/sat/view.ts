@@ -136,7 +136,7 @@ export function openSatellites(host: HTMLElement, o: SatOptions): SatHandle {
 <dt>One orbit</dt><dd>${span(periodMinutes(s.mm))}</dd><dt>Tilt to the equator</dt><dd>${s.inc.toFixed(1)}°</dd>
 ${year ? `<dt>Launched</dt><dd>${year}</dd>` : ""}<dt>Catalogue no.</dt><dd>${s.norad}</dd></dl>
 <div class="sat-passes" data-passes></div>
-<div class="sat-acts"><button class="pg-btn primary" data-follow aria-pressed="false">Ride along</button><a class="pg-btn" target="_blank" rel="noopener" href="https://celestrak.org/satcat/table-satcat.php?CATNR=${s.norad}">Catalogue ↗</a></div>
+<div class="sat-acts"><button class="pg-btn primary" data-follow aria-pressed="false">Ride along</button></div>
 <p class="sat-note ride">You are flying behind it, looking ahead. The spacecraft is a simple model, drawn far bigger than life. Drag to look around.</p>
 ${Math.abs(age) > 14 ? `<p class="sat-note">This orbit was measured ${Math.round(Math.abs(age))} days from the time shown, so the position is only rough.</p>` : ""}`;
     card.scrollTop = 0;

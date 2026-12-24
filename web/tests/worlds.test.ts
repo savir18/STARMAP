@@ -100,3 +100,21 @@ describe("planets in plain words", () => {
     for (const s of [...w.systems, SOLAR_SYSTEM]) for (const p of s.planets) for (const c of look(p).colours) expect(c).toMatch(/^#[0-9a-f]{6}$/);
   });
 });
+
+describe("proportions", () => {
+  it("use the real sizes of the Sun, Earth and Jupiter", async () => {
+    const { EARTH_AU, SUN_AU, SUN_EARTHS } = await import("../src/worlds/scene");
+    const R = (n: string) => SOLAR_SYSTEM.planets.find((p) => p.name === n)!.radius!;
+    expect(SUN_AU / EARTH_AU).toBeCloseTo(SUN_EARTHS, 1);        // 695,700 km against 6,378 km
+    expect(SUN_EARTHS / R("Jupiter")).toBeCloseTo(9.73, 1);
+    expect(R("Jupiter") / R("Neptune")).toBeCloseTo(2.89, 1);
+    expect(1 / SUN_AU).toBeCloseTo(215, 0);                      // Earth is 215 Suns away from the Sun
+  });
+  it("among the orbits, sizes are eased but keep their order, and the star is the largest", async () => {
+    const { easedSize, easedStar } = await import("../src/worlds/scene");
+    const all = SOLAR_SYSTEM.planets.map((p) => p.radius!).sort((a, b) => a - b), drawn = all.map((r) => easedSize(r, 11.21));
+    drawn.forEach((d, i) => { if (i) expect(d).toBeGreaterThanOrEqual(drawn[i - 1]); });
+    expect(easedSize(11.21, 11.21) / easedSize(1, 11.21)).toBeGreaterThan(4);
+    for (const s of [0.1, 0.5, 1, 3, 40]) expect(easedStar(s) / easedSize(11.21, 11.21)).toBeGreaterThan(1.2);
+  });
+});
