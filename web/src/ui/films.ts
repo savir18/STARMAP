@@ -7,19 +7,19 @@ import "./films.css";
 
 export interface Film { id: string; title: string; seconds: number; say: string; real: string; mb: { hd: number; uhd: number } }
 export const FILMS: Film[] = [
-  { id: "collision", title: "The Milky Way meets Andromeda", seconds: 40, mb: { hd: 0, uhd: 0 },
+  { id: "collision", title: "The Milky Way meets Andromeda", seconds: 40, mb: { hd: 21, uhd: 76 },
     say: "Three million stars in two galaxies that pass, swing back and merge into one.",
     real: "A simplified simulation of one possible future, not a forecast. Gravity pulls each star towards both galaxies, but not towards other stars." },
-  { id: "orbits", title: "Twice around the galaxy", seconds: 38, mb: { hd: 0, uhd: 0 },
+  { id: "orbits", title: "Twice around the galaxy", seconds: 38, mb: { hd: 21, uhd: 76 },
     say: "The Sun's 3.5 million nearest mapped stars, carried round the Milky Way for 460 million years. A ball of neighbours stretches into a ring.",
     real: "Starts from measured positions and speeds. The galaxy's pull is a smooth standard model, without its spiral arms or bar." },
-  { id: "flight", title: "Leaving the Sun behind", seconds: 40, mb: { hd: 0, uhd: 0 },
+  { id: "flight", title: "Leaving the Sun behind", seconds: 40, mb: { hd: 24, uhd: 83 },
     say: "Fly out past 6.7 million stars and look back from 29,000 light-years away.",
     real: "Every star is at its measured distance. The dark gaps are dust. The long spokes are not real: far distances are less certain, which smears stars along our line of sight." },
-  { id: "trails", title: "The paths of our neighbours", seconds: 30, mb: { hd: 0, uhd: 0 },
+  { id: "trails", title: "The paths of our neighbours", seconds: 30, mb: { hd: 13, uhd: 42 },
     say: "Every mapped star within 326 light-years, each drawing its path across our sky for the next 400,000 years.",
     real: "Measured motions, carried on in straight lines through space." },
-  { id: "drift", title: "7.3 million stars on the move", seconds: 32, mb: { hd: 0, uhd: 0 },
+  { id: "drift", title: "7.3 million stars on the move", seconds: 32, mb: { hd: 15, uhd: 53 },
     say: "The whole sky over the next million years. Dust lanes and star clusters slowly blur as every star goes its own way.",
     real: "Measured motions, carried on in straight lines. The dust is where stars are hidden today; in truth it would move too." },
 ];
