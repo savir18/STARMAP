@@ -15,7 +15,15 @@ const errors = [];
 const page = await browser.newPage();
 // Requests to Wikipedia may be blocked where this runs; those are not the site's errors.
 page.on("console", (m) => { if (m.type() === "error" && !/wikipedia\.org|wikimedia\.org/.test(m.location()?.url ?? "")) errors.push(m.text()); });
+page.on("error", (e) => console.error("the page crashed:", e.message));
 page.on("pageerror", (e) => errors.push(String(e)));
+// nothing may lead off the site: every link that ever appears is noted, and so is every new tab
+await page.evaluateOnNewDocument(() => {
+  window.leads = new Set(JSON.parse(sessionStorage.getItem("leads") ?? "[]"));
+  const look = () => { for (const a of document.querySelectorAll("a[href]")) if (!/^(blob|data):/.test(a.href) && !a.classList.contains("by-star") && (new URL(a.href).origin !== location.origin || a.target)) { window.leads.add(a.outerHTML.slice(0, 160)); sessionStorage.setItem("leads", JSON.stringify([...window.leads])); } };
+  new MutationObserver(look).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "target"] });
+});
+const tabs = []; browser.on("targetcreated", (t) => { if (t.type() === "page") tabs.push(t.url()); });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); };
@@ -734,6 +742,8 @@ await page.setOfflineMode(false);
 errors.length = 0; // failed requests while offline are expected
 errors.push(...errorsBefore);
 await run(390, 844, "phone");
+const leads = await page.evaluate(() => [...window.leads]);
+check("nothing leads off the site", !leads.length && !tabs.length, [...leads, ...tabs].join(" | "));
 check("no console errors", errors.length === 0, errors.join(" | "));
 await browser.close();
 for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.name}${r.detail ? `  (${r.detail})` : ""}`);

@@ -14,7 +14,7 @@
 .fm-play:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
 .fm h3 { margin: 0 0 6px; font: 500 1.3rem/1.3 var(--font); }
 .fm h4 { margin: 14px 0 6px; font: 500 1.08rem/1.3 var(--font); }
-.fm section, .fm aside { max-width: 1240px; margin-bottom: 56px; }
+.fm section { max-width: 1240px; margin-bottom: 56px; }
 .fm section > p { margin-bottom: 18px; max-width: 70ch; }
 .fm section > h3 + .fm-grid { margin-top: 14px; }
 .fm-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -22,7 +22,9 @@
 .fm-things img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; display: block; border: 1px solid var(--line); border-radius: 3px; background: #03050b; }
 .fm-things b { display: block; margin: 9px 0 2px; font-weight: 500; font-size: .94rem; }
 .fm-things span { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.fm-things a { color: var(--accent); font-size: .86rem; min-height: 28px; display: inline-flex; align-items: center; }
+.fm-things button { padding: 0; border: 0; background: none; color: var(--accent); font: 400 .86rem var(--font); min-height: 32px; cursor: pointer; }
+.fm-things .fm-thumb { display: block; width: 100%; }
+.fm-things button:hover { text-decoration: underline; }
 .fm-grid.first article:first-child h4 { margin-top: 0; font-size: 1.3rem; }
 .fm p { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.55; }
 .fm details { margin-top: 8px; font-size: .86rem; }
@@ -34,13 +36,6 @@
 .fm-get .pg-btn { gap: 8px; }
 .fm-get small { font: 400 .76rem var(--mono); opacity: .8; }
 .fm .fm-bad { margin-top: 10px; color: var(--gold); }
-.fm aside { max-width: 700px; }
-.fm aside ul { list-style: none; margin: 12px 0 0; padding: 0; }
-.fm aside li { border-top: 1px solid var(--line); }
-.fm aside a { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; padding: 12px 0; color: var(--text); text-decoration: none; }
-.fm aside b { font-weight: 500; line-height: 1.35; }
-.fm aside a:hover b { color: var(--accent); }
-.fm aside span { flex: none; color: var(--muted); font: 400 .78rem var(--mono); }
 .fm .fm-foot { margin-top: 32px; font-size: .8rem; }
 body.red .fm-box { filter: grayscale(1) brightness(.75) sepia(1) hue-rotate(-50deg) saturate(7); }
 @media (max-width: 1000px) { .fm-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -97,3 +97,45 @@ export async function wikiImage(title: string, size: number, fetcher: Fetcher = 
     return null; // offline or blocked: try again next time
   }
 }
+
+export interface Article { title: string; image: string | null; file: string | null; parts: { level: number; text: string }[] }
+const LEAVE_OUT = /^(see also|references|notes|footnotes|explanatory notes|citations|bibliography|sources|external links|further reading|gallery)$/i;
+
+/** A Wikipedia extract as headings and paragraphs, without the lists of sources at the end, bare formulas and empty sections. */
+export function articleParts(extract: string): Article["parts"] {
+  const out: Article["parts"] = [];
+  let skip = 0; // the level of the section being left out
+  for (const line of extract.split("\n")) {
+    const h = /^(={2,6})\s*(.+?)\s*\1$/.exec(line.trim());
+    if (h) {
+      const level = h[1].length;
+      if (skip && level > skip) continue;
+      skip = LEAVE_OUT.test(h[2]) ? level : 0;
+      if (!skip) { while (out.length && out[out.length - 1].level >= level) out.pop(); out.push({ level, text: h[2] }); }
+    } else if (!skip && line.trim() && !/^\s{2,}|\\displaystyle|\\textstyle/.test(line)) out.push({ level: 0, text: line.trim() });
+  }
+  while (out.length && out[out.length - 1].level) out.pop();
+  return out;
+}
+
+const API = "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*";
+/** The whole article as plain text, with its main picture. Null when there is none or the visitor is offline. */
+export async function article(title: string, fetcher: Fetcher = (u) => fetch(u)): Promise<Article | null> {
+  try {
+    const r = await fetcher(`${API}&redirects=1&prop=extracts%7Cpageimages&explaintext=1&exsectionformat=wiki&piprop=thumbnail%7Cname&pithumbsize=960&titles=${encodeURIComponent(title)}`);
+    if (!r.ok) return null;
+    const p = (await r.json())?.query?.pages?.[0], parts = articleParts(String(p?.extract ?? "")), src = p?.thumbnail?.source;
+    return parts.length ? { title: String(p.title ?? title), parts, image: typeof src === "string" && WIKIMEDIA_IMAGE.test(src) ? src : null, file: typeof p.pageimage === "string" ? p.pageimage : null } : null;
+  } catch { return null; }
+}
+
+/** Who made a picture and under which licence, as its page on Wikimedia Commons says. */
+export async function photoCredit(file: string, fetcher: Fetcher = (u) => fetch(u)): Promise<string | null> {
+  try {
+    const r = await fetcher(`${API}&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=Artist%7CLicenseShortName&titles=${encodeURIComponent(`File:${file}`)}`);
+    if (!r.ok) return null;
+    const m = (await r.json())?.query?.pages?.[0]?.imageinfo?.[0]?.extmetadata, plain = (h: unknown) => String(h ?? "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim();
+    const who = plain(m?.Artist?.value).slice(0, 160), under = plain(m?.LicenseShortName?.value);
+    return who || under ? `Photo: ${[who, under].filter(Boolean).join(", ")}, via Wikimedia Commons` : null;
+  } catch { return null; }
+}

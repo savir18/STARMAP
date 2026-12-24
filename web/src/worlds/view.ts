@@ -24,7 +24,7 @@ export const NOTE: Record<string, string> = {
 /** A system in miniature for the list: the star, then its planets in order, at their relative sizes. */
 export function miniature(s: System): string {
   const [r, g, b] = starColour(s.teff).map((v) => Math.round(v * 255)), ps = s.planets.slice(0, 9), big = Math.max(...ps.map((p) => p.radius ?? 2), 2);
-  return `<span class="wo-mini" aria-hidden="true"><i class="sun" style="background:rgb(${r},${g},${b});box-shadow:0 0 9px rgb(${r},${g},${b})"></i>${ps.map((p) => { const d = Math.round(5 + 11 * ((p.radius ?? 2) / big) ** 0.6); return `<i style="width:${d}px;height:${d}px;background:${ballCss(p)}"></i>`; }).join("")}</span>`;
+  return `<span class="wo-mini" aria-hidden="true"><i class="sun" style="background:rgb(${r},${g},${b});box-shadow:0 0 9px rgb(${r},${g},${b})"></i>${ps.map((p) => { const d = Math.round(3 + 13 * ((p.radius ?? 2) / big) ** 0.75); return `<i style="width:${d}px;height:${d}px;background:${ballCss(p)}"></i>`; }).join("")}</span>`;
 }
 
 function sizes(p: Planet): string {
@@ -51,7 +51,7 @@ export function openWorlds(host: HTMLElement, o: WorldsOptions): WorldsHandle {
 <section class="wo-title" aria-live="polite"><h3 data-name></h3><p data-line></p><p class="wo-why" data-why></p>
   <div class="wo-cards" data-chips role="group" aria-label="Planets, nearest the star first"></div>
   <p class="wo-letters" data-letters>Letters show the order planets were found, starting at b. The letter a means the star itself.</p>
-  <div class="wo-acts"><span class="wo-modes" role="group" aria-label="View"><button data-mode="orbits" aria-pressed="true">Orbits</button><button data-mode="sizes" aria-pressed="false">Side by side</button></span><button class="pg-btn" data-pause>Pause</button><button class="pg-btn" data-fast aria-pressed="false">Faster</button><button class="pg-btn" data-sky>Show it in our sky</button></div>
+  <div class="wo-acts"><span class="wo-modes" role="group" aria-label="View"><button data-mode="orbits" aria-pressed="true">Orbits</button><button data-mode="real" aria-pressed="false">True distances</button><button data-mode="sizes" aria-pressed="false">True sizes</button></span><button class="pg-btn" data-pause>Pause</button><button class="pg-btn" data-fast aria-pressed="false">Faster</button><button class="pg-btn" data-sky>Show it in our sky</button></div>
   <small data-scale></small></section>
 <aside class="sat-card wo-card" hidden aria-live="polite"></aside>`;
   const q = <T extends HTMLElement>(s: string) => host.querySelector<T>(s)!;
@@ -89,7 +89,8 @@ export function openWorlds(host: HTMLElement, o: WorldsOptions): WorldsHandle {
     q("[data-letters]").hidden = s === SOLAR_SYSTEM;
     const missing = s.planets.length - scene!.worlds.length;
     const day = scene!.rate < 1 ? `${(scene!.rate * 24).toFixed(scene!.rate * 24 < 10 ? 1 : 0)} hours` : scene!.rate < 700 ? `${scene!.rate.toFixed(scene!.rate < 10 ? 1 : 0)} days` : `${Math.round(scene!.rate / 365.25)} years`;
-    if (m === "sizes") q("[data-scale]").textContent = `Planets are at their true sizes next to each other. The star is not: it would be far bigger.${s.planets.some((p) => p.radius === null) ? " Planets of unknown size are drawn at 1.5 times Earth." : ""}`;
+    if (m === "sizes") q("[data-scale]").textContent = `${s.srad ? "Planets and star are at their true sizes. Only the gaps between them are not." : "Planets are at their true sizes. The size of this star is not known."}${s.planets.some((p) => p.radius === null) ? " Planets of unknown size are drawn at 1.5 times Earth." : ""}`;
+    else if (m === "real") q("[data-scale]").textContent = "Distances and sizes are true, all at one scale. What is too small to see is marked by a dot.";
     else q("[data-scale]").textContent = `Star and planets are drawn bigger than life${scene!.squeezed ? ", and the wide gaps between orbits are squeezed" : ""}. One second here is about ${day}.${missing ? ` ${missing} without a measured orbit ${missing === 1 ? "is" : "are"} not drawn.` : ""}`;
     for (const b of host.querySelectorAll<HTMLElement>("[data-sys]")) b.setAttribute("aria-current", String(rows[Number(b.dataset.sys)] === s));
     if (phone || host.clientWidth < 700) setList(false);
@@ -114,8 +115,7 @@ export function openWorlds(host: HTMLElement, o: WorldsOptions): WorldsHandle {
 ${c !== null ? `<dt>Warmth</dt><dd>about ${int(c)} °C</dd>` : ""}${p.flux !== null ? `<dt>Starlight</dt><dd>${p.flux < 10 ? p.flux.toFixed(2) : int(p.flux)} × Earth's</dd>` : ""}${p.year ? `<dt>Found</dt><dd>${p.year}</dd>` : ""}</dl>
 ${p.temperate ? `<p class="sat-note ok">It gets about the right starlight for liquid water${p.radius !== null && p.radius >= 2 ? ", though a planet this big probably has no solid ground" : ", if it has air. Nobody knows yet"}.</p>` : ""}
 ${METHODS[p.method] ? `<div class="sat-passes"><h4>How it was found</h4><p>${METHODS[p.method]}</p></div>` : ""}
-${sys === SOLAR_SYSTEM ? "" : `<p class="wo-small">Nobody has seen its surface: the colours are a guess from its size and warmth. Some sizes and masses in the archive are estimated from each other.</p>
-<div class="sat-acts"><a class="pg-btn" target="_blank" rel="noopener" href="https://exoplanetarchive.ipac.caltech.edu/overview/${encodeURIComponent(p.name)}">NASA archive ↗</a></div>`}`;
+${sys === SOLAR_SYSTEM ? "" : `<p class="wo-small">Nobody has seen its surface: the colours are a guess from its size and warmth. Some sizes and masses in the archive are estimated from each other.</p>`}`;
     card.scrollTop = 0;
   };
   const openSystem = (name: string): boolean => { const s = name === SOLAR_SYSTEM.name ? SOLAR_SYSTEM : all?.systems.find((x) => x.name === name); if (!s) return false; showSystem(s); return true; };

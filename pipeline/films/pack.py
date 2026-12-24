@@ -69,6 +69,11 @@ def main() -> None:
     for v in sorted(objects.glob("*-4k.mp4")):
         name = v.name.removesuffix("-4k.mp4")
         put(v, out / "objects" / f"starloom-{name}-4k.mp4")
+        light = out / "web" / f"starloom-{name}-1080p.mp4"  # plays at once on the site, while the 4K one loads
+        light.parent.mkdir(parents=True, exist_ok=True)
+        if not light.exists():
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", v, "-vf", "scale=1920:1080:flags=area", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-maxrate", "4M", "-bufsize", "8M",
+                            "-movflags", "+faststart", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", light], check=True)
         sizes[name] = mb(v)
     f = WEB / "src/data/uhd-files.ts"
     f.write_text(fill_objects(f.read_text(), sizes))

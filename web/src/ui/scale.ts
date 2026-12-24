@@ -37,10 +37,10 @@ export const THINGS: ScaleThing[] = [
   { name: "Proxima Centauri", dist: 4.24 * LY, angle: 220, radius: 1.07e8, colour: "#ff8a5c", minView: 3e16, maxView: 3e18 },
   { name: "Sirius", dist: 8.6 * LY, angle: 110, radius: 1.19e9, colour: "#cfe3ff", minView: 6e16, maxView: 5e18 },
   { name: "Vega", dist: 25 * LY, angle: 20, radius: 1.65e9, colour: "#dfe9ff", minView: 2e17, maxView: 2e19 },
-  { name: "Betelgeuse", dist: 550 * LY, angle: 290, radius: 6.2e11, colour: "#ff9a5c", minView: 3e18, maxView: 3e20 },
+  { name: "Betelgeuse", dist: 550 * LY, angle: 290, radius: 5.3e11, colour: "#ff9a5c", minView: 3e18, maxView: 3e20 },
   { name: "Milky Way", dist: 26000 * LY, angle: 200, radius: 50000 * LY, colour: "#c8d8ff", kind: "galaxy", minView: 1e20, maxView: 3e23 },
-  { name: "Large Magellanic Cloud", dist: 160000 * LY, angle: 250, radius: 7000 * LY, colour: "#c8d8ff", kind: "galaxy", minView: 1e21, maxView: 1e23 },
-  { name: "Andromeda Galaxy", dist: 2.5e6 * LY, angle: 40, radius: 110000 * LY, colour: "#e8d8ff", kind: "galaxy", minView: 5e21, maxView: 5e24 },
+  { name: "Large Magellanic Cloud", dist: 160000 * LY, angle: 250, radius: 16000 * LY, colour: "#c8d8ff", kind: "galaxy", minView: 1e21, maxView: 1e23 },
+  { name: "Andromeda Galaxy", dist: 2.5e6 * LY, angle: 40, radius: 76000 * LY, colour: "#e8d8ff", kind: "galaxy", minView: 5e21, maxView: 5e24 },
   { name: "Virgo Cluster", dist: 54e6 * LY, angle: 330, radius: 3e6 * LY, colour: "#ffe8c8", kind: "cloud", minView: 3e23, maxView: 5e25 },
   { name: "Observable universe", dist: 0, angle: 0, radius: 46.5e9 * LY, colour: "#9ec5ff", kind: "edge", minView: 3e25 },
 ];
