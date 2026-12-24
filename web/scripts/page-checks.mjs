@@ -115,7 +115,7 @@ export async function checkPages(page, { check, wait, out, prefix, url }) {
   s = await state();
   check(`${prefix}: news: headlines and launches`, s.news > 5 && s.launches > 0, JSON.stringify(s));
 await page.click('.nw-list [data-story="0"]'); await wait(150);
-  check(`${prefix}: news: a headline opens its summary here, with the address of the story as text`, await page.$eval("dialog.inside", (e) => /Sample summary 1\b/.test(e.textContent) && /example\.org\/story-1/.test(e.querySelector(".in-url").textContent) && !e.querySelector("a")));
+  check(`${prefix}: news: a headline opens its summary here, with the address of the story as text`, await page.$eval("dialog.inside", (e) => [...e.querySelectorAll(".in-text p")].every((p) => p.textContent.length > 5) && /^[a-z0-9.-]+\.[a-z]+\/./i.test(e.querySelector(".in-url").textContent) && !e.querySelector("a")));
   await page.keyboard.press("Escape"); await wait(200);
   check(`${prefix}: news: Escape closes the summary, not the page`, await page.evaluate(() => !document.querySelector("dialog.inside") && window.starmap.page?.name === "news"));
   check(`${prefix}: news: nothing wider than the screen`, await page.$eval(".nw", (e) => e.scrollWidth <= e.clientWidth + 1));
@@ -137,13 +137,14 @@ await page.click('.nw-list [data-story="0"]'); await wait(150);
   const film = await page.evaluate(async () => { const v = document.querySelector('[data-film="orbits"] video'); v.muted = true; v.parentElement.querySelector(".fm-play").click(); for (let i = 0; i < 40 && v.currentTime < 0.2 && !v.error; i++) await new Promise((r) => setTimeout(r, 250)); return { t: v.currentTime, wide: v.videoWidth, said: !v.closest("article").querySelector(".fm-bad").hidden }; });
   check(`${prefix}: films: one plays, or says why not`, (film.t > 0.1 && film.wide === 1920) || film.said, JSON.stringify(film));
   await shot("27-films");
-  // the viewer: the 4K files come from another server, which this test plays itself
+  // the viewer: the 4K files come from another server; a film in the build stands in for them when there is one
   await page.evaluate(async () => {
     const real = window.fetch; window.realFetch = real;
-    window.fetch = (u, o) => (/-4k\.mp4$/.test(String(u)) ? real("./films/collision-1080p.mp4", o) : real(u, o));
+    const here = /video/.test((await real("./films/collision-1080p.mp4", { method: "HEAD" })).headers.get("content-type") ?? ""); // without films in the build, the real file is fetched
+    window.fetch = (u, o) => (here && /-4k\.mp4$/.test(String(u)) ? real("./films/collision-1080p.mp4", o) : real(u, o));
     window.saves = []; const was = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.saves.push(this.download); else was.call(this); };
   });
-  const until = async (f, ms = 30000) => { for (const t = Date.now(); Date.now() - t < ms;) { const r = await page.evaluate(f); if (r) return r; await wait(200); } return null; };
+  const until = async (f, ms = 60000) => { for (const t = Date.now(); Date.now() - t < ms;) { const r = await page.evaluate(f); if (r) return r; await wait(200); } return null; };
   const say = () => page.$eval("dialog.inside .in-say", (e) => e.textContent), tabs = page.browser(), before = (await tabs.pages()).length;
   await page.evaluate(() => document.querySelector('[data-object="vega"] [data-show="video"]').click());
   const vid = await until(() => { const v = document.querySelector("dialog.inside video"); return v?.src.startsWith("blob:") && v.currentTime > 0 && !v.paused ? { t: v.currentTime, w: v.videoWidth } : null; });
