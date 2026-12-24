@@ -66,3 +66,20 @@ describe("object models are built once", () => {
     expect(b).toBe(a);
   });
 });
+
+describe("nothing leaves the picture", () => {
+  // the camera turns round the middle, 40° high and 16:9 wide: anything within this distance of the middle stays in view from every side
+  const room = (dist: number) => dist * Math.sin((20 * Math.PI) / 180) * 1.5;
+  it("a black hole's star, at the far end of a long orbit", async () => {
+    const { blackHoleBinary } = await import("../src/data/objects");
+    const { sphereAt } = await import("../src/render/scene");
+    for (const [ecc, mBh] of [[0.74, 31.1], [0.45, 9.6], [0.52, 8.9]]) {
+      const s = blackHoleBinary({ teff: 5200, rStar: 5, mStar: 0.81, mBh, ecc, a: 60 });
+      for (let t = 0; t < 14; t += 0.25) expect(Math.hypot(...sphereAt(s.spheres[0], t))).toBeLessThan(room(s.dist));
+    }
+  });
+  it("the Sun beside a much smaller star", () => {
+    const s = starScene(3040, 0.154);
+    for (const o of s.spheres) expect(Math.hypot(...o.pos) + o.r).toBeLessThan(room(s.dist));
+  });
+});
