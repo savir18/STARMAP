@@ -54,7 +54,7 @@ export class Studio {
     this.viewer = new ModelViewer(gl, { labels: this.labels, detail });
     this.gl = gl;
     this.viewer.turns = false;
-    this.viewer.exact = { w: W, h: H, scale: 3.4 };
+    this.viewer.exact = { w: W, h: H, scale: 4.2 };
   }
   private gl: HTMLCanvasElement;
   static async open(subject: Subject, scene: Scene, words = true, detail: Detail = 1): Promise<Studio> {

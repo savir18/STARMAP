@@ -2,7 +2,7 @@
 // granulation, limb darkening, spots and glow; additive point clouds for clusters, nebulae and
 // galaxies; rings for scale. Drag to turn, scroll or pinch to zoom; it turns slowly on its own.
 import { pixelRatio } from "./quality";
-import { sphereAt, teffToRgb, type Cloud, type Scene, type V3 } from "./scene";
+import { sphereAt, teffToRgb, type Cloud, type Scene, type Sphere, type V3 } from "./scene";
 
 const SPHERE_VS = `#version 300 es
 in vec2 corner;
@@ -25,7 +25,7 @@ precision highp float;
 in vec3 vWorld;
 uniform vec3 uEye, uCentre, uColor;
 uniform float uR, uDrawR, uOblate, uSpin, uTime, uCell, uSpots, uFlare, uGlow, uHot, uContrast, uWarm, uKind, uDeep;
-uniform vec3 uLight;
+uniform vec3 uLight, uRight, uUp;
 out vec4 frag;
 
 float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -78,7 +78,7 @@ void main() {
       vec3 l = normalize(uLight - (uCentre + p));
       float bands = 0.85 + 0.15 * sin(n.y * 18.0 + fbm(n * 4.0) * 3.0);
       float lit = max(dot(n, l), 0.0);
-      frag = vec4(uColor * bands * (0.04 + 0.96 * lit), 1.0);
+      frag = vec4(uColor * bands * (0.16 + 0.96 * lit), 1.0);
       return;
     }
     float mu = clamp(dot(n, -rd), 0.0, 1.0);
@@ -90,13 +90,14 @@ void main() {
     float cells = smoothstep(0.25, 0.75, g * 0.72 + fine * 0.28);
     float spot = uSpots * smoothstep(0.6, 0.74, fbm(q * 3.0 + 3.1)) * (1.0 - 0.6 * abs(q.y));
     float flare = uFlare * pow(max(0.0, fbm(q * 3.0 + vec3(uTime * 0.6)) - 0.55), 2.0) * 25.0 * (0.5 + 0.5 * sin(uTime * 1.7));
-    float limb = 1.0 - 0.62 * (1.0 - mu) - 0.12 * (1.0 - mu * mu);
+    float limb = 1.0 - 0.50 * (1.0 - mu) - 0.10 * (1.0 - mu * mu);
     vec3 deep = pow(uColor, vec3(1.0 + 1.5 * uDeep)), lite = pow(uColor, vec3(1.0 + 0.45 * uDeep));   // cool stars: dark red lanes, orange cells
     vec3 col = mix(deep * 0.82, lite, cells) * (1.0 - uContrast * 0.5 + uContrast * cells) * limb * (1.0 - 0.7 * spot) * 1.3;
     col = mix(col, vec3(1.0), uHot * (0.35 + 0.45 * mu)) + vec3(1.0, 0.85, 0.7) * flare;
-    col *= mix(vec3(1.0), vec3(1.08, 0.93, 0.72), uWarm);   // how a yellow star looks to the eye
+    col *= mix(vec3(1.0), vec3(1.08, 0.93, 0.72), uWarm);
+    col *= mix(vec3(1.0), vec3(1.10, 0.84, 0.56), uWarm * pow(1.0 - mu, 1.5));   // and its edge, seen through cooler gas   // how a yellow star looks to the eye
     // a thin bright rim of glow over the limb
-    col += glowCol * pow(1.0 - mu, 6.0) * 0.35 * uGlow;
+    col += glowCol * mix(vec3(1.0), vec3(1.05, 0.80, 0.50), uWarm) * pow(1.0 - mu, 4.0) * 0.45 * uGlow;
     frag = vec4(col, 1.0);
     return;
   }
@@ -105,17 +106,17 @@ void main() {
   vec3 cp = cross(ros, rds);
   float d = length(cp) / uDrawR;
   if (d < 1.0) d = 1.0;
-  float ang = atan(dot(cp, vec3(0.0, 1.0, 0.0)), dot(cp, vec3(1.0, 0.0, 0.0)));
-  float rays = 0.55 + 0.45 * noise(vec3(ang * 3.0, uTime * 0.15, 0.0));
+  vec3 e = normalize(cp), at = vec3(dot(e, uUp), dot(e, uRight), 0.0);   // the direction round the disc, as you see it
+  float rays = 0.55 + 0.45 * noise(at * 3.0 + vec3(5.2, 1.3, uTime * 0.15));
   float glow = uGlow * (exp(-(d - 1.0) * 3.2) * 0.75 + exp(-(d - 1.0) * 0.9) * 0.18 * rays);
   glow *= 1.0 - smoothstep(2.4, 4.1, d);        // gone before the edge of the square it is drawn on
   vec3 loops = vec3(0.0);
   if (uHot < 0.4 && d < 1.2) {                 // prominences: loops of gas standing off the edge
-    vec3 e = normalize(cp); vec3 at = vec3(dot(e, vec3(0.0, 1.0, 0.0)), dot(e, vec3(1.0, 0.0, 0.0)), 0.0);
     float lift = smoothstep(0.62, 0.9, noise(at * 6.0 + vec3(3.7, 9.1, uTime * 0.05)));
     loops = vec3(1.0, 0.42, 0.22) * uGlow * lift * smoothstep(1.0 + 0.13 * lift, 1.0, d) * pow(fbm(vec3(at.xy * 20.0, d * 34.0 - uTime * 0.25)) * 1.5, 2.0) * 0.8;
   }
   frag = vec4(glowCol * mix(vec3(1.0), vec3(1.05, 0.88, 0.62), uWarm) * glow + loops, 0.0);
+  frag.rgb = max(frag.rgb + (hash(vec3(gl_FragCoord.xy, 3.0)) - 0.5) / 255.0 * step(0.002, glow), 0.0);   // no steps in the fading light
 }`;
 
 const POINT_VS = `#version 300 es
@@ -147,7 +148,8 @@ void main() {
 const LINE_VS = `#version 300 es
 in vec3 pos;
 uniform mat4 uViewProj;
-void main() { gl_Position = uViewProj * vec4(pos, 1.0); }`;
+uniform vec2 uShift;   // lines are one pixel wide: a wider one is drawn as several, side by side
+void main() { gl_Position = uViewProj * vec4(pos, 1.0); gl_Position.xy += uShift * gl_Position.w; }`;
 const LINE_FS = `#version 300 es
 precision mediump float;
 uniform vec4 uColor;
@@ -543,10 +545,10 @@ export class ModelViewer {
       this.clouds.push({ vao, n: c.size.length, spin: c.spin ?? 0, bufs, src: c });
     }
     for (const r of s.rings) {
-      const pts = new Float32Array(129 * 3);
+      const pts = new Float32Array(361 * 3);
       const tilt = ((r.tilt ?? 0) * Math.PI) / 180;
-      for (let i = 0; i <= 128; i++) {
-        const a = (i / 128) * Math.PI * 2, x = Math.cos(a) * r.radius, z = Math.sin(a) * r.radius;
+      for (let i = 0; i <= 360; i++) {
+        const a = (i / 360) * Math.PI * 2, x = Math.cos(a) * r.radius, z = Math.sin(a) * r.radius;
         pts.set([x, z * Math.sin(tilt), z * Math.cos(tilt)], i * 3);
       }
       const vao = gl.createVertexArray()!;
@@ -557,7 +559,7 @@ export class ModelViewer {
       const loc = ATTR.pos;
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
-      this.rings.push({ vao, n: 129, rgb: r.rgb, buf: b });
+      this.rings.push({ vao, n: 361, rgb: r.rgb, buf: b });
     }
     gl.bindVertexArray(null);
   }
@@ -762,7 +764,7 @@ export class ModelViewer {
     const lightAt = placed.find((x) => !x.sp.planet && !x.sp.blackHole)?.at ?? [0, 0, 0];
     for (const { sp, at } of placed) {
       const range = Math.hypot(...sub(at, eye));
-      const minR = ((sp.minPx ?? 0) * range) / pxPerUnitAt1;
+      const minR = ((sp.minPx ?? 0) * dpr * range) / pxPerUnitAt1;
       const swell = sp.pulse && !reduce ? 1 + sp.pulse.amp * Math.sin((2 * Math.PI * dt) / sp.pulse.period) : 1;
       const r = Math.max(sp.r * swell, minR);
       gl.uniform1f(U("uKind"), sp.blackHole ? 2 : sp.planet ? 1 : 0);
@@ -788,12 +790,18 @@ export class ModelViewer {
     gl.useProgram(this.lineProg);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.lineProg, "uViewProj"), false, vp);
+    const wide = Math.max(1, Math.min(5, Math.round(dpr))), shift = gl.getUniformLocation(this.lineProg, "uShift");
     for (const r of this.rings) {
       const c = tint(r.rgb);
       gl.uniform4f(gl.getUniformLocation(this.lineProg, "uColor"), c[0] * 0.45, c[1] * 0.45, c[2] * 0.45, 0.45);
       gl.bindVertexArray(r.vao);
-      gl.drawArrays(gl.LINE_STRIP, 0, r.n);
+      for (let k = 0; k < wide; k++) {
+        const a = (2 * Math.PI * k) / wide, off = wide > 1 ? (wide - 1) / 3.5 : 0;
+        gl.uniform2f(shift, (2 * off * Math.cos(a)) / w, (2 * off * Math.sin(a)) / h);
+        gl.drawArrays(gl.LINE_STRIP, 0, r.n);
+      }
     }
+    gl.uniform2f(shift, 0, 0);
     gl.bindVertexArray(null);
     this.drawLabels(vp, w, h, dpr, t);
   }
@@ -844,12 +852,17 @@ export class ModelViewer {
     ctx.clearRect(0, 0, w, h);
     if (this.photoMode && this.photo) return;   // the model's labels don't belong on the photo
     const s = this.scene;
-    const items: { at: V3; text: string }[] = [...(s.labels ?? [])];
-    for (const sp of s.spheres) if (sp.label) items.push({ at: sphereAt(sp, t), text: sp.label });
+    const items: { at: V3; text: string; r?: number; least?: number }[] = [...(s.labels ?? [])];
+    const eye = this.eye(), seen = (at: V3, self: Sphere) => !s.spheres.some((o) => { // is another body in front of it?
+      if (o === self) return false;
+      const to = sub(at, eye), far = Math.hypot(...to), way = norm(to), c = sub(sphereAt(o, t), eye), along = dot(c, way);
+      return along > 0 && along < far && Math.hypot(...sub(c, [way[0] * along, way[1] * along, way[2] * along])) < o.r;
+    });
+    for (const sp of s.spheres) if (sp.label) { const at = sphereAt(sp, t); if (seen(at, sp)) items.push({ at, text: sp.label, r: sp.r * (sp.disc ? 2 : 1), least: sp.minPx }); }
     for (const r of s.rings) if (r.label) items.push({ at: [r.radius * 0.71, 0, r.radius * 0.71], text: r.label });
     ctx.font = `${11 * dpr}px Inter, system-ui, sans-serif`;
     ctx.fillStyle = this.red ? "rgba(255,110,110,.85)" : "rgba(225,232,250,.85)";
-    ctx.textAlign = "left";
+    ctx.textAlign = "left"; ctx.shadowColor = "rgba(2,4,10,.95)"; ctx.shadowBlur = 4 * dpr;
     const placed: [number, number, number][] = []; // x, y and width of the names already written: two stars close together must not share a line
     for (const it of items) {
       const p = it.at;
@@ -858,8 +871,10 @@ export class ModelViewer {
       const cw = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
       if (cw <= 0) continue;
       const x = (cx / cw * 0.5 + 0.5) * w, y = (1 - (cy / cw * 0.5 + 0.5)) * h;
-      const tx = x + 8 * dpr, tw = ctx.measureText(it.text).width, line = 14 * dpr;
-      let ty = y - 8 * dpr;
+      // beside the thing it names, not on top of it
+      const size = Math.min(h * 0.4, Math.max((it.r ?? 0) * h / 2 / Math.tan(Math.PI / 9) / cw, (it.least ?? 0) * dpr)) * 0.74;
+      const tx = x + size + 6 * dpr, tw = ctx.measureText(it.text).width, line = 14 * dpr;
+      let ty = y - size - 4 * dpr;
       for (let k = 0; k < 4 && placed.some(([a, b, c]) => Math.abs(b - ty) < line && a < tx + tw && tx < a + c); k++) ty += line;
       placed.push([tx, ty, tw]);
       ctx.fillText(it.text, tx, ty);
