@@ -2,10 +2,13 @@
 
 A static site: no server of our own. GitHub Actions builds it, adds the data and puts it on GitHub Pages.
 
-```
-Gaia archive ──(pipeline/, run by hand)──> site-data branch ─┐
-CelesTrak, NASA, news, launches ──(daily, in the deploy)─────┼─> web/dist ──> GitHub Pages ──> browser
-web/ (TypeScript, Vite) ─────────────────────────────────────┘
+```mermaid
+flowchart LR
+  G[Gaia DR4 archive] -->|pipeline, run by hand| D[site-data branch]
+  L[CelesTrak · NASA · news · launches] -->|every day| B
+  D --> B[GitHub Actions build]
+  W[web/ · TypeScript and Vite] --> B
+  B --> P[GitHub Pages] --> U[Your browser]
 ```
 
 ## Folders
@@ -33,6 +36,8 @@ The sky and the nearby stars use hand-written WebGL2, because they draw millions
 three.js (about 140 KB compressed), the satellite code, the language files and Firebase are separate files, downloaded only when needed. The first visit doesn't pay for them.
 
 ## Decisions worth knowing
+
+**Whatever outlives a page must be let go.** Full-screen pages and the hologram are drawn into an element that stays. Their listeners and observers end with the visit (an `AbortController`, `disconnect()`), or each opening would leave the last one in memory. The `soak` test watches for this.
 
 **Satellites move smoothly without recalculating every frame.** Working out 17,000 positions takes far longer than one frame. `scene.ts` recalculates a slice each frame for a moment slightly ahead, and the graphics card moves every dot on from its last known position using its speed and Earth's gravity.
 

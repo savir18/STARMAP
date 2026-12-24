@@ -18,7 +18,7 @@ The bar on the left (at the bottom on a phone) has two parts: the ways of seeing
 | Sky map: the whole sky on one page | Left bar | `#map` |
 | Planetarium: look around freely | Left bar | `#planetarium` |
 | Tonight: your horizon, place and time | Left bar | `#tonight` |
-| Search: stars, constellations, Messier, NGC/IC, Gaia ids | Top bar, or `/` | |
+| Search: stars, constellations, Messier, NGC/IC, Gaia ids, other names, near spellings | Top bar, or `/` | |
 | Find stars by brightness, distance, colour, motion | Top right, or `f` | |
 | Time travel, ±100,000 years along each star's motion | Time, or `t` | |
 | Red light, to protect night vision | Left bar, or `r` | |

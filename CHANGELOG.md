@@ -2,6 +2,15 @@
 
 ## December 2026
 
+### Stress tests and what they found (#22)
+- **Stress tests** (`npm run stress`): random tapping, opening everything over and over, broken data files, full or damaged storage, odd input, eight screen sizes in nine languages, and accessibility. They run every Saturday. See [docs/testing.md](docs/testing.md)
+- **User test**: [eight tasks](docs/user-testing.md) to try on five people
+- **Search** knows other names ("north star", Indian names) and offers the nearest spelling ("betelguese")
+- **Panels** have a close button, scroll on small screens, and go back to the tab you came from
+- **Escape** leaves tours and games, one thing at a time
+- README redone, with a banner and moving pictures
+- Fixed: Satellites and Planets kept memory each time they were opened; damaged saved badges could stop the site from starting; hologram buttons could answer twice, and its picture could be stretched at one size; Ctrl+C turned off the constellation lines; the keyboard lost its place when a panel closed; many small faults on 320 px phones, phones held sideways and in Tamil, German and Portuguese
+
 ### Tabs, offline, holograms and more languages (#21)
 - **Tabs**: Discover, Learn, Games and Badges, each with its own link, in place of one long Play menu
 - **Take it offline**: download the site in one of three sizes and use it with no internet; stops and starts, checks each file and keeps itself up to date

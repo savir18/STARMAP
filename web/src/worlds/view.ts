@@ -160,9 +160,12 @@ ${sys === SOLAR_SYSTEM ? "" : `<p class="wo-small">Nobody has seen its surface: 
     showSystem(all.systems.find((s) => s.name === "TRAPPIST-1") ?? rows[0]);
     host.classList.add("ready");
   }
+  // the host outlives this page, so whatever watches it must be let go: it would keep the whole scene in memory
+  const resized = new ResizeObserver(() => { if (!closed) frameUp(); });
   function close(): void {
     if (closed) return;
     closed = true;
+    resized.disconnect();
     removeEventListener("keydown", onKey, true);
     host.removeEventListener("click", onClick);
     scene?.dispose();
@@ -175,7 +178,7 @@ ${sys === SOLAR_SYSTEM ? "" : `<p class="wo-small">Nobody has seen its surface: 
     if (o.backdrop) scene.stage.setBackdrop(o.backdrop);
     onTap(cv, (x, y) => { const i = scene!.pick(x, y, phone ? 30 : 20); if (i >= 0) showPlanet(sys!.planets.indexOf(scene!.worlds[i].planet)); });
     frameUp(true);
-    new ResizeObserver(() => { if (!closed) frameUp(); }).observe(host);
+    resized.observe(host);
     scene.stage.start();
     setList(!phone);
     void load();

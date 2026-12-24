@@ -28,6 +28,28 @@ export async function checkExtras(page, { check, wait, out, prefix }) {
   check(`${prefix}: Moon: shown in the sky on that day`, await page.evaluate(() => document.querySelector("#moonpanel").hidden && window.starmap.cam.observer.date.getDate() === 12 && /Moon/.test(document.querySelector("#details").innerText)));
   await shot("42-moon-sky");
 
+  // a card of a tab, opened and closed again, leaves you where you were
+  await start("discover"); await wait(150); await click('[data-game="moon"]'); await wait(250);
+  check(`${prefix}: a panel has a cross and takes the keyboard's place`, await page.evaluate(() => !!document.querySelector("#moonpanel .pop-x") && document.activeElement?.id === "moonpanel"));
+  await click("#moonpanel .pop-x"); await wait(200);
+  check(`${prefix}: its cross goes back to the tab it came from`, await page.evaluate(() => document.querySelector("#moonpanel").hidden && !document.querySelector("#playpanel").hidden && location.hash === "#discover"));
+  await click('[data-game="calendar"]'); await wait(250); await page.keyboard.press("Escape"); await wait(200);
+  check(`${prefix}: and so does Escape`, await page.evaluate(() => document.querySelector("#calpanel").hidden && !document.querySelector("#playpanel").hidden && document.activeElement?.dataset.game === "calendar"));
+  await page.keyboard.press("Escape"); await wait(200);
+  check(`${prefix}: Escape again goes back to the sky`, await page.evaluate(() => document.querySelector("#playpanel").hidden));
+  // Escape leaves a tour, a game or a round, and Ctrl+C is not a shortcut of ours
+  for (const g of ["con", "hunt", "listen", "meteors"]) { await start(g); await wait(350); if (g === "meteors") { await click("[data-shower]"); await wait(300); } await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press("Escape"); await wait(200); }
+  check(`${prefix}: Escape leaves games and rounds`, await page.evaluate(() => ["#quizcard", "#huntcard", "#listenbar", "#meteorbar"].every((q) => document.querySelector(q)?.hidden !== false)));
+  const lines0 = await page.evaluate(() => JSON.parse(localStorage.getItem("starmap.settings") ?? "{}").showLines);
+  await page.keyboard.down("Control"); await page.keyboard.press("c"); await page.keyboard.up("Control");
+  check(`${prefix}: Ctrl+C leaves the sky alone`, (await page.evaluate(() => JSON.parse(localStorage.getItem("starmap.settings") ?? "{}").showLines)) === lines0);
+  // a kinder search
+  for (const [q, want] of [["betelguese", /betelgeuse/i], ["north star", /polaris/i], ["evening star", /venus/i]]) {
+    await page.evaluate((q) => { const i = document.querySelector("#search"); i.focus(); i.value = q; i.dispatchEvent(new Event("input", { bubbles: true })); }, q); await wait(350);
+    const t = await text("#results"); check(`${prefix}: search "${q}"`, want.test(t.split("\n")[0]), t.slice(0, 60));
+  }
+  await page.evaluate(() => { const i = document.querySelector("#search"); i.value = ""; i.dispatchEvent(new Event("input", { bubbles: true })); i.blur(); });
+
   await start("worlds"); await wait(200);
   await page.evaluate(() => { const d = document.querySelector("#worlds-date"); d.value = "2005-06-15"; d.dispatchEvent(new Event("change")); });
   const w = await text("#worlds-body");
@@ -58,6 +80,12 @@ export async function checkExtras(page, { check, wait, out, prefix }) {
   check(`${prefix}: hologram: all four sides are lit`, lit.every((v) => v > 300), lit.join(" "));
   await page.evaluate(() => window.starmap.closeHologram()); await wait(300);
   check(`${prefix}: hologram closes and the map draws again`, await page.evaluate(() => !document.body.classList.contains("in-holo")));
+
+  // opened a second time, one tap must still count once
+  await start("hologram"); await page.waitForFunction(() => document.querySelector('#hologram [data-h="guide"]'), { timeout: 20000 });
+  await click('#hologram [data-h="guide"]');
+  check(`${prefix}: hologram opened again: a tap counts once`, await page.$eval("#hologram [data-guide]", (e) => !e.hidden));
+  await page.evaluate(() => window.starmap.closeHologram()); await wait(200);
 
   await start("offline"); await wait(1200);
   check(`${prefix}: offline: shows sizes to choose from`, (await fits("#offlinepanel")) && /MB/.test(await text("#offline-body")), (await text("#offline-body")).slice(0, 80));
