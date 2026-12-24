@@ -27,8 +27,8 @@ describe("films", () => {
 });
 
 describe("4K objects", () => {
-  it("every object has a picture, and a video unless it is the supernova", () => {
-    for (const f of FAMOUS) { expect(pictureUrl(f.id)).toMatch(/^https:.*-4k\.jpg$/); expect(!!videoUrl(f.id), f.id).toBe(f.id !== "sim-supernova"); }
+  it("every object has a picture and a video", () => {
+    for (const f of FAMOUS) { expect(pictureUrl(f.id)).toMatch(/^https:.*-4k\.jpg$/); expect(videoUrl(f.id), f.id).toMatch(/^https:.*-4k\.mp4$/); }
     for (const id of Object.keys(VIDEO_MB)) expect(FAMOUS.some((f) => f.id === id), id).toBe(true);
   });
   it("the cards have sharp pictures", () => { for (const f of FAMOUS) expect(statSync(`public/thumbs/${f.id}.webp`).size, f.id).toBeGreaterThan(1500); });

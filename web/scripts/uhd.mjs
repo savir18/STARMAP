@@ -11,7 +11,8 @@ const ALL = ["sun", "betelgeuse", "antares", "rigel", "vega", "polaris", "arctur
 mkdirSync(out, { recursive: true });
 const start = () => puppeteer.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", protocolTimeout: 0, args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 for (const id of only.length ? only : ALL) {
-  const browser = await start(), page = await browser.newPage(); // a fresh browser each time: 4K canvases add up page.setDefaultTimeout(0);
+  const browser = await start(), page = await browser.newPage(); // a fresh browser each time: 4K canvases add up
+  page.setDefaultTimeout(0);
   await page.setViewport({ width: 900, height: 700 }); await page.goto(`${url}/#map`); await page.waitForFunction(() => window.starmap?.gmax > 0);
   const seconds = await page.evaluate(async ([id, detail]) => { window.s = await window.starmap.studio(id, true, detail); return window.s.seconds; }, [id, Number(process.env.DETAIL ?? 1)]);
   const frame = async (t, q = 0.96) => Buffer.from((await page.evaluate((t, q) => window.s.frame(t).toDataURL("image/jpeg", q), t, q)).split(",")[1], "base64");

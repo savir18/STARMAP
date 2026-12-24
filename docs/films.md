@@ -20,7 +20,7 @@ Colours are the stars' own, from Gaia, a little stronger than life. In *Twice ar
 
 **Tour films** (Highlights of the sky, Our stellar neighbourhood, The life of a star) are the site's own tours. The sky is the site's, drawn at 4K from all 7.3 million stars; at each stop the film cuts to the 3D model of what it is about.
 
-**Objects.** All 34 have a 4K picture and all but the supernova a video of one full turn. They are models, not photographs, and say so in the corner.
+**Objects.** All 34 have a 4K picture and a 4K video: one full turn, or the whole story for the two simulations. They are models, not photographs, and say so in the corner.
 
 | Which | Drawn by |
 |---|---|
@@ -35,7 +35,7 @@ The first two have far more in them than the live models can: a browser has a si
 - **Layers → 4K quality** draws at least 3840 pixels along the longer side of the window, whatever the screen, and asks Wikipedia for photos up to that size. Off by default, because a phone or an old laptop may slow down. `web/src/render/quality.ts` decides.
 - **Layers → Save this view as a 4K picture** draws the sky as you see it at 3840 × 2160 (upright on a phone).
 - **Save this view in 4K** beside an object does the same for the model, from the side you turned it to, with finer gas and dust than the live view.
-- **Make a 4K video** films the supernova on your own device, frame by frame, with WebCodecs. If the device cannot encode 4K it makes the largest video it can and says so.
+- **Film this view in 4K** makes a video of the object turning once round, from the angle and distance you chose, on your own device: frame by frame, with WebCodecs. If the device cannot encode 4K it makes the largest video it can and says so.
 
 ## Making them again
 
