@@ -11,7 +11,7 @@ export async function checkExtras(page, { check, wait, out, prefix }) {
     await start(t); await wait(250);
     const s = await page.evaluate((t) => ({ hash: location.hash, on: [...document.querySelectorAll("#playpanel [data-pane]")].filter((e) => !e.hidden).map((e) => e.dataset.pane).join() }), t);
     check(`${prefix}: the ${t} tab opens alone, with its own link`, s.on === t && s.hash === `#${t}`, JSON.stringify(s));
-    const spill = await page.evaluate(() => { const p = document.querySelector("#playpanel"); return p.scrollWidth - p.clientWidth; });
+    const spill = await page.evaluate(() => { const p = document.querySelector("#playpanel"); for (const a of p.getAnimations({ subtree: true })) if (a.effect?.getTiming().iterations !== Infinity) a.finish(); return p.scrollWidth - p.clientWidth; });
     check(`${prefix}: the ${t} tab has nothing cut off at the side`, spill <= 1, `${spill}px`);
     await shot(`40-tab-${t}`);
   }

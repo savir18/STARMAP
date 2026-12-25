@@ -46,6 +46,7 @@ export class SearchBox {
   private pick(f: Found): void {
     if (f.icon !== "recent") rememberSearch(f.label.replace(/: .*$/, ""));
     this.hide(); this.input.blur();
+    this.input.value = ""; // the box is ready for the next search
     this.deps.leave();
     f.act();
   }

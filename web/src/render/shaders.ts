@@ -12,6 +12,7 @@ uniform int u_mode;      // 0 = Mollweide map, 1 = stereographic, 2 = perspectiv
 uniform float u_k;       // pixels per projection unit
 uniform vec2 u_res;      // canvas size in pixels
 uniform float u_offY;    // map vertical offset (projection units)
+uniform vec2 u_shift;    // middle of the view, pixels right of and above the middle of the screen
 uniform float u_years;   // time offset from the catalogue epoch
 uniform float u_limit;   // faintest magnitude drawn
 uniform float u_dpr;
@@ -63,7 +64,7 @@ void main() {
     q = w.xy / d;
   }
   vec2 px = vec2(-q.x, q.y) * u_k;           // mirror x: sky seen from inside
-  gl_Position = vec4(px / (0.5 * u_res), 0.0, 1.0);
+  gl_Position = vec4((px + u_shift) / (0.5 * u_res), 0.0, 1.0);
   // the brightest stars get diffraction spikes, like in photographs, and a wide soft glow
   v_spike = clamp((1.3 - a_mag) / 2.6, 0.0, 1.0);
   v_glow = clamp((3.4 - a_mag) / 4.6, 0.0, 1.0);
@@ -131,10 +132,11 @@ uniform float u_k;
 uniform vec2 u_res;
 uniform float u_dpr;
 uniform float u_offY;
+uniform vec2 u_shift;
 const float SQRT2 = 1.4142135623730951;
 const float PI = 3.141592653589793;
 bool lookAlong(out vec3 s, out float rim) {
-  vec2 css = gl_FragCoord.xy / u_dpr;
+  vec2 css = gl_FragCoord.xy / u_dpr - u_shift;
   vec2 q = vec2((0.5 * u_res.x - css.x) / u_k, (css.y - 0.5 * u_res.y) / u_k);
   vec3 w; rim = 1.0;
   if (u_mode == 0) {

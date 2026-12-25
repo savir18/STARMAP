@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#05080c" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="theme-color" content="#05090c" />
   <title>Star Map in 3D · Starloom · 7 million real stars from ESA's Gaia</title>
   <meta name="description" content="Starloom is a free interactive 3D star map and planetarium in your browser, built on ESA Gaia DR4: 7 million stars, tonight's sky for your place, 3D models of famous stars, nebulae and galaxies, Gaia black holes and planets, guided tours and a star-finding game." />
   <link rel="canonical" href="https://savir18.github.io/STARMAP/" />
@@ -17,11 +18,12 @@
   <meta property="og:image" content="https://savir18.github.io/STARMAP/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="The Starloom title screen over a starry sky" />
+  <meta property="og:image:alt" content="The Milky Way in Starloom, with the words: The whole sky, star by star" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Star Map in 3D · Starloom · 7 million real Gaia stars" />
   <meta name="twitter:description" content="A free interactive star map and planetarium built on ESA Gaia DR4." />
   <meta name="twitter:image" content="https://savir18.github.io/STARMAP/og.png" />
+  <meta name="twitter:image:alt" content="The Milky Way in Starloom, with the words: The whole sky, star by star" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -39,9 +41,9 @@
     "creditText": "Star data: ESA/Gaia/DPAC"
   }
   </script>
-  <meta name="claude:search" content="An interactive star map in the browser, like a small planetarium app. Drag and zoom an all-sky chart, switch to a planetarium or tonight's sky for a chosen place and time, search stars and planets, click a star for its details, and run time forward along stellar proper motion. Dark night-sky look with constellation lines and a red night-vision mode." />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Starloom" />
@@ -61,12 +63,13 @@
   <section id="intro" class="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" hidden>
     <div class="lp-boot" aria-live="polite">
       <div class="lp-boot-top"><span>STARLOOM — SKY ENGINE</span><span>ESA GAIA DR4</span></div>
+      <div class="lp-boot-mid"><pre class="lp-ascii" aria-hidden="true" translate="no"></pre>
       <ol class="lp-steps">
         <li data-step="fetch"><span>&gt; fetch gaia dr4 · brightest band</span><em></em><b>…</b></li>
         <li data-step="index"><span>&gt; build sky index</span><em></em><b>…</b></li>
         <li data-step="names"><span>&gt; load names and constellations</span><em></em><b>…</b></li>
         <li data-step="place"><span>&gt; place you on earth</span><em></em><b>…</b></li>
-      </ol>
+      </ol></div>
       <div class="lp-boot-foot"><div><small>STARS ON THE MAP</small><div class="lp-count">0</div></div><small class="lp-boot-of">OF 7,296,421</small></div>
       <div class="lp-bar"><i></i></div>
     </div>
@@ -87,16 +90,16 @@
       <div class="lp-hero">
         <canvas class="lp-globe" aria-hidden="true"></canvas>
         <div class="lp-hero-text">
-          <p class="lp-kicker"><i></i> [ 00 ] · Star map · 7,296,421 stars measured by Gaia</p>
+          <p class="lp-kicker"><i></i> 7,296,421 real stars · Free · Nothing to install</p>
           <h1 id="intro-title" class="lp-h1"><span><span>The whole sky,</span></span><span><span>star by star.</span></span></h1>
         </div>
         <div class="lp-card">
-          <p>A star map of every star the Gaia space telescope has pinned down, placed where it really is. Find tonight's sky over you, fly between the stars in 3D, and see what's out there.</p>
+          <p>See tonight's sky over your own place, fly between the stars in 3D, and visit nebulae, black holes and satellites. Every star sits where ESA's Gaia space telescope measured it.</p>
           <button class="intro-launch" data-intro="launch">Launch star map <span aria-hidden="true">→</span></button>
           <div class="search lp-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="intro-search" type="search" placeholder="Search anything…" autocomplete="off" spellcheck="false" aria-label="Search everything" /><ul class="results" id="intro-results" role="listbox" hidden></ul></div>
           <div class="intro-more" role="group" aria-label="Or start with">
             <button data-intro="tonight">Tonight's sky</button><button data-intro="objects">Objects in 3D</button><button data-page="satellites">Satellites</button><button data-intro="vr">VR</button>
-            <button data-intro="game" data-arg="discover">Discover</button><button data-intro="game" data-arg="learn">Learn</button><button data-intro="game" data-arg="games">Games</button>
+            <button data-intro="game" data-arg="discover">Discover</button><button data-intro="game" data-arg="learn">Learn</button><button data-intro="game" data-arg="games">Games</button><button data-page="films">Films</button>
           </div>
           <button class="lp-install" id="lp-install" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg> Install the app</button>
           <a class="lp-scroll" href="#lp-idea">Read the idea <span aria-hidden="true">↓</span></a>
@@ -262,11 +265,11 @@
     <button data-toggle="showLines" class="sky-only">Constellations</button>
     <button data-toggle="showNames">Star names</button>
     <button data-toggle="showDso" class="sky-only">Galaxies, clusters, nebulae</button>
-    <button data-toggle="showGaia" class="sky-only">Found by Gaia: black holes, planets</button>
+    <button data-toggle="showGaia" class="sky-only">Gaia's black holes and planets</button>
     <button data-toggle="showGrid" class="sky-only">Grid and celestial lines</button>
     <button data-toggle="galactic" class="frame-only">Galactic coordinates</button>
     <button data-toggle="red" class="phone-only">Red light (for observing)</button>
-    <button id="help-2" class="phone-only plain">Help and shortcuts</button>
+    <button id="help-2" class="phone-only plain">Help</button>
     <h3>Picture quality</h3>
     <button data-toggle="uhd">4K quality</button>
     <button id="sky-shot" class="plain">Save this view as a 4K picture</button>
@@ -539,6 +542,11 @@
     </div>
   </section>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <aside id="coach" class="coach" hidden aria-label="How to look around">
+    <p><b>Look around</b> <span class="for-touch">Drag to turn the sky and pinch to zoom. Tap a star, a planet or a nebula to meet it.</span><span class="for-keys">Drag to turn the sky and scroll to zoom. Click a star, a planet or a nebula to meet it.</span></p>
+    <div><button id="coach-tour" class="primary">Show me around</button><button id="coach-ok">Got it</button></div>
+  </aside>
 
   <section id="huntcard" class="card huntcard" hidden aria-live="polite">
     <div class="card-top"><span id="hunt-round"></span><span id="hunt-score"></span></div>

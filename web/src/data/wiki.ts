@@ -134,7 +134,7 @@ export async function photoCredit(file: string, fetcher: Fetcher = (u) => fetch(
   try {
     const r = await fetcher(`${API}&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=Artist%7CLicenseShortName&titles=${encodeURIComponent(`File:${file}`)}`);
     if (!r.ok) return null;
-    const m = (await r.json())?.query?.pages?.[0]?.imageinfo?.[0]?.extmetadata, plain = (h: unknown) => String(h ?? "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim();
+    const m = (await r.json())?.query?.pages?.[0]?.imageinfo?.[0]?.extmetadata, plain = (h: unknown) => String(h ?? "").replace(/<[^>]*>/g, " ").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
     const who = plain(m?.Artist?.value).slice(0, 160), under = plain(m?.LicenseShortName?.value);
     return who || under ? `Photo: ${[who, under].filter(Boolean).join(", ")}, via Wikimedia Commons` : null;
   } catch { return null; }

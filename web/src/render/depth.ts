@@ -87,7 +87,7 @@ export function drawDepth(ctx: CanvasRenderingContext2D, cam: Cam, d: Depth, red
     g.addColorStop(0, red ? "rgba(255,170,170,1)" : "rgba(255,255,255,1)"); g.addColorStop(0.22, `rgba(${col},.95)`); g.addColorStop(0.5, `rgba(${col},.25)`); g.addColorStop(1, `rgba(${col},0)`);
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 3.2, 0, 2 * Math.PI); ctx.fill();
     const ly = `${lyWords(s)} ly`;
-    ctx.font = `500 ${12.5 * big}px 'Inter Variable', system-ui, sans-serif`;
+    ctx.font = `500 ${12.5 * big}px 'Geist Variable', system-ui, sans-serif`;
     const w = Math.max(ctx.measureText(s.name).width, 60), x = p.x + r + 8, y = p.y - 4;
     if (taken.some((t) => Math.abs(t.y - y) < 30 * big && x < t.x + t.w && t.x < x + w)) continue;
     taken.push({ x, y, w });

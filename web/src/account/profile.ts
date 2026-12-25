@@ -55,7 +55,9 @@ export function rank(badges: number): { name: string; next: { name: string; need
 let drawn = 0; // each copy gets its own gradient: one inside a hidden copy would not draw
 /** The emblem on a disc in the chosen colour. */
 export function emblemSvg(emblem: string, colour: string): string {
-  const e = EMBLEMS[emblem] ?? EMBLEMS.star, c = (COLOURS[colour] ?? COLOURS.teal).hex, id = `em${++drawn}`;
+  if (!Object.hasOwn(EMBLEMS, emblem)) emblem = "star"; // only names from the lists go into the markup
+  if (!Object.hasOwn(COLOURS, colour)) colour = "teal";
+  const e = EMBLEMS[emblem], c = COLOURS[colour].hex, id = `em${++drawn}`;
   return `<svg class="emblem" data-look="${emblem}-${colour}" viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="${id}" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="${c}" stop-opacity=".5"/><stop offset="1" stop-color="${c}" stop-opacity=".08"/></radialGradient></defs>
 <circle cx="24" cy="24" r="22.5" fill="#0a1119"/><circle cx="24" cy="24" r="22.5" fill="url(#${id})" stroke="${c}" stroke-width="1.5"/><g transform="translate(12 12)" fill="none" stroke="${c}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${e.draw}</g></svg>`;
 }

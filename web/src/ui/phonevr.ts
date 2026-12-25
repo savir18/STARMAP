@@ -179,9 +179,9 @@ export class HeadTracker {
 export function drawCard(ctx: CanvasRenderingContext2D, x: number, y: number, maxW: number, title: string, lines: string[], accent: string): void {
   ctx.save();
   ctx.textAlign = "center";
-  ctx.font = "600 17px 'Inter', system-ui, sans-serif";
+  ctx.font = "600 17px 'Geist Variable', system-ui, sans-serif";
   const wrapped: string[] = [];
-  ctx.font = "400 13px 'Inter', system-ui, sans-serif";
+  ctx.font = "400 13px 'Geist Variable', system-ui, sans-serif";
   for (const l of lines) {
     let cur = "";
     for (const w of l.split(" ")) {
@@ -200,10 +200,10 @@ export function drawCard(ctx: CanvasRenderingContext2D, x: number, y: number, ma
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = accent;
-  ctx.font = "600 17px 'Inter', system-ui, sans-serif";
+  ctx.font = "600 17px 'Geist Variable', system-ui, sans-serif";
   ctx.fillText(title, x, y + 24);
   ctx.fillStyle = "rgba(225, 235, 245, .92)";
-  ctx.font = "400 13px 'Inter', system-ui, sans-serif";
+  ctx.font = "400 13px 'Geist Variable', system-ui, sans-serif";
   shown.forEach((l, i) => ctx.fillText(l, x, y + 46 + i * 18));
   ctx.restore();
 }
@@ -211,7 +211,7 @@ export function drawCard(ctx: CanvasRenderingContext2D, x: number, y: number, ma
 /** A menu item in one eye, filling up while it is looked at. */
 export function drawButton(ctx: CanvasRenderingContext2D, x: number, y: number, label: string, part: number, accent: string): void {
   ctx.save();
-  ctx.font = "600 14px 'Inter', system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "600 14px 'Geist Variable', system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const w = 116, lines = ctx.measureText(label).width > w - 16 ? split(label) : [label], h = 46;
   ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 6);
   ctx.fillStyle = "rgba(4, 10, 16, .88)"; ctx.fill();

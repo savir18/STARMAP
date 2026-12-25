@@ -1,12 +1,12 @@
 import { pixelRatio, setUhd, UHD } from "./render/quality";
-import "@fontsource/michroma/400.css";
-import "@fontsource/antonio/100.css";
-import "@fontsource/antonio/200.css";
 import "@fontsource/dm-mono/400.css";
 import "@fontsource/dm-mono/500.css";
-import "@fontsource-variable/inter/index.css";
+import "@fontsource-variable/geist/index.css";
+import "@fontsource-variable/unbounded/index.css";
 import { Cursor } from "./ui/cursor";
 import { formatDec, formatRa } from "./ui/format";
+import { Veil } from "./ui/veil";
+import { browserHost, type Step, Trail } from "./ui/trail";
 import { Intro, introSkipped, shouldShowIntro, thousands, type IntroAction } from "./ui/intro";
 import { Body as AeBody, Illumination, SiderealTime } from "astronomy-engine";
 import { deeperBand, isPreview, loadCatalog, loadManifest, type Catalog, type Manifest } from "./data/catalog";
@@ -19,7 +19,7 @@ import { solarSystem, type SolarBody } from "./astro/planets";
 import { propagate } from "./astro/motion";
 import { DEG, angSepDeg, radecToVec, vecToRadec, type Vec3 } from "./astro/vec";
 import { landHeight } from "./render/land";
-import { HORIZON_ALT, HORIZON_FOV, Camera, type ViewMode } from "./render/camera";
+import { HORIZON_ALT, HORIZON_FOV, Camera, type Pad, type ViewMode } from "./render/camera";
 import { StarRenderer } from "./render/gl";
 import { limitingMag } from "./render/limits";
 import { Overlay, type ConstellationFigure } from "./render/overlay";
@@ -27,7 +27,7 @@ import { Flight, SpaceCamera, SpaceRenderer, parseNear, type NearStars } from ".
 import { drawSpaceOverlay, pickNear } from "./render/space-overlay";
 import { buildDepth, depthCaption, missingNote, drawDepth, earthView, sideView, type Depth, type View as DepthView } from "./render/depth";
 import { bodyHtml, detailsHtml, dsoHtml, helpHtml, nearHtml, tonightHtml } from "./ui/panel";
-import { hashForView, viewFromHash } from "./ui/hash";
+import { hashForView, objectFromHash, viewFromHash } from "./ui/hash";
 import { Finder } from "./ui/finder";
 import { animate, describeStar, type Depiction } from "./ui/depict";
 import { fetchWiki, wikiCandidates } from "./data/wiki";
@@ -37,7 +37,7 @@ import { temperatureFromBpRp } from "./ui/format";
 import { MAX_YEARS, TimeTravel } from "./astro/timetravel";
 import { parseDso, type DeepSky } from "./data/dso";
 import { bayerKey, bayerOf, constellationSpan, fold, gaiaIdFromQuery, gaiaIdPosition, parseDeepSky, prepareDeepSky, searchConstellations, searchDeepSky, type Constellation } from "./data/find";
-import { Glide, Slew, prefersReducedMotion } from "./render/motion";
+import { easeInOut, Glide, Slew, prefersReducedMotion } from "./render/motion";
 import { drawHR } from "./ui/learn";
 import { SearchBox, type Found, type SearchDeps } from "./ui/searchbox";
 import { KIND_NOTE, THINGS, fits, type Thing } from "./data/things";
@@ -49,13 +49,15 @@ import { EQ_TO_GAL, lookAt, mat3MulVec } from "./astro/galactic";
 import { birthdayStars, decodeFigure, encodeFigure, spawnStreak, upcomingShowers, type MyFigure, type Shower, type Streak } from "./ui/fun";
 import { medalSvg } from "./ui/badges";
 import { LESSON_PLANS, worksheetHtml, type LessonPlan } from "./ui/teach";
+import { startPointer } from "./fx/pointer";
+import { paintTextures } from "./fx/texture";
 import { dateLocale, savedLang, startI18n, translateNow } from "./i18n/i18n";
 import { setupAccount } from "./account/panel";
 import { setupOffline } from "./ui/offline-panel";
 import { Pages, pageFromHash, type PageName } from "./ui/pages";
 import { CARD_ICONS, HUB_TABS, hubFromHash, type HubTab } from "./ui/hub";
 import { figureShape, shareCard, type ShareCard } from "./ui/sharecard";
-import { describeLength, drawScale, STOPS as SCALE_STOPS, tAt, viewAt } from "./ui/scale";
+import { describeLength, drawScale, loadScalePictures, STOPS as SCALE_STOPS, tAt, viewAt } from "./ui/scale";
 import { icsFor, skyEvents, type SkyEvent } from "./astro/calendar";
 import { Ambience, Narrator, phrases, saveVoiceSettings, type Phrase } from "./ui/voice";
 import { drawButton, drawCard, eyeLayout, gazeMenu, HeadTracker, loadVrSettings, MENU_BELOW, saveVrSettings, viewFromLook, VIEWERS, LENS_NAMES, LensWarp, type MenuItem } from "./ui/phonevr";
@@ -68,7 +70,7 @@ import { dsoScene, FAMOUS, findByBody, findByDso, findByHip, starScene, type Fam
 import { ModelViewer, webgl2Available } from "./render/model3d";
 import type { Scene } from "./render/scene";
 import { Locator, facing, galacticDirection, nearestConstellation } from "./ui/locator";
-import { mollweideInverse } from "./astro/projections";
+import { mollweide, mollweideInverse } from "./astro/projections";
 import { GaiaExtras, type Marker } from "./data/gaia-extras";
 import { blackHoleBinary, planetSystem } from "./data/objects";
 import { blackHoleHtml, planetHtml } from "./ui/panel";
@@ -81,6 +83,7 @@ import { compose, noteColour, play, type Playing, type SkyStar } from "./ui/list
 
 const DATA = "./data";
 const ARRIVED = location.hash; // read before anything tidies the address
+let trail: Trail | null = null; // where the visitor is, in the browser's history (see "where the visitor is" near the end)
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
 type View = ViewMode | "space" | "objects";
@@ -177,7 +180,6 @@ let cat: Catalog | null = null;
 let manifest: Manifest | null = null;
 let namesJson: unknown = [];
 let upgrading = false;
-let introDrift = 0;
 let index: SkyIndex | null = null;
 let names: NameEntry[] = [];
 let constellations: ConstellationFigure[] = [];
@@ -230,6 +232,7 @@ const deepestMag = () => Math.max(cat?.gmax ?? 0, ...(tileSet?.levels.map((l) =>
 const yearsOffset = () => (cat ? currentYear(cam.observer.date) - cat.refEpoch : 0) + tt.years;
 
 
+let ready = false; // true once everything below has been set up
 function resize(): void {
   const dpr = pixelRatio();
   const w = vr ? Math.round(innerWidth / 2) : innerWidth; // phone VR draws one eye, then shows it twice
@@ -239,6 +242,7 @@ function resize(): void {
   }
   if (vr) { vrCanvas.width = Math.round(innerWidth * dpr); vrCanvas.height = Math.round(innerHeight * dpr); }
   cam.resize(w, innerHeight);
+  if (ready) fitPad(true);
   spaceCam.resize(innerWidth, innerHeight);
   dirty = true;
 }
@@ -297,16 +301,16 @@ let shooting = false;
 async function skyPicture(): Promise<void> {
   const tall = innerHeight > innerWidth, w = tall ? 1080 : 1920, h = tall ? 1920 : 1080, k = UHD / 1920;
   const out = document.createElement("canvas"); out.width = w * k; out.height = h * k;
-  await Promise.all([document.fonts.load("20px Michroma"), document.fonts.load("20px 'DM Mono'")]);
+  await Promise.all([document.fonts.load("20px 'Unbounded Variable'"), document.fonts.load("20px 'DM Mono'")]);
   shooting = true;
   try {
     for (const c of [glCanvas, ovCanvas]) { c.width = w * k; c.height = h * k; }
-    cam.resize(w, h); spaceCam.resize(w, h); dirty = true;
+    cam.resize(w, h); cam.pad = { l: 0, r: 0, t: 0, b: 0 }; spaceCam.resize(w, h); dirty = true;
     paint(performance.now());
     const x = out.getContext("2d")!;
     x.drawImage(glCanvas, 0, 0); x.drawImage(ovCanvas, 0, 0);
     x.scale(k, k); x.textBaseline = "alphabetic"; x.shadowColor = "rgba(2,4,10,.9)"; x.shadowBlur = 8;
-    x.fillStyle = "#ecf3f7"; x.font = "20px Michroma, sans-serif"; x.fillText("STARLOOM", 36, h - 34);
+    x.fillStyle = "#ecf3f7"; x.font = "20px 'Unbounded Variable', sans-serif"; x.fillText("STARLOOM", 36, h - 34);
     x.textAlign = "right"; x.fillStyle = "#9fb3c0"; x.font = "15px 'DM Mono', monospace"; x.fillText("Data: ESA/Gaia/DPAC", w - 36, h - 34);
   } finally { shooting = false; resize(); }
   const m = await import("./ui/uhd");
@@ -335,7 +339,7 @@ function frame(): void {
   const dtMs = Math.min(64, now - lastFrame);
   if (tt.tick((now - lastFrame) / 1000)) { syncTravelUi(); dirty = true; }
   lastFrame = now;
-  if (vr || pointing) vrHead(); else stepMotion(now, dtMs);
+  if (vr || pointing) { stepPad(1e4); vrHead(); } else stepMotion(now, dtMs);
   // on a tour: keep the spotlight on the stop, and push in very slowly while holding on it
   if (tours.tour) {
     if (tourLook && (tourLook.turning || tourLook.path) && !stage.shown) dirty = true; // lines that draw themselves, stars that turn
@@ -343,12 +347,6 @@ function frame(): void {
       cam.fovDeg *= 1 - dtMs * 0.000014; dirty = true;
     }
     placeSpotlight();
-  }
-  // behind the title screen the sky turns slowly
-  // (about 20 updates a second is plenty for so slow a turn, and spares phones a full redraw every frame)
-  if (intro.open && settings.view !== "space" && settings.view !== "objects" && !prefersReducedMotion()) {
-    introDrift += dtMs;
-    if (introDrift > 50) { cam.centre.lon = (cam.centre.lon + introDrift * 0.0016) % 360; introDrift = 0; dirty = true; }
   }
   if (followNow && cam.mode === "horizon") {
     const now = new Date();
@@ -382,7 +380,7 @@ function paint(now: number): void {
       drawDepth(ctx, spaceCam, depth.d, settings.red, depth.side, document.body.classList.contains("presenter") ? 1.6 : 1);
       if (depth.side > 0.02) { const s = spaceCam.project([0, 0, 0]); if (s) {
         ctx.globalAlpha = depth.side; ctx.fillStyle = settings.red ? "rgba(255,80,80,1)" : "#ffd36a";
-        ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, 2 * Math.PI); ctx.fill(); ctx.font = "600 13px 'Inter Variable', system-ui, sans-serif"; ctx.fillText("Sun and Earth", s.x + 10, s.y + 4); ctx.globalAlpha = 1; } }
+        ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, 2 * Math.PI); ctx.fill(); ctx.font = "600 13px 'Geist Variable', system-ui, sans-serif"; ctx.fillText("Sun and Earth", s.x + 10, s.y + 4); ctx.globalAlpha = 1; } }
     } else drawSpaceOverlay(ctx, spaceCam, near, (i) => (settings.showNames ? nearName(i) : null), nearSelected, settings.red, dpr, uiRects(), warp);
     updateLocator();
     dirty = false;
@@ -411,10 +409,10 @@ function paint(now: number): void {
     if (vr) vrComposite(now);
     else if (selRef() || selectedBody || tonightShown || selectedDso || selectedMark) renderDetails();
   } else if (vr && cat) vrComposite(now);
-  else if (lastSky?.opts.air?.time && cam.mode === "horizon" && settings.view === "horizon" && !document.hidden && now - lastSky.at > 66 && lastSky.opts.dim > 0.3 && !document.body.classList.contains("intro-open")) {
+  else if (lastSky?.opts.air?.time && cam.mode === "horizon" && settings.view === "horizon" && !document.hidden && now - lastSky.at > 24 && lastSky.opts.dim > 0.3 && !document.body.classList.contains("intro-open")) {
     // the stars twinkle: only they are drawn again, not the names and lines over them
     // on a device that can't keep up they stop, and the sky stays still
-    slowDraws = now - lastSky.at > 100 ? slowDraws + 1 : Math.max(0, slowDraws - 0.25);
+    slowDraws = now - lastSky.at > 45 ? slowDraws + 1 : Math.max(0, slowDraws - 0.25);
     if (slowDraws > 5) { twinkles = false; lastSky.opts.air!.time = 0; return; }
     lastSky.at = now; lastSky.opts.air!.time = (now / 1000) % 3600;
     renderer.draw(cam, lastSky.opts);
@@ -428,7 +426,7 @@ function starNow(i: number, c: Catalog = cat!): { ra: number; dec: number } {
 
 // ---------------------------------------------------------------- sky tiles (faint stars, loaded for the view)
 function viewCone(): { centre: Vec3; radius: number } | null {
-  const centre = cam.unproject(cam.width / 2, cam.height / 2);
+  const centre = cam.unproject(cam.cx, cam.cy);
   if (!centre) return null;
   let radius = 0;
   for (const [x, y] of [[0, 0], [cam.width, 0], [0, cam.height], [cam.width, cam.height]]) {
@@ -763,6 +761,7 @@ function starMedia(c: Catalog, i: number): MediaSubject {
 // details body: only rewritten when its content changes, keeping open explanations open
 let lastBody = "";
 const openTerms = new Set<string>();
+let moreOpen = false;
 function setBody(html: string): void {
   if (html === lastBody) return;
   lastBody = html;
@@ -771,6 +770,8 @@ function setBody(html: string): void {
   for (const t of openTerms) showTerm(t, true);
   const canvas = body.querySelector<HTMLCanvasElement>(".hr canvas");
   if (canvas) void drawStarTypes(canvas);
+  const more = body.querySelector<HTMLDetailsElement>("details.more"); // stays as it was left, on the next star too
+  if (more) { more.open = moreOpen; more.addEventListener("toggle", () => { moreOpen = more.open; }); }
 }
 function showTerm(key: string, open: boolean): void {
   const body = $<HTMLElement>("#details-body");
@@ -901,7 +902,7 @@ function renderDetails(): void {
 }
 
 // ---------------------------------------------------------------- smooth camera motion
-let slew: { s: Slew } | null = null;
+let slew: { s: Slew; map?: { k0: number; k1: number; y0: number; y1: number; t0: number; ms: number } } | null = null;
 const glide = new Glide();
 let zoomPending = 0; // natural log of the zoom still to apply
 let zoomAnchor: { x: number; y: number } | undefined;
@@ -922,16 +923,46 @@ function goTo(ra: number, dec: number, fov?: number, time = 1100): void {
   const fov0 = cam.mode === "map" ? 60 : cam.fovDeg;
   const fov1 = cam.mode === "map" ? 60 : fov ?? cam.fovDeg;
   const ms = prefersReducedMotion() ? 0 : time;
-  slew = { s: new Slew(cam.centre, cam.mode === "map" ? { lon: to.lon, lat: 0 } : to, fov0, fov1, ms, performance.now()) };
-  pendingLook = cam.mode === "map" ? { ra, dec } : null;
+  const t0 = performance.now(), map = cam.mode === "map";
+  slew = { s: new Slew(cam.centre, map ? { lon: to.lon, lat: 0 } : to, fov0, fov1, ms, t0) };
+  if (map) { // looking for one thing: come close enough to see it, and bring it to the middle
+    const k1 = fov ? Math.max(cam.mapScale, 2.6 * mapStart()) : cam.mapScale;
+    slew.map = { k0: cam.mapScale, k1, y0: cam.mapOffsetY, y1: k1 > 1 ? mollweide(0, to.lat).y : 0, t0, ms };
+  }
+  pendingLook = map ? { ra, dec } : null;
   dirty = true;
 }
 let pendingLook: { ra: number; dec: number } | null = null;
 
+// Panels cover parts of the sky. The view moves its middle to what they leave free, so that a star you looked up
+// is not hidden behind its own card.
+const padTo: Pad = { l: 0, r: 0, t: 0, b: 0 };
+function fitPad(now = false): void {
+  Object.assign(padTo, { l: 0, r: 0, t: 0, b: 0 });
+  if (!vr && !pointing && !tours.tour && !intro.open && settings.view !== "space" && settings.view !== "objects") {
+    const small = innerWidth <= 720, card = $<HTMLElement>("#details"), open = !card.hidden && !hunt && !quiz, map = cam.mode === "map";
+    if (map) { if (small) { padTo.t = 96; padTo.b = 124; } else { padTo.l = 96; padTo.t = 44; } }
+    if (open) { const c = card.getBoundingClientRect(); if (small) { padTo.t = 96; padTo.b = Math.min(innerHeight * 0.76, c.height + 126); } else padTo.r = Math.min(innerWidth * 0.45, c.width + 24); }
+  }
+  if (now || prefersReducedMotion()) { cam.pad = { ...padTo }; dirty = true; }
+}
+new ResizeObserver(() => { if (ready) fitPad(); }).observe($<HTMLElement>("#details")); // the card grows when its picture arrives
+function stepPad(dtMs: number): void {
+  const k = 1 - Math.exp(-dtMs / 110);
+  for (const e of ["l", "r", "t", "b"] as const) {
+    const d = padTo[e] - cam.pad[e]; if (!d) continue;
+    cam.pad[e] = Math.abs(d) < 0.5 ? padTo[e] : cam.pad[e] + d * k; dirty = true;
+  }
+}
 function stepMotion(now: number, dtMs: number): void {
+  stepPad(dtMs);
   if (settings.view !== "space" && slew) {
     const st = slew.s.at(now);
-    if (cam.mode === "map") cam.centre.lon = st.centre.lon;
+    if (cam.mode === "map") {
+      cam.centre.lon = st.centre.lon;
+      const m = slew.map;
+      if (m) { const t = m.ms ? easeInOut((now - m.t0) / m.ms) : 1; cam.mapScale = Math.exp(Math.log(m.k0) + (Math.log(m.k1) - Math.log(m.k0)) * t); cam.mapOffsetY = m.y0 + (m.y1 - m.y0) * t; }
+    }
     else { cam.centre = st.centre; cam.fovDeg = st.fov; }
     if (st.done) { slew = null; if (pendingLook) cam.lookAtRaDec(pendingLook.ra, pendingLook.dec); pendingLook = null; }
     dirty = true;
@@ -960,7 +991,7 @@ function select(i: number, centre = false): void {
   tonightShown = "";
   if (i >= 0 && centre) {
     const p = starNow(i);
-    goTo(p.ra, p.dec, cam.mode === "planetarium" ? Math.min(cam.fovDeg, 60) : undefined);
+    goTo(p.ra, p.dec, cam.mode === "horizon" ? undefined : Math.min(cam.fovDeg, 60));
   }
   dirty = true;
   renderDetails();
@@ -1107,6 +1138,7 @@ glCanvas.addEventListener("wheel", (e) => {
 const gallery = new Gallery((f) => showInSky(f), () => settings.red);
 document.body.appendChild(gallery.el);
 function showInSky(f: Famous): void {
+  trail?.jump();
   setView("planetarium");
   const k = f.hip?.length ? hipIndex(f.hip[0]) : -1;
   if (k >= 0) { select(k); const p = starNow(k); goTo(p.ra, p.dec, 40); return; }
@@ -1118,25 +1150,44 @@ function showInSky(f: Famous): void {
   if (f.sky) goTo(f.sky[0], f.sky[1], 40);
 }
 function openObject(id: string): void {
+  trail?.jump();
   setView("objects");
   void gallery.open(id);
 }
 
+const DEPTH_OF: Record<View, number> = { map: 0, horizon: 1, planetarium: 1, space: 2, objects: 3 };
+let veil: Veil | null = null;
+let lookedAt: { ra: number; dec: number; fov: number } | null = null; // where the planetarium was left
 function setView(v: View): void {
+  const from = settings.view;
+  if (from === v || prefersReducedMotion() || !cat || intro.open || vr || from === "objects" || v === "objects" || pages.current) { changeView(v); return; }
+  veil ??= new Veil([glCanvas, ovCanvas]);
+  veil.cross(DEPTH_OF[v] - DEPTH_OF[from], () => { changeView(v); fitPad(true); if (!glLost) paint(performance.now()); });
+}
+/** The direction to open the planetarium on: the chosen star, what was on screen, where it was left, or else Orion. */
+function planetariumStart(from: View): { ra: number; dec: number; fov: number } {
+  if (selected >= 0 && cat) return { ...starNow(selected), fov: 60 };
+  if (cam.mode === "horizon" && from === "horizon" && cat) return { ...vecToRadec(cam.centreVec()), fov: cam.fovDeg };
+  if (cam.mode === "map" && from === "map" && cam.mapScale > 1.3 * mapStart()) { const c = cam.unproject(cam.cx, cam.cy); if (c) return { ...vecToRadec(c), fov: Math.max(20, Math.min(90, 200 / cam.mapScale)) }; }
+  return lookedAt ?? { ra: 83.8, dec: 0, fov: 90 };
+}
+/** How far in the map opens: all of it, except on an upright screen, where that would be a small oval in a lot of black. */
+function mapStart(): number {
+  const free = innerHeight - cam.pad.t - cam.pad.b;
+  return innerWidth < 720 && free > innerWidth ? Math.min(2.2, (free * 0.72) / (innerWidth * 0.48)) : 1;
+}
+function changeView(v: View): void {
+  const from = settings.view;
   if (!listenBar.hidden) stopListening();
+  if (from === "planetarium" && v !== from && cam.mode === "planetarium" && cat) lookedAt = { ...vecToRadec(cam.centreVec()), fov: cam.fovDeg };
   if (v === "objects" || settings.view === "objects") {
     gallery[v === "objects" ? "show" : "hide"]();
     document.body.classList.toggle("mode-objects", v === "objects");
   }
-  if (settings.view !== v && !prefersReducedMotion()) {
-    for (const c of [glCanvas, ovCanvas]) c.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
-  }
   slew = null; glide.stop(); zoomPending = 0;
   settings.view = v;
   if (!playPanel.hidden) togglePanel(playBtn, playPanel, false);
-  if (location.hash !== hashForView(v)) {
-    try { history.replaceState(null, "", hashForView(v)); } catch { /* some hosts do not allow it */ }
-  }
+  settleSoon();
   document.body.classList.toggle("mode-space", v === "space");
   if (v !== "space") closeDepth(); else spaceTouched = performance.now();
   document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === v)));
@@ -1157,9 +1208,11 @@ function setView(v: View): void {
     renderDetails();
     return;
   }
+  const start = v === "planetarium" ? planetariumStart(from) : null, was = v === "map" && from === "planetarium" && cat ? vecToRadec(cam.centreVec()) : null;
   cam.setMode(v);
   cam.frame = settings.galactic && v !== "horizon" ? "galactic" : "equatorial";
-  if (v === "planetarium") cam.lookAtRaDec(83.8, 0); // Orion
+  if (start) { cam.lookAtRaDec(start.ra, start.dec); cam.fovDeg = start.fov; }
+  if (v === "map") { fitPad(true); cam.mapScale = mapStart(); if (was) { cam.lookAtRaDec(was.ra, was.dec); cam.mapOffsetY *= 0.5; } }
   document.body.classList.toggle("mode-horizon", v === "horizon");
   if (v === "horizon") { if (!vr && !pointing) { toEvening(); void orientTonight(); } }
   else if (evening) { evening = false; followNow = true; cam.observer.date = new Date(); syncWhen(); }
@@ -1309,11 +1362,12 @@ async function useGps(asked: boolean): Promise<void> {
   if (az !== null && settings.view === "horizon" && !vr && !pointing) slew = { s: new Slew(cam.centre, { lon: -az, lat: cam.centre.lat }, cam.fovDeg, cam.fovDeg, prefersReducedMotion() ? 0 : 1100, performance.now()) };
 }
 /** Tonight means tonight: opened by day, it shows the sky once it gets dark. "Now" is a tap away, and leaving goes back to it. */
+let toldEvening = false; // said once is enough
 function toEvening(): void {
   if (settings.view !== "horizon" || vr || pointing || (!followNow && !evening)) return;
   const d = firstDark(cam.observer.latDeg, cam.observer.lonDeg, new Date());
   if (!d) { if (evening) { evening = false; followNow = true; cam.observer.date = new Date(); syncWhen(); dirty = true; } return; }
-  if (!evening && !intro.open) showToastText(`It's still light, so this is your sky at ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} tonight`);
+  if (!evening && !intro.open && !toldEvening) { toldEvening = true; showToastText(`It's still light, so this is your sky at ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} tonight`); }
   evening = true; followNow = false; cam.observer.date = d; syncWhen(); dirty = true;
 }
 /** Opening Tonight: use the position at once where it is allowed, and ask for it once where it isn't settled. */
@@ -1387,7 +1441,7 @@ function chooseDso(d: DeepSky): void {
   select(-1);
   selectedDso = d.id;
   if (!settings.showDso) toggle("showDso", true);
-  goTo(d.ra, d.dec, cam.mode === "planetarium" ? Math.min(cam.fovDeg, 40) : undefined);
+  goTo(d.ra, d.dec, cam.mode === "horizon" ? undefined : Math.min(cam.fovDeg, 40));
   dirty = true;
   renderDetails();
 }
@@ -1398,7 +1452,7 @@ function chooseMark(m: Marker): void {
   select(-1);
   selectedMark = m.key;
   if (!settings.showGaia) toggle("showGaia", true);
-  goTo(m.ra, m.dec, cam.mode === "planetarium" ? Math.min(cam.fovDeg, 30) : undefined);
+  goTo(m.ra, m.dec, cam.mode === "horizon" ? undefined : Math.min(cam.fovDeg, 30));
   renderDetails();
 }
 // The big NGC/IC list is ~200 kB, so it loads the first time someone uses the search box.
@@ -1425,7 +1479,7 @@ function chooseConstellation(c: Constellation, via?: string): void {
   litConst = c.id;
   litVia = via ?? "";
   if (!settings.showLines) toggle("showLines", true);
-  if (c.label) goTo(c.label[0], c.label[1], cam.mode === "planetarium" || cam.mode === "horizon" ? constellationSpan(c) : undefined);
+  if (c.label) goTo(c.label[0], c.label[1], constellationSpan(c));
   dirty = true;
   renderDetails();
 }
@@ -1441,7 +1495,7 @@ function constellationHtml(id: string): string {
   const sub = [litVia ? `${litVia} is part of it` : f.english && f.english !== name ? `“${f.english}”` : "", `Constellation · ${id}`, f.genitive ? `genitive ${f.genitive}` : ""].filter(Boolean).join(" · ");
   const esc = (t: string) => t.replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[m]!);
   const list = stars.length ? `<div class="const-stars">${stars.map((e) => `<button data-star="${e.index}"><b>${esc(e.name || e.bayer)}</b><span>${esc(e.bayer)} · mag ${cat!.g[e.index].toFixed(1)}</span></button>`).join("")}</div>` : "";
-  return `<h2>${esc(name)}</h2><div class="sub">${esc(sub)}</div>
+  return `<h2>${esc(name)}</h2><div class="sub${sub.startsWith("“") ? " hangs" : ""}">${esc(sub)}</div>
 ${stars.length ? `<p>Its brightest named stars:</p>${list}` : `<p>None of its stars has a common name.</p>`}
 <div class="links"><button data-read="${esc(name)} (constellation)">Read about ${esc(name)}</button></div>`;
 }
@@ -1715,15 +1769,6 @@ addEventListener("keydown", (e) => {
   }
 });
 addEventListener("resize", resize);
-addEventListener("hashchange", () => {
-  const p = pageFromHash(location.hash);
-  if (p) { if (intro.open) intro.hide(); void pages.open(p); return; }
-  const tab = hubFromHash(location.hash);
-  if (pages.current) { hubBack = null; pages.close(); }
-  if (tab) { openHub(tab); return; }
-  if (!playPanel.hidden) togglePanel(playBtn, playPanel, false);
-  const v = viewFromHash(location.hash); if (v && v !== settings.view) setView(v);
-});
 
 // ---------------------------------------------------------------- full-screen pages: satellites, planetary systems, news
 let hubBack: HubTab | null = null;
@@ -1738,10 +1783,10 @@ const pages = new Pages({
     pick.forEach((i, k) => { dir.set(radecToVec(cat!.ra[i], cat!.dec[i]), 3 * k); mag[k] = cat!.g[i]; rgb[k] = cat!.rgb[i]; });
     return { dir, mag, rgb };
   },
-  goTo: (ra, dec, label) => { togglePanel(playBtn, playPanel, false); if (settings.view === "objects" || settings.view === "space") setView("planetarium"); goTo(ra, dec, 25); showToastText(label); },
+  goTo: (ra, dec, label) => { trail?.jump(); togglePanel(playBtn, playPanel, false); if (settings.view === "objects" || settings.view === "space") setView("planetarium"); goTo(ra, dec, 25); showToastText(label); },
   opened: (p) => { if (p !== "films") earn(p === "news" ? "reader" : p); },
   did: (badge, item) => { if (item === undefined) earn(badge); else count(badge, item); },
-  closed: () => { dirty = true; if (hubBack) { const t = hubBack; hubBack = null; openHub(t); } },
+  closed: () => { dirty = true; if (hubBack) { const t = hubBack; hubBack = null; openHub(t, true); } },
 });
 function openPage(p: PageName): void {
   if (intro.open) intro.hide();
@@ -1839,7 +1884,7 @@ function aimBeside(ra: number, dec: number, fov: number): { ra: number; dec: num
   if (cam.mode !== "planetarium") return { ra, dec };
   const { dx, dy } = tourOffset(), keep = { ...cam.centre }, f = cam.fovDeg;
   cam.lookAtRaDec(ra, dec); cam.fovDeg = fov;
-  const v = cam.unproject(cam.width / 2 - dx, cam.height / 2 - dy);
+  const v = cam.unproject(cam.cx - dx, cam.cy - dy);
   cam.centre = keep; cam.fovDeg = f;
   return v ? vecToRadec(v) : { ra, dec };
 }
@@ -1865,7 +1910,7 @@ function renderFacts(facts: [string, string][] | undefined): void {
 }
 /** Keep the ring on the stop as the camera moves. */
 function placeSpotlight(): void {
-  let x = cam.width / 2, y = cam.height / 2, on = settings.view !== "space" && !stage.shown;
+  let x = cam.cx, y = cam.cy, on = settings.view !== "space" && !stage.shown;
   if (tourTarget && settings.view !== "space") {
     const p = cam.project(radecToVec(tourTarget.ra, tourTarget.dec));
     if (p) { x = p.x; y = p.y; } else on = false;
@@ -1975,7 +2020,7 @@ function renderNarration(): void {
   const sel = $<HTMLSelectElement>("#narr-voice");
   const list = narrator.list();
   const cur = narrator.voice();
-  sel.innerHTML = list.slice(0, 40).map((v, k) => `<option value="${v.voiceURI.replace(/"/g, "&quot;")}"${v === cur ? " selected" : ""}>${v.name.replace(/[<>&]/g, "")} · ${v.lang}${k === 0 ? " (best here)" : ""}</option>`).join("");
+  sel.replaceChildren(...list.slice(0, 40).map((v, k) => new Option(`${v.name} · ${v.lang}${k === 0 ? " (best here)" : ""}`, v.voiceURI, false, v === cur))); // names come from the device: text, never markup
   $<HTMLElement>("#narr").hidden = !canSpeak || !list.length;
   $<HTMLInputElement>("#narr-speed").value = String(narrator.settings.speed);
   $<HTMLElement>("#narr-speed-out").textContent = `${narrator.settings.speed.toFixed(2)}×`;
@@ -2138,6 +2183,7 @@ let scale: { t: number; from: number; to: number; t0: number; dur: number; stop:
 function openScale(): void {
   if (intro.open) intro.hide();
   tours.stop(); stopMaker(); stopMeteors();
+  loadScalePictures();
   scaleView.hidden = false;
   document.body.classList.add("in-scale");
   scale = { t: 0, from: 0, to: 0, t0: 0, dur: 1, stop: -1, playing: true, raf: 0, after: null };
@@ -2269,7 +2315,7 @@ function updatePointLabel(now: number): void {
   if (!pointing || now - pointLabelAt < 250) return;
   pointLabelAt = now;
   const g = vrGazeTarget();
-  const c = cam.unproject(cam.width / 2, cam.height / 2);
+  const c = cam.unproject(cam.cx, cam.cy);
   const dir = c ? altAz(c, cam.observer.latDeg, cam.observer.lonDeg, cam.observer.date) : null;
   const compass = dir ? `${["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((dir.az % 360) + 360) % 360 / 45) % 8]} · ${Math.round(dir.alt)}° up` : "";
   if (tracker.live && !tracker.north) { $<HTMLElement>("#pointbar-text").textContent = "Hold the phone flat for a second to find north"; return; }
@@ -2290,7 +2336,7 @@ vrLayer.addEventListener("click", (e) => { // the button on many VR boxes taps t
 /** What sits at the centre of view: the nearest planet, named star or deep-sky object within a few degrees. */
 function vrGazeTarget(): { key: string; title: string; lines: string[]; at: Vec3 } | null {
   if (!cat) return null;
-  const c = cam.unproject(cam.width / 2, cam.height / 2);
+  const c = cam.unproject(cam.cx, cam.cy);
   if (!c) return null;
   let best: { key: string; title: string; lines: string[]; at: Vec3 } | null = null, bestD = 3;
   const consider = (d: number, make: () => { key: string; title: string; lines: string[]; at: Vec3 }) => { if (d < bestD) { bestD = d; best = make(); } };
@@ -2393,7 +2439,7 @@ function vrComposite(now: number): void {
   const dpr = vrCanvas.width / Math.max(1, innerWidth);
   const H = innerHeight, half = cam.width;
   const eyes = eyeLayout(innerWidth, H, vrSettings.eyeMm);
-  const centre = cam.unproject(cam.width / 2, cam.height / 2);
+  const centre = cam.unproject(cam.cx, cam.cy);
   const menu = vrMenu(now);
   if (!vr) return;
   // what the person is looking at: hold still on it for a second to open its card
@@ -2472,14 +2518,14 @@ function vrComposite(now: number): void {
       const sub = vt.phase === "done" ? "Keep looking around" : `${vt.title} · stop ${vt.i + 1} of ${vt.stops.length}`;
       if (title) {
         ctx.textAlign = "center";
-        ctx.fillStyle = "#ffc46b"; ctx.font = "600 16px 'Inter', system-ui, sans-serif";
+        ctx.fillStyle = "#ffc46b"; ctx.font = "600 16px 'Geist Variable', system-ui, sans-serif";
         ctx.fillText(title, mx, 34);
         ctx.fillStyle = "rgba(220,230,240,.75)"; ctx.font = "400 11px 'DM Mono', monospace";
         ctx.fillText(sub, mx, 52);
         ctx.textAlign = "start";
       }
     } else if (now - vr.started < 6000) {
-      ctx.textAlign = "center"; ctx.fillStyle = "rgba(220,230,240,.85)"; ctx.font = "500 14px 'Inter', system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.fillStyle = "rgba(220,230,240,.85)"; ctx.font = "500 14px 'Geist Variable', system-ui, sans-serif";
       ctx.fillText("Hold your gaze on a star · look down for the menu", mx, 34);
       ctx.textAlign = "start";
     }
@@ -2623,7 +2669,7 @@ function showHuntRound(msg: string): void {
   $<HTMLButtonElement>("#hunt-hint").textContent = "Hint";
   $<HTMLButtonElement>("#hunt-skip").hidden = false;
   $<HTMLElement>("#hunt-round").textContent = `Round ${hunt.round} of ${hunt.rounds}`;
-  $<HTMLElement>("#hunt-prompt").innerHTML = `Find <b>${hunt.target!.name}</b>`;
+  $<HTMLElement>("#hunt-prompt").innerHTML = `Find <b>${esc(hunt.target!.name)}</b>`;
   $<HTMLElement>("#hunt-msg").textContent = msg;
 }
 function revealHunt(text: string): void {
@@ -2655,7 +2701,11 @@ pops.push([playBtn, playPanel]);
 // The tabs beside the sky. A second tap on the open one, the Sky tab or Escape goes back to the map.
 let hubTab: HubTab = "games";
 const HUB_TITLES: Record<HubTab, string> = { discover: "Discover", learn: "Learn", games: "Games", badges: "Badges" };
-function openHub(tab: HubTab): void {
+const hubTop = new Map<HubTab, number>(); // how far down each tab was, for coming back to it
+playPanel.addEventListener("scroll", () => { if (!playPanel.hidden) hubTop.set(hubTab, playPanel.scrollTop); }, { passive: true });
+playPanel.addEventListener("click", () => hubTop.set(hubTab, playPanel.scrollTop), true); // a scroll is only reported with the next picture; a tap can come sooner
+function openHub(tab: HubTab, back = false): void {
+  const was = playPanel.hidden ? null : hubTab;
   if (quiz) endQuiz();
   if (intro.open) intro.hide();
   hubTab = tab;
@@ -2664,9 +2714,12 @@ function openHub(tab: HubTab): void {
   document.querySelectorAll<HTMLElement>("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== tab; });
   $<HTMLElement>("#hub-title").textContent = HUB_TITLES[tab];
   togglePanel(playBtn, playPanel, true);
-  playPanel.scrollTop = 0;
+  if (was !== tab && !prefersReducedMotion()) { // the tabs lie side by side: come in from the side the new one is on
+    const x = was ? 26 * Math.sign(HUB_TABS.indexOf(tab) - HUB_TABS.indexOf(was)) : 0;
+    for (const el of playPanel.children) el.animate([{ opacity: 0, transform: x ? `translateX(${x}px)` : "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.23, 1, .32, 1)" });
+  }
+  playPanel.scrollTop = back ? hubTop.get(tab) ?? 0 : 0;
   playPanel.tabIndex = -1; playPanel.focus({ preventScroll: true }); // the next Tab goes into the page, not along the bar
-  try { history.replaceState(null, "", `#${tab}`); } catch { /* some hosts do not allow it */ }
 }
 /** Keeps the tab buttons, the page's class and the address in step with whether the page is open. */
 function syncHub(): void {
@@ -2674,7 +2727,6 @@ function syncHub(): void {
   document.body.classList.toggle("in-hub", open);
   document.querySelectorAll<HTMLElement>(".rail [data-hub]").forEach((b) => { const on = open && b.dataset.hub === hubTab; b.setAttribute("aria-expanded", String(on)); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   $<HTMLElement>("#sky-btn").toggleAttribute("aria-current", !open);
-  if (!open && hubFromHash(location.hash) && location.hash !== ARRIVED) { try { history.replaceState(null, "", hashForView(settings.view)); } catch { /* ignore */ } }
 }
 document.querySelectorAll<HTMLElement>(".rail [data-hub]").forEach((b) => b.addEventListener("click", () => {
   const tab = b.dataset.hub as HubTab;
@@ -2705,7 +2757,6 @@ function showMedal(): void {
   if (!b) return;
   toastEl.innerHTML = `<span class="toast-medal">${medalSvg(b.id, true)}</span><span><b>${b.rare ? "Rare badge earned" : "Badge earned"}</b><span class="toast-name">${b.name}</span></span>`;
   toastEl.hidden = false;
-  toastEl.classList.remove("in"); void toastEl.offsetWidth; toastEl.classList.add("in");
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toastEl.hidden = true; medalQueue.shift(); showMedal(); }, 3800);
 }
@@ -2969,7 +3020,7 @@ function printWorksheet(p: LessonPlan): void {
   const lq = lightQuestion(st, EVENTS, new Date().getFullYear(), r); if (lq) extra.push(lq);
   const html = worksheetHtml(p, extra, cls);
   const w = open("", "_blank");
-  if (w) { w.document.open(); w.document.write(html); w.document.close(); }
+  if (w) { w.document.open(); w.document.write(html.replace(' onclick="print()"', "")); w.document.close(); w.document.querySelector?.(".print")?.addEventListener("click", () => w.print()); } // the site's security policy bars scripts written into markup
   else {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
@@ -3097,7 +3148,7 @@ function renderMeteors(): void {
   const now = new Date();
   $<HTMLElement>("#meteor-list").innerHTML = upcomingShowers(now).map(({ shower: s, peak, days }) => {
     const when = days === 0 ? "Peaks tonight" : days === 1 ? "Peaks tomorrow night" : `Peaks ${peak.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} · in ${days} days`;
-    return `<button class="tour-item meteor-item" data-shower="${s.id}"><b>${s.name}${days <= 1 ? ' <i class="hot">SOON</i>' : ""}</b><span>${when} · up to ${s.zhr} an hour · ${s.speed} km/s</span><span class="meteor-note">From ${s.parent}. ${s.note}</span></button>`;
+    return `<button class="tour-item meteor-item" data-shower="${s.id}"><b>${s.name}${days <= 1 ? ` <i class="hot">${days ? "Tomorrow" : "Tonight"}</i>` : ""}</b><span>${when} · up to ${s.zhr} an hour · ${s.speed} km/s</span><span class="meteor-note">From ${s.parent}. ${s.note}</span></button>`;
   }).join("");
 }
 $<HTMLElement>("#meteor-list").addEventListener("click", (e) => {
@@ -3310,7 +3361,7 @@ function drawExtras(now: number): void {
     for (const p of all) { ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.fill(); }
     if (all.length && fig.name) {
       const cx = all.reduce((t, p) => t + p.x, 0) / all.length, cy = Math.min(...all.map((p) => p.y)) - 16;
-      ctx.font = "600 15px 'Inter', system-ui, sans-serif"; ctx.textAlign = "center";
+      ctx.font = "600 15px 'Geist Variable', system-ui, sans-serif"; ctx.textAlign = "center";
       ctx.fillText(fig.name.toUpperCase(), cx, cy);
       ctx.textAlign = "start";
     }
@@ -3552,7 +3603,7 @@ const locator = new Locator(() => resetView(), (ra, dec) => {
 document.body.appendChild(locator.el);
 function resetView(): void {
   if (settings.view === "space") { flyTo(-1); return; }
-  if (cam.mode === "map") { cam.setMode("map"); cam.centre = { lon: 0, lat: 0 }; dirty = true; return; }
+  if (cam.mode === "map") { const t0 = performance.now(), ms = prefersReducedMotion() ? 0 : 900; slew = { s: new Slew(cam.centre, { lon: 0, lat: 0 }, 60, 60, ms, t0), map: { k0: cam.mapScale, k1: mapStart(), y0: cam.mapOffsetY, y1: 0, t0, ms } }; pendingLook = null; dirty = true; return; }
   if (cam.mode === "horizon") { slew = { s: new Slew(cam.centre, { lon: 180, lat: HORIZON_ALT }, cam.fovDeg, HORIZON_FOV, prefersReducedMotion() ? 0 : 900, performance.now()) }; return; }
   goTo(83.8, 0, 90);
 }
@@ -3595,7 +3646,7 @@ function updateLocator(): void {
     sub = facing(aa.az, aa.alt);
     if (!con && !focusConst) title = "Your sky right now";
   }
-  if (whole) sub = "Drag to turn the sky; scroll or pinch to zoom in";
+  if (locator.el.hidden !== whole) locator.el.hidden = whole; // the big map is the whole sky already
   locator.drawSky({ centre: c, border, northUp: null }, title, sub, settings.red, (x, y, w, h) => {
     const k = Math.min(w / (4 * Math.SQRT2), h / (2 * Math.SQRT2)) * 0.96;
     const inv = mollweideInverse((w / 2 - x) / k, (h / 2 - y) / k);
@@ -3622,8 +3673,8 @@ const intro = new Intro($<HTMLElement>("#intro"), (a: IntroAction, arg?: string)
     if (settings.view === "objects" || settings.view === "space") sky("map");
     void dataReady.then(() => { if (!hunt && !quiz) openHub("games"); });
   }
-  if (location.hash === "" || location.hash === "#intro") { try { history.replaceState(null, "", hashForView(settings.view)); } catch { /* ignore */ } }
   dirty = true;
+  settleSoon();
 });
 // a constellation someone shared with you
 {
@@ -3659,6 +3710,8 @@ brandEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === 
 document.fonts?.ready.then(() => { dirty = true; }).catch(() => {});
 
 // ---------------------------------------------------------------- pointer
+startPointer();
+(window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 800)))(() => paintTextures());
 new Cursor((x, y) => {
   if (settings.view === "space" || settings.view === "objects" || intro.open || pages.current) return null;
   const v = cam.unproject(x, y);
@@ -3667,16 +3720,107 @@ new Cursor((x, y) => {
   return `RA ${formatRa(ra).slice(0, 7)} · DEC ${formatDec(dec).slice(0, 8)}`;
 }).start();
 
+// ---------------------------------------------------------------- the first time here
+const coach = $<HTMLElement>("#coach"), COACH_KEY = "starmap.coached";
+let coached = false; try { coached = localStorage.getItem(COACH_KEY) === "1"; } catch { /* private mode: shown once a visit */ }
+function endCoach(): void { if (coached) return; coached = true; coach.hidden = true; try { localStorage.setItem(COACH_KEY, "1"); } catch { /* private mode */ } }
+/** Two lines on how to look around, the first time someone stands under the sky; gone for good once they start. */
+function syncCoach(): void { const off = coached || !cat || intro.open || !!pages.current || !playPanel.hidden || !!openTool() || settings.view === "objects"; if (coach.hidden !== off) coach.hidden = off; }
+$<HTMLButtonElement>("#coach-ok").addEventListener("click", endCoach);
+$<HTMLButtonElement>("#coach-tour").addEventListener("click", () => { endCoach(); tours.start("highlights"); });
+let coachDrag = 0;
+glCanvas.addEventListener("pointermove", (e) => { if (!coached && !coach.hidden && e.buttons && (coachDrag += Math.hypot(e.movementX, e.movementY)) > 500) endCoach(); });
+
+// ---------------------------------------------------------------- where the visitor is
+// Back goes up one level: tool, page, tab, sky, title page. Everything below only says what is open and how to close it.
+const TOOLS: [string, () => boolean, () => void][] = [
+  ["search", () => searchAll.open, () => searchAll.close()],
+  ["vr", () => !!vr, () => exitVr()],
+  ["point", () => !!pointing, () => stopPointing()],
+  ["hologram", () => !!holo, () => holo?.close()],
+  ["scale", () => !!scale, () => closeScale()],
+  ["tour", () => !!tours.tour, () => tours.stop()],
+  ["quiz", () => !!quiz, () => endQuiz()],
+  ["hunt", () => !!hunt, () => endHunt()],
+  ["listen", () => !listenBar.hidden, () => stopListening()],
+  ["meteors", () => !!meteors, () => stopMeteors()],
+  ["maker", () => !!maker, () => { if (!maker?.lines.some((l) => l.length)) stopMaker(); }], // never throw away a drawing
+  ["depth", () => !!depth, () => closeDepth()],
+  ["finder", () => finder.open, () => finder.toggle()],
+  ["panel", () => pops.some(([, p]) => p !== playPanel && !p.hidden), () => { for (const [b, p] of pops) if (p !== playPanel && !p.hidden) { togglePanel(b, p, false); return; } }],
+  ["details", () => !$<HTMLElement>("#details").hidden, () => $<HTMLButtonElement>("#close-details").click()],
+];
+const openTool = () => TOOLS.find(([, open]) => open());
+function whereNow(): Step {
+  if (intro.open) return { d: 0, hash: "", key: "" };
+  const thing = settings.view === "objects" ? gallery.shown : null;
+  const at: Step = pages.current ? { d: 3, hash: `#${pages.current}`, key: "" } : !playPanel.hidden ? { d: 2, hash: `#${hubTab}`, key: "" }
+    : thing ? { d: 2, hash: `#objects/${thing}`, key: "" } : { d: 1, hash: hashForView(settings.view), key: "" };
+  if (pages.current) return at;
+  const tool = openTool(); if (!tool) return at;
+  const pop = tool[0] === "panel" ? pops.find(([, p]) => p !== playPanel && !p.hidden)![1] : null, tab = pop && dialogFrom.get(pop)?.tab;
+  return { d: 5, hash: tab ? `#${tab}` : at.hash, key: pop ? pop.id : tool[0] };
+}
+/** Someone pressed Back or Forward: show the place that belongs to that step. */
+function backTo(s: Step): void {
+  for (let k = 0; k < 8; k++) { const t = openTool(); if (!t || s.key) break; t[2](); if (t[1]()) return; }
+  if (s.d === 0) { hubBack = null; pages.close(); if (!playPanel.hidden) togglePanel(playBtn, playPanel, false); openIntro(); return; }
+  if (intro.open) intro.hide();
+  goAddress(s.hash, true);
+}
+function goAddress(hash: string, back = false): void {
+  const page = pageFromHash(hash), tab = hubFromHash(hash);
+  if (page) { if (pages.current !== page) openPage(page); return; }
+  if (pages.current) { hubBack = null; pages.close(); }
+  if (tab) { if (playPanel.hidden || hubTab !== tab) openHub(tab, back); return; }
+  if (!playPanel.hidden) togglePanel(playBtn, playPanel, false);
+  const v = viewFromHash(hash), thing = objectFromHash(hash);
+  if (v && v !== settings.view) setView(v);
+  if (thing) { if (gallery.shown !== thing) void gallery.open(thing); } else if (v === "objects" && gallery.shown) gallery.close();
+}
+const TITLES: Record<string, string> = { "#map": "Sky map", "#planetarium": "Planetarium", "#tonight": "Tonight's sky", "#3d": "Nearby stars in 3D", "#objects": "Objects in 3D", "#satellites": "Satellites", "#planets": "Planetary systems", "#news": "Space news", "#films": "Films", "#discover": "Discover", "#learn": "Learn", "#games": "Games", "#badges": "Badges" };
+const HOME_TITLE = document.title;
+function nameTab(): void {
+  const { hash } = whereNow(), thing = objectFromHash(hash), t = thing ? FAMOUS.find((f) => f.id === thing)?.name : TITLES[hash];
+  const name = t ? `${translateNow(t)} · Starloom` : HOME_TITLE;
+  if (document.title !== name) document.title = name;
+}
+let settling = false;
+/** After whatever is happening now is over, note where that left the visitor. */
+function settleSoon(): void {
+  if (settling || !trail) return;
+  settling = true;
+  queueMicrotask(() => { settling = false; fitPad(); syncCoach(); trail?.settle(); nameTab(); const asked = trail?.away; if (asked) setTimeout(() => trail?.unstick(asked), 1500); });
+}
+function beginTrail(): void {
+  if (trail) return;
+  trail = new Trail(browserHost(), whereNow, backTo);
+  trail.settle(); nameTab(); syncCoach();
+  void dataReady.then(settleSoon);
+  addEventListener("popstate", (e) => {
+    if (!trail) return;
+    if (!trail.popped(e.state) && !(e.state as { inside?: boolean } | null)?.inside) { if (intro.open && location.hash) intro.hide(); goAddress(location.hash); trail.restart(); }
+    nameTab();
+  });
+  // most things open and close by being hidden or shown
+  // (setting "hidden" to what it already is counts as a change too: those are passed over, or this would go round for ever)
+  const seen = new MutationObserver((list) => { if (list.some((m) => m.oldValue !== (m.target as Element).getAttribute(m.attributeName!))) settleSoon(); });
+  seen.observe(document.body, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["hidden", "open"] });
+  seen.observe($<HTMLElement>("#intro"), { attributes: true, attributeOldValue: true, attributeFilter: ["class"] });
+}
+
 // ---------------------------------------------------------------- start
 async function start(): Promise<void> {
+  ready = true;
   resize();
   const arrivedWith = ARRIVED; // setView rewrites the hash, so decide about the title screen first
   setView(viewFromHash(arrivedWith) ?? settings.view);
   const page = pageFromHash(arrivedWith);
   const tab = hubFromHash(arrivedWith);
-  if (page) void dataReady.then(() => openPage(page));
-  else if (tab) void dataReady.then(() => openHub(tab));
-  else if (shouldShowIntro(arrivedWith, introSkipped())) intro.show();
+  const thing = objectFromHash(arrivedWith);
+  if (page) void dataReady.then(() => { openPage(page); beginTrail(); });
+  else if (tab) void dataReady.then(() => { openHub(tab); beginTrail(); });
+  else { if (shouldShowIntro(arrivedWith, introSkipped())) intro.show(); if (thing) void gallery.open(thing); beginTrail(); }
   syncToggles();
   document.body.classList.toggle("red", settings.red);
   syncWhen();

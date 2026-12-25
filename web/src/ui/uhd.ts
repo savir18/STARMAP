@@ -59,7 +59,7 @@ export class Studio {
   private gl: HTMLCanvasElement;
   static async open(subject: Subject, scene: Scene, words = true, detail: Detail = 1): Promise<Studio> {
     const s = new Studio(subject, resolved(scene), words, detail);
-    await Promise.all([s.viewer.ready, document.fonts?.load("64px Michroma"), document.fonts?.load("40px 'DM Mono'")]);
+    await Promise.all([s.viewer.ready, document.fonts?.load("64px 'Unbounded Variable'"), document.fonts?.load("40px 'DM Mono'")]);
     s.viewer.setScene(s.scene);
     return s;
   }
@@ -77,7 +77,7 @@ export class Studio {
     if (!this.words) return this.out;
     x.drawImage(this.labels, 0, 0);
     x.textBaseline = "alphabetic"; x.shadowColor = "rgba(2,4,10,.9)"; x.shadowBlur = 16;
-    x.textAlign = "left"; x.fillStyle = "#ecf3f7"; x.font = "68px Michroma, sans-serif"; x.fillText(this.subject.name, 150, 1988);
+    x.textAlign = "left"; x.fillStyle = "#ecf3f7"; x.font = "60px 'Unbounded Variable', sans-serif"; x.fillText(this.subject.name, 150, 1988);
     if (at) { x.fillStyle = "#a0b8c6"; x.font = "48px 'DM Mono', monospace"; x.fillText(at.time, 154, 1884); }
     x.textAlign = "right"; x.fillStyle = "#8fa5b3"; x.font = "40px 'DM Mono', monospace"; x.fillText("Starloom · 3D model", 3690, 1988);
     x.shadowBlur = 0;

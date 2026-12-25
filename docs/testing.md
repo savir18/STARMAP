@@ -7,6 +7,8 @@ Four layers. The first three run on every pull request or every week without any
 | Unit tests | Is the maths right? | `npm test` |
 | Browser checks | Does each feature do what it says, on a desktop and a phone? | [see Development](development.md#browser-checks) |
 | **Stress tests** | What happens on a bad day? | `npm run stress` |
+| **Hostile data** | Can text from outside become code? Part of the stress tests | `npm run stress -- hostile` |
+| **Design checks** | Does every screen keep the [design rules](design.md)? About 5 minutes | `npm run design` |
 | **People** | Can someone new find their way? | [The user test](user-testing.md) |
 
 ## Stress tests

@@ -8,7 +8,7 @@ export function drawSpaceOverlay(ctx: CanvasRenderingContext2D, cam: SpaceCamera
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cam.width, cam.height);
   const ink = (a: number) => (red ? `rgba(230,60,60,${a})` : `rgba(150,180,240,${a})`);
-  ctx.font = "11px 'Inter', system-ui, sans-serif";
+  ctx.font = "11px 'Geist Variable', system-ui, sans-serif";
   for (let r = 10; r <= 50; r += 10) {
     ctx.strokeStyle = ink(r === 50 ? 0.42 : 0.17);
     ctx.lineWidth = 1;
@@ -55,7 +55,7 @@ export function drawSpaceOverlay(ctx: CanvasRenderingContext2D, cam: SpaceCamera
     g.addColorStop(0, red ? "rgba(255,150,150,1)" : "rgba(255,250,225,1)"); g.addColorStop(0.2, red ? "rgba(255,80,80,.9)" : "rgba(255,211,106,.95)"); g.addColorStop(0.5, red ? "rgba(255,80,80,.2)" : "rgba(255,190,80,.22)"); g.addColorStop(1, "rgba(255,180,60,0)");
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sun.x, sun.y, 22, 0, 2 * Math.PI); ctx.fill();
     ctx.fillStyle = red ? "rgba(255,80,80,1)" : "#ffd36a";
-    ctx.font = "600 12px 'Inter', system-ui, sans-serif";
+    ctx.font = "600 12px 'Geist Variable', system-ui, sans-serif";
     ctx.fillText("Sun", sun.x + 8, sun.y - 6);
   }
   if (!near) return;
@@ -100,7 +100,7 @@ export function drawSpaceOverlay(ctx: CanvasRenderingContext2D, cam: SpaceCamera
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(p.x - R * 1.4, p.y); ctx.lineTo(p.x + R * 1.4, p.y); ctx.moveTo(p.x, p.y - R * 1.4); ctx.lineTo(p.x, p.y + R * 1.4); ctx.stroke();
   }
-  const font = "12px 'Inter', system-ui, sans-serif";
+  const font = "12px 'Geist Variable', system-ui, sans-serif";
   const labels = new LabelPlacer(cam.width, cam.height, (t) => { ctx.font = font; return ctx.measureText(t).width; },
     avoid, Math.max(8, Math.round((cam.width * cam.height) / 22000)));
   for (let i = 0; i < near.count; i++) {

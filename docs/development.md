@@ -37,7 +37,7 @@ What the tests cannot cover, so try it by hand: real phone motion sensors, real 
 
 ## Stress tests
 
-`npm run stress` tries to break the site: random input, hours of use, bad internet, odd screens, damaged storage. See [testing.md](testing.md).
+`npm run stress` tries to break the site: random input, hours of use, bad internet, odd screens, damaged storage. See [testing.md](testing.md). `npm run design` measures every screen against the [design rules](design.md), and `node scripts/og.mjs` remakes the picture shown when the link is shared.
 
 ## Other scripts
 

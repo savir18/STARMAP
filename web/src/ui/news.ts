@@ -34,7 +34,7 @@ export function launchHtml(items: Launch[], now: Date): string {
     const t = new Date(l.at), [rocket, ...rest] = l.name.split(" | "), when = l.precise
       ? t.toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
       : `around ${t.toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" })}`;
-    return `<li><div><b>${esc(rest.join(" | ") || rocket)}</b><span>${rest.length ? `${esc(rocket)} · ` : ""}${esc(l.who)}</span><span>${esc(l.where)}</span></div><div class="nw-when"><b${l.precise ? ` data-to="${esc(l.at)}"` : ""}>${l.precise ? countdown(t, now) : "Soon"}</b><span>${when}</span><span>${esc(STATUS[l.status] ?? l.status)}</span></div></li>`;
+    return `<li><div><b>${esc(rest.join(" | ") || rocket)}</b><span>${rest.length ? `${esc(rocket)} · ` : ""}${esc(l.who)}</span><span>${esc(l.where)}</span></div><div class="nw-when">${l.precise ? `<span>Time to launch</span><b data-to="${esc(l.at)}">${countdown(t, now)}</b>` : "<b>Soon</b>"}<span>${when}</span><span>${esc(STATUS[l.status] ?? l.status)}</span></div></li>`;
   }).join("");
 }
 

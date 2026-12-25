@@ -10,7 +10,7 @@ export interface Backdrop { dir: Float32Array; mag: Float32Array; rgb: Uint32Arr
 /** Astronomy uses z for north; three.js uses y for up. */
 export const toScene = (x: number, y: number, z: number, out = new THREE.Vector3()): THREE.Vector3 => out.set(x, z, -y);
 
-export interface Tag { el: HTMLElement; at: THREE.Vector3; hideBehind?: number; off?: boolean; w?: number; centred?: boolean }
+export interface Tag { el: HTMLElement; at: THREE.Vector3; hideBehind?: number; off?: boolean; w?: number; h?: number; ox?: number; oy?: number; step?: number; centred?: boolean }
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -32,7 +32,7 @@ export class Stage {
   constructor(readonly canvas: HTMLCanvasElement, private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(this.dpr);
-    this.renderer.setClearColor(0x020409, 1);
+    this.renderer.setClearColor(0x020609, 1);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
@@ -130,6 +130,7 @@ export class Stage {
   }
 
   private placeTags(): void {
+    const taken: { x: number; y: number; w: number; h: number }[] = [];
     for (const t of this.tags) {
       const p = this.project(t.at);
       const show = p && !t.off && p.x > -40 && p.y > -20 && p.x < this.width + 40 && p.y < this.height + 20 && !(t.hideBehind && this.hidden(t.at, t.hideBehind));
@@ -137,7 +138,17 @@ export class Stage {
       if (p && show) {
         t.w ??= t.el.offsetWidth;
         const flip = !t.centred && p.x + t.w + 12 > this.width && p.x < this.width; // no room on the right: put it on the left
-        t.el.style.transform = `translate(${(flip ? p.x - t.w - 16 : p.x).toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+        // two names never lie on top of each other: the later one steps aside, and stays there while it needs to
+        if (t.h === undefined) { // its size, and how far its style sets it off from the point it names
+          t.el.style.transform = "none";
+          const r = t.el.getBoundingClientRect(), b = (t.el.offsetParent ?? document.body).getBoundingClientRect();
+          t.h = r.height; t.ox = r.left - b.left; t.oy = r.top - b.top;
+        }
+        const w = t.w, h = t.h, x = (flip ? p.x - w - 16 : p.x) + t.ox!, y = p.y + t.oy!;
+        const free = (d: number) => !taken.some((r) => x < r.x + r.w && r.x < x + w && y + d < r.y + r.h && r.y < y + d + h);
+        const d = [t.step ?? 0, 0, h + 2, -h - 2, 2 * h + 4].find(free) ?? 0;
+        t.step = d; taken.push({ x, y: y + d, w, h });
+        t.el.style.transform = `translate(${(flip ? p.x - w - 16 : p.x).toFixed(1)}px, ${(p.y + d).toFixed(1)}px)`;
       }
     }
   }

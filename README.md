@@ -88,10 +88,12 @@ TypeScript, Vite and hand-written WebGL2, with three.js only on the pages that n
 | [Features](docs/features.md): what everything does and where to find it | [Architecture](docs/architecture.md): how the code is laid out and why |
 | [Films](docs/films.md): what they show, how real they are, making your own | [Development](docs/development.md): commands, deploying, adding a page |
 | [User test](docs/user-testing.md): try it on five people in 15 minutes each | [Testing](docs/testing.md): the four layers and what they found |
+| | [Design](docs/design.md): fonts, colours and the 17 rules |
 | [Hologram](docs/hologram.md): what you need and how to build one | [Languages](docs/languages.md): how translation works, adding a language |
 | [Changelog](CHANGELOG.md): what changed | [Live data](docs/live-data.md): satellites, exoplanets, news and launches |
 | | [Star data pipeline](docs/data-pipeline.md) and [file format](docs/data-format.md) |
 | | [Accounts](docs/accounts.md): turning on Google sign-in |
+| | [Security](SECURITY.md): what is protected and how, reporting a problem |
 
 ## Help out
 

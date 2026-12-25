@@ -2,6 +2,23 @@
 
 ## December 2026
 
+### Easier to use, smoother, and a new typeface (#26)
+- **Back goes up one level**, everywhere: from a tool to its page, from a page to the tab, from there to the sky, and only then out. The phone's back button, Escape and the crosses agree
+- **Smooth changes**: the last view melts into the next, tabs slide the way you are going, panels grow out of the button that opened them, and pages open with their title at once
+- **First visit**: a clearer title page and one hint that says how to look around
+- A star's card starts in plain words: how far, and whether you can see it with your own eyes. The measurements are one tap below
+- The Earth and the Milky Way are real pictures in the scale of the universe
+- **New type**: Unbounded for titles and Geist for reading, in place of three older fonts
+- **Seventeen design rules**, listed in [docs/design.md](docs/design.md) and measured by `npm run design`: one left edge, one hue, labels you can read, nothing hidden past the edge of a phone, focus rings on every box, switches that say On and Off, fades without edges
+- The sky behind the title page and the twinkling in Tonight move twice as smoothly. A device that can't keep up gets a still sky instead of a juddering one
+- A new preview picture when you share the link
+- **A living title page**: warped clouds, light from behind the globe, drifting dust, letters that follow the mouse and buttons that lean towards it. The start-up screen draws the globe in letters
+- Cards light up under the mouse, earned badges have holographic foil, and painted clouds lie behind the tabs
+- **Security check of everything**, with the results in [SECURITY.md](SECURITY.md): a content security policy, a test that hides attacks in all outside data, builds with the least rights they need, and testing tools updated past known holes
+- Fixed: damaged saved data about the hidden stars could stop the site from starting; names of voices and stars were not always treated as plain text; clearing old copies could have removed those of other sites on the same address
+- Fixed: closing pages quickly on a slow device could lead off the site
+- Fixed: names on 3D objects were cut off at the edge of the card
+
 ### Tours you can see, a real Milky Way, one search (#25)
 - **Guided tours rebuilt**: each stop picks out its constellation, swings the sky over to it, then dives in until the object itself fills the screen, turning. Drag to turn it. Three figures sit under the story, the dots at the bottom jump to any stop, and nothing else is on the sky. New tour: **Wonders of deep space**
 - **Tours in VR**: a VR button on every tour. The same pictures rise out of the sky at each stop, in phone VR and in headsets, and the neighbourhood tour can be taken in VR too. Headsets have hills round the horizon

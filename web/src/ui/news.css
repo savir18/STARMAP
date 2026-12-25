@@ -1,5 +1,5 @@
-.nw { position: absolute; inset: 0; overflow-y: auto; padding: 0 clamp(16px, 4vw, 56px) 40px; }
-.pg-head.nw-head { position: sticky; padding-left: 0; padding-right: 0; background: linear-gradient(to bottom, #020409 70%, rgba(2, 4, 9, 0)); }
+.nw { position: absolute; inset: 0; overflow-y: auto; padding: 0 var(--edge) 40px; }
+.pg-head.nw-head { position: sticky; padding-left: 0; padding-right: 0; background: linear-gradient(to bottom, rgba(2, 6, 9, 1) 66%, rgba(2, 6, 9, 0.926) 72%, rgba(2, 6, 9, 0.741) 77%, rgba(2, 6, 9, 0.5) 83%, rgba(2, 6, 9, 0.259) 89%, rgba(2, 6, 9, 0.074) 94%, rgba(2, 6, 9, 0) 100%); }
 .nw-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 72px); max-width: 1240px; }
 .nw h3 { margin: 0 0 6px; font: 500 1rem var(--font); color: var(--gold); }
 .nw-list { list-style: none; margin: 0; padding: 0; }

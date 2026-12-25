@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
+import { securityPolicy } from "./scripts/security-policy";
 
 /** For tests only (FAKE_ACCOUNT=1): sign-in is on, with stand-ins for Google and the database. */
 const fakeAccount: Plugin = {
@@ -15,6 +16,6 @@ const fakeAccount: Plugin = {
 
 export default defineConfig({
   base: "./",
-  plugins: process.env.FAKE_ACCOUNT ? [fakeAccount] : [],
+  plugins: [securityPolicy, ...(process.env.FAKE_ACCOUNT ? [fakeAccount] : [])],
   test: { include: ["tests/**/*.test.ts"] },
 });

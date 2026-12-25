@@ -23,7 +23,6 @@ export class Pages {
   current: PageName | null = null;
   handle: Open | null = null;
   private host: HTMLElement;
-  private before = "";
   private focus: Element | null = null;
   constructor(private deps: PageDeps) {
     this.host = document.createElement("section");
@@ -36,14 +35,13 @@ export class Pages {
     if (this.current === p) return;
     if (this.current) this.handle?.close();
     this.current = p;
-    this.before = pageFromHash(location.hash) ? "" : location.hash;
     this.focus = document.activeElement;
     const h = this.host;
     h.className = `page open page-${p}`; h.hidden = false; h.tabIndex = -1;
-    h.setAttribute("aria-label", { satellites: "Satellites", planets: "Planetary systems", news: "Space news", films: "Films" }[p]);
-    h.innerHTML = `<p class="page-wait">Loading…</p>`;
+    const title = { satellites: "Satellites", planets: "Planetary systems", news: "Space news", films: "Films" }[p];
+    h.setAttribute("aria-label", title);
+    h.innerHTML = `<div class="page-wait"><h2>${title}</h2><i class="spin" aria-hidden="true"></i><p>Loading…</p></div>`; // its name is up at once
     document.body.classList.add("in-page");
-    try { history.replaceState(null, "", `#${p}`); } catch { /* some hosts do not allow it */ }
     const d = this.deps, base = { data: d.data, place: d.place, onClose: () => this.done() };
     try {
       const make = p === "satellites" ? await import("../sat/view").then((m) => () => m.openSatellites(h, { ...base, textures: "./earth", backdrop: d.backdrop(), did: d.did }))
@@ -68,9 +66,9 @@ export class Pages {
   private done(): void {
     if (!this.current) return;
     this.current = null; this.handle = null;
-    this.host.hidden = true; this.host.className = "page"; this.host.innerHTML = "";
+    this.host.hidden = true;
+    setTimeout(() => { if (!this.current) { this.host.className = "page"; this.host.innerHTML = ""; } }, 220); // after it has faded
     document.body.classList.remove("in-page");
-    if (pageFromHash(location.hash)) { try { history.replaceState(null, "", this.before || "#map"); } catch { /* ignore */ } }
     if (this.focus instanceof HTMLElement && this.focus.isConnected) this.focus.focus({ preventScroll: true });
     this.deps.closed();
   }

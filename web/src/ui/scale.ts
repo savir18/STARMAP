@@ -28,7 +28,7 @@ export const THINGS: ScaleThing[] = [
   { name: "Moon", dist: 3.844e8, angle: 40, radius: 1.737e6, colour: "#cfcfcf", kind: "disc", maxView: 2e11 },
   { name: "Moon orbit", dist: 0, angle: 0, radius: 3.844e8, colour: "#7a8796", kind: "orbit", maxView: 3e10 },
   { name: "Sun", dist: AU, angle: 180, radius: 6.957e8, colour: "#ffcf5a", kind: "disc", maxView: 3e17 },
-  { name: "Earth orbit", dist: AU, angle: 180, radius: AU, colour: "#4f9de0", kind: "orbit", maxView: 1e14 },
+  { name: "Earth orbit", dist: AU, angle: 180, radius: AU, colour: "#4f9de0", kind: "orbit", minView: 3e9, maxView: 1e14 },
   ...P("Mercury", 0.387, 60, 2.44e6, "#b9a68f"), ...P("Venus", 0.723, 300, 6.05e6, "#e8cf9a"),
   ...P("Mars", 1.524, 120, 3.39e6, "#e07a4f"), ...P("Jupiter", 5.2, 250, 6.99e7, "#d9b38c"),
   ...P("Saturn", 9.54, 30, 5.82e7, "#e6d08a"), ...P("Uranus", 19.2, 160, 2.54e7, "#9fe0e8"), ...P("Neptune", 30.1, 330, 2.46e7, "#5a7fe0"),
@@ -99,6 +99,13 @@ export function centreFor(view: number): [number, number] {
   return lerp(c, [0, 0], back);
 }
 
+/** Real pictures for the two places everyone looks for; until they arrive (or offline) plain discs are drawn. */
+const pictures: Record<string, HTMLImageElement> = {};
+export function loadScalePictures(): void {
+  for (const [name, src] of [["Earth", "earth"], ["Milky Way", "galaxy-top"]]) if (!pictures[name]) { const i = new Image(); i.src = `./sky/${src}.webp`; pictures[name] = i; }
+}
+const picture = (name: string): HTMLImageElement | null => { const i = pictures[name]; return i?.complete && i.naturalWidth ? i : null; };
+
 /** Draws the chart for a view width onto a 2D canvas (CSS pixels). */
 /** `barY` is where the scale bar sits (from the top); by default near the bottom. */
 export function drawScale(ctx: CanvasRenderingContext2D, w: number, h: number, view: number, now: number, barY = h - 30): void {
@@ -134,6 +141,10 @@ export function drawScale(ctx: CanvasRenderingContext2D, w: number, h: number, v
       const g = ctx.createRadialGradient(x, y, r * 0.3, x, y, Math.max(2, r));
       g.addColorStop(0, "rgba(140,170,210,0)"); g.addColorStop(0.7, `${t.colour}33`); g.addColorStop(1, "rgba(140,170,210,0)");
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, Math.max(2, r), 0, Math.PI * 2); ctx.fill();
+    } else if (t.kind === "galaxy" && r > 14 && picture(t.name)) {
+      const k = r * 1.12;
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.drawImage(picture(t.name)!, x - k, y - k, 2 * k, 2 * k); ctx.restore();
+      if (r > 30) { const [sx0, sy0] = positionOf("Sun"); ctx.fillStyle = "#ffcf5a"; ctx.beginPath(); ctx.arc(sx(sx0), sy(sy0), 3, 0, Math.PI * 2); ctx.fill(); ctx.fillText("You are here", sx(sx0), sy(sy0) + 18); ctx.fillStyle = t.colour; }
     } else if (t.kind === "galaxy") {
       const rr = Math.max(3, r);
       ctx.save(); ctx.translate(x, y); ctx.rotate(t.name === "Andromeda Galaxy" ? -0.6 : 0.3); ctx.scale(1, t.name === "Milky Way" ? 1 : 0.45);
@@ -154,10 +165,14 @@ export function drawScale(ctx: CanvasRenderingContext2D, w: number, h: number, v
         ctx.fillStyle = `rgba(200,215,255,${0.15 + (i % 7) / 20})`; ctx.fillRect(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.5, 1.5);
       }
     } else {
-      const rr = Math.max(2.2, r);
-      if (r > 6) { const g = ctx.createRadialGradient(x - rr * 0.3, y - rr * 0.3, rr * 0.1, x, y, rr); g.addColorStop(0, "#ffffff"); g.addColorStop(0.25, t.colour); g.addColorStop(1, "#00000088"); ctx.fillStyle = g; }
-      else ctx.fillStyle = t.colour;
-      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+      const rr = Math.max(2.2, r), pic = r > 5 ? picture(t.name) : null;
+      if (pic) ctx.drawImage(pic, x - rr / 0.94, y - rr / 0.94, 2 * rr / 0.94, 2 * rr / 0.94); // the ball fills 94% of its picture; the rest is air
+      else {
+        if (r > 6 && t.name === "Sun") { const g = ctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, "#fff6dc"); g.addColorStop(0.7, t.colour); g.addColorStop(1, "#f08a2c"); ctx.fillStyle = g; }
+        else if (r > 6) { const g = ctx.createRadialGradient(x - rr * 0.4, y - rr * 0.4, rr * 0.1, x - rr * 0.1, y - rr * 0.1, rr * 1.15); g.addColorStop(0, t.colour); g.addColorStop(0.55, t.colour); g.addColorStop(1, "#05070c"); ctx.fillStyle = g; }
+        else ctx.fillStyle = t.colour;
+        ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+      }
     }
     if (x > -50 && x < w + 50 && y > -50 && y < h + 50 && !(t.kind === "edge" && r > w)) {
       ctx.fillStyle = t.colour;

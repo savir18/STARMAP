@@ -871,7 +871,7 @@ export class ModelViewer {
     });
     for (const sp of s.spheres) if (sp.label) { const at = sphereAt(sp, t); if (seen(at, sp)) items.push({ at, text: sp.label, r: sp.r * (sp.disc ? 2 : 1), least: sp.minPx }); }
     for (const r of s.rings) if (r.label) items.push({ at: [r.radius * 0.71, 0, r.radius * 0.71], text: r.label });
-    ctx.font = `${11 * dpr}px Inter, system-ui, sans-serif`;
+    ctx.font = `${11.5 * dpr}px 'Geist Variable', system-ui, sans-serif`;
     ctx.fillStyle = this.red ? "rgba(255,110,110,.85)" : "rgba(225,232,250,.85)";
     ctx.textAlign = "left"; ctx.shadowColor = "rgba(2,4,10,.95)"; ctx.shadowBlur = 4 * dpr;
     const placed: [number, number, number][] = []; // x, y and width of the names already written: two stars close together must not share a line
@@ -884,7 +884,9 @@ export class ModelViewer {
       const x = (cx / cw * 0.5 + 0.5) * w, y = (1 - (cy / cw * 0.5 + 0.5)) * h;
       // beside the thing it names, not on top of it
       const size = Math.min(h * 0.4, Math.max((it.r ?? 0) * h / 2 / Math.tan(Math.PI / 9) / cw, (it.least ?? 0) * dpr)) * 0.74;
-      const tx = x + size + 6 * dpr, tw = ctx.measureText(it.text).width, line = 14 * dpr;
+      const tw = ctx.measureText(it.text).width, line = 14 * dpr;
+      if (x < 0 || x > w) continue;
+      const tx = Math.max(4 * dpr, Math.min(x + size + 6 * dpr, w - tw - 6 * dpr)); // never cut off by the edge
       let ty = y - size - 4 * dpr;
       for (let k = 0; k < 4 && placed.some(([a, b, c]) => Math.abs(b - ty) < line && a < tx + tw && tx < a + c); k++) ty += line;
       placed.push([tx, ty, tw]);

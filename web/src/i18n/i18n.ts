@@ -74,6 +74,7 @@ export async function startI18n(): Promise<void> {
   const t = translator((await DICTS[lang]()).default);
   now = t;
   document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
+  for (const w of ["On", "Off"]) document.documentElement.style.setProperty(`--${w.toLowerCase()}`, JSON.stringify(t(w))); // the words on the switches
   translateTree(document.body, t);
   new MutationObserver((list) => {
     for (const m of list) {

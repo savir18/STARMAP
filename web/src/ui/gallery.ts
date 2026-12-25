@@ -61,6 +61,8 @@ function swatch(f: Famous): string {
   return "radial-gradient(circle at 40% 45%, #cfe0ff 0 3%, transparent 6%), radial-gradient(circle at 58% 56%, #cfe0ff 0 2.5%, transparent 5%), radial-gradient(circle at 52% 38%, #fff 0 2%, transparent 4%), radial-gradient(circle at 50% 50%, rgba(120,150,255,.35), transparent 65%)";
 }
 
+const HINT = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? "Drag to turn · pinch to zoom" : "Drag to turn · scroll to zoom · double-click to reset";
+
 export class Gallery {
   readonly el: HTMLElement;
   private grid: HTMLElement;
@@ -91,10 +93,11 @@ export class Gallery {
         <button class="ov-speed" data-act="speed" aria-label="Playback speed">1×</button>
       </div>
     </div>
-    <div class="ov-hint">Drag to turn · scroll or pinch to zoom · double-click to reset</div></div>
+    <div class="ov-hint">${HINT}</div></div>
   <aside class="ov-info"></aside>
 </div>`;
     this.grid = this.el.querySelector(".ov-grid")!;
+    this.grid.addEventListener("error", (e) => (e.target as HTMLElement).remove(), true); // a card whose picture is missing shows its colours
     this.viewerBox = this.el.querySelector(".ov-viewer")!;
     this.renderGrid();
     this.el.querySelector(".ov-chips")!.addEventListener("click", (e) => {
@@ -139,7 +142,7 @@ export class Gallery {
   private renderGrid(): void {
     this.grid.innerHTML = FAMOUS.filter((f) => this.filter === "all" || f.kind === this.filter).map((f) => `
 <button class="ov-card" data-id="${f.id}">
-  <span class="orb" style="background:${swatch(f)}"><img src="./thumbs/${f.id}.webp" alt="" width="320" height="200" loading="lazy" onerror="this.remove()"></span>
+  <span class="orb" style="background:${swatch(f)}"><img src="./thumbs/${f.id}.webp" alt="" width="320" height="200" loading="lazy"></span>
   <span class="kind">${KIND_WORD[f.kind]}</span>
   <b>${esc(f.name)}</b>
   <span class="tag">${esc(f.tagline)}</span>
@@ -291,7 +294,7 @@ ${UHD_HTML}`;
     this.viewerBox.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-selected", String((b as HTMLElement).dataset.mode === (photo ? "photo" : "model"))));
     this.viewerBox.querySelector(".ov-hint")!.textContent = photo
       ? "The real photograph, with its bright parts lifted towards you. Drag to tilt it."
-      : "Drag to turn · scroll or pinch to zoom · double-click to reset";
+      : HINT;
   }
 
   /** Truthy while a 4K picture or video is being made; set to false to stop it. */
@@ -320,6 +323,9 @@ ${UHD_HTML}`;
     this.saving = false; shot.disabled = false; if (film) { film.disabled = false; film.textContent = "Film this view in 4K"; }
     if (this.current && !this.el.hidden) { this.viewer?.start(); if (playing && this.current === f) this.setPlaying(true); }
   }
+
+  /** The object whose page is open. */
+  get shown(): string | null { return this.current?.id ?? null; }
 
   close(): void {
     this.saving = false;

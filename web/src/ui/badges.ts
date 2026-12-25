@@ -53,15 +53,16 @@ const RARE = new Set(BADGES.filter((b) => b.rare).map((b) => b.id));
 export function medalSvg(id: string, earned: boolean): string {
   const g = GLYPHS[id] ?? GLYPHS.perfect;
   const uid = `m${++drawn}`; // the same medal can be on the page twice; a gradient inside a hidden copy would not draw
-  const rare = RARE.has(id), [m1, m2, m3, f1, f2, f3] = rare ? ["#f4e9ff", "#9a7bf0", "#3d2a8a", "#e9deff", "#a98cf5", "#5a43b8"] : ["#fff1c2", "#e0a83a", "#8a5a12", "#ffe9a8", "#f0bd52", "#c4851e"];
+  const rare = RARE.has(id), [m1, m2, m3, f1, f2, f3] = rare ? ["#f4e9ff", "#9a7bf0", "#3d2a8a", "#e9deff", "#a98cf5", "#5a43b8"] : ["#fff1c2", "#e0a83a", "#8a5a12", "#ffe9a8", "#f2b33d", "#c4851e"];
   const rim = earned ? `url(#${uid}r)` : "rgba(160,175,190,.28)";
   const face = earned ? `url(#${uid}f)` : "rgba(20,26,34,.9)";
   const ink = earned ? (rare ? "#1c1150" : "#3a2604") : "rgba(170,185,200,.45)";
   return `<svg class="medal${earned ? " earned" : ""}${rare ? " rare" : ""}" viewBox="0 0 48 48" aria-hidden="true">
 <defs>${earned ? `<linearGradient id="${uid}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${m1}"/><stop offset=".45" stop-color="${m2}"/><stop offset="1" stop-color="${m3}"/></linearGradient>
-<radialGradient id="${uid}f" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${f1}"/><stop offset=".6" stop-color="${f2}"/><stop offset="1" stop-color="${f3}"/></radialGradient>` : ""}</defs>
+<radialGradient id="${uid}f" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${f1}"/><stop offset=".6" stop-color="${f2}"/><stop offset="1" stop-color="${f3}"/></radialGradient><linearGradient id="${uid}h" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="48" y2="48" spreadMethod="repeat"><stop offset="0" stop-color="#ff6b8b"/><stop offset=".18" stop-color="#ffd36a"/><stop offset=".36" stop-color="#7dffb0"/><stop offset=".54" stop-color="#5fd9ff"/><stop offset=".72" stop-color="#9a8bff"/><stop offset=".88" stop-color="#ff8bd6"/><stop offset="1" stop-color="#ff6b8b"/></linearGradient><clipPath id="${uid}c"><circle cx="24" cy="24" r="18.5"/></clipPath>` : ""}</defs>
 <circle cx="24" cy="24" r="22" fill="${rim}"/>
 <circle cx="24" cy="24" r="18.5" fill="${face}" stroke="${earned ? "rgba(90,55,5,.35)" : "rgba(170,185,200,.18)"}" stroke-width="1"/>
+${earned ? `<g clip-path="url(#${uid}c)"><rect class="foil" x="-96" y="-96" width="240" height="240" fill="url(#${uid}h)" opacity="0"/></g>` : ""}
 ${earned ? '<circle cx="24" cy="24" r="20.3" fill="none" stroke="rgba(255,250,230,.55)" stroke-width=".6" stroke-dasharray="1.2 2.2"/>' : ""}
 <g transform="translate(12 12)" fill="none" stroke="${ink}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${g}</g>
 ${earned ? "" : '<g transform="translate(33 31)"><rect x="0" y="4" width="10" height="8" rx="1.5" fill="#0b1118" stroke="rgba(170,185,200,.5)"/><path d="M2.5 4V2.5a2.5 2.5 0 0 1 5 0V4" fill="none" stroke="rgba(170,185,200,.5)"/></g>'}

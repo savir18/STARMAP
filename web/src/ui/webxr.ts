@@ -55,7 +55,7 @@ export function nearestTo(dir: THREE.Vector3, list: { v: THREE.Vector3; mag: num
 
 function textSprite(lines: { text: string; size: number; colour: string; weight?: number }[], height: number, box = false): THREE.Sprite {
   const c = document.createElement("canvas"), x = c.getContext("2d")!, pad = box ? 26 : 6;
-  const font = (l: (typeof lines)[number]) => `${l.weight ?? 500} ${l.size}px 'Inter Variable', system-ui, sans-serif`;
+  const font = (l: (typeof lines)[number]) => `${l.weight ?? 500} ${l.size}px 'Geist Variable', system-ui, sans-serif`;
   let w = 0, h = pad * 2;
   for (const l of lines) { x.font = font(l); w = Math.max(w, x.measureText(l.text).width); h += l.size * 1.35; }
   c.width = Math.ceil(w + pad * 2); c.height = Math.ceil(h);
@@ -226,7 +226,7 @@ export async function startHeadset(o: XrOptions): Promise<XrHandle> {
     : [...o.tours.map((t, k) => ({ id: `tour${k}`, label: t.title })), { id: "room", label: "Star room" }, { id: "lines", label: lines.visible ? "Hide the lines" : "Show the lines" }, { id: "now", label: "Back to now" }, { id: "exit", label: "Leave VR" }];
   const buildMenu = () => {
     for (const b of buttons) { b.plain.dispose(); b.hot.dispose(); b.mesh.geometry.dispose(); b.mesh.material.dispose(); b.mesh.removeFromParent(); }
-    const face = (label: string, hot: boolean) => picture(512, 144, (x) => { x.fillStyle = hot ? "#3fd0e0" : "rgba(5,12,18,.92)"; x.strokeStyle = "#3fd0e0"; x.lineWidth = 5; x.beginPath(); x.roundRect(5, 5, 502, 134, 18); x.fill(); x.stroke(); x.fillStyle = hot ? "#041015" : "#eaf2f7"; x.font = "600 42px 'Inter Variable', system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(label, 256, 74, 470); });
+    const face = (label: string, hot: boolean) => picture(512, 144, (x) => { x.fillStyle = hot ? "#3fd0e0" : "rgba(5,12,18,.92)"; x.strokeStyle = "#3fd0e0"; x.lineWidth = 5; x.beginPath(); x.roundRect(5, 5, 502, 134, 18); x.fill(); x.stroke(); x.fillStyle = hot ? "#041015" : "#eaf2f7"; x.font = "600 42px 'Geist Variable', system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(label, 256, 74, 470); });
     buttons = items().map((it, k) => {
       const plain = face(it.label, false), hot = face(it.label, true), mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.118), new THREE.MeshBasicMaterial({ map: plain, transparent: true, depthTest: false }));
       mesh.position.set((k % 2 ? 1 : -1) * 0.225, -Math.floor(k / 2) * 0.135, 0); mesh.renderOrder = 11; menu.add(mesh);
