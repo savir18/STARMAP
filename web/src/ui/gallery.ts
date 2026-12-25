@@ -151,6 +151,11 @@ export class Gallery {
 
   show(): void { this.el.hidden = false; if (this.current && !this.viewerBox.hidden) this.viewer?.start(); }
   hide(): void { this.el.hidden = true; this.viewer?.stop(); }
+  /** A tab has opened over the view (or closed again): what nobody sees is not drawn. */
+  rest(covered: boolean): void {
+    if (this.el.hidden || !this.current || this.viewerBox.hidden) return;
+    if (covered) { if (this.playing) this.setPlaying(false); this.viewer?.stop(); } else this.viewer?.start();
+  }
 
   /** Told about each object opened and each simulation watched to the end (for the logbook). */
   onOpen: ((id: string) => void) | null = null;

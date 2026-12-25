@@ -7,6 +7,16 @@ export async function checkNav(page, { check, wait, out, prefix }) {
   const isAt = (h) => until((x) => location.hash === x, h), back = async (h) => { await page.evaluate(() => history.back()); return isAt(h); };
   const hidden = (s) => page.evaluate((q) => { const e = document.querySelector(q); return e.hidden || getComputedStyle(e).display === "none"; }, s);
   await page.evaluate(() => { window.starmap.pages.close(); window.starmap.setView("map"); if (!document.querySelector("#playpanel").hidden) document.querySelector("#hub-close").click(); document.querySelector("#close-details").click(); }); await wait(500);
+  // a tab covers whatever was there before it: ask what is really on top, not only whether it opened
+  const covered = () => page.evaluate(() => { const h = document.querySelector("#playpanel"), r = document.querySelector(".rail").getBoundingClientRect(), wide = innerWidth > 720, L = wide ? r.right + 10 : 6, T = wide ? 70 : 10, B = wide ? innerHeight - 6 : r.top - 6; for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const e = document.elementFromPoint(L + (innerWidth - L - 6) * i / 10, T + (B - T) * j / 10); if (e && !h.contains(e) && !e.closest(".rail, .topbar, .toast")) return e.id || String(e.className) || e.tagName; } return h.hidden ? "the tab is closed" : ""; });
+  for (const [from, tabs] of [["objects", ["discover", "learn", "games", "badges"]], ["an open object", ["discover"]], ["constellations in depth", ["learn"]], ["the constellation maker", ["games"]], ["tonight", ["discover"]], ["nearby stars", ["discover"]]]) for (const tab of tabs) {
+    await page.evaluate((f) => { const S = window.starmap; if (f === "constellations in depth") S.start("depth"); else if (f === "the constellation maker") S.start("maker"); else S.setView(f === "tonight" ? "horizon" : f === "nearby stars" ? "space" : "objects"); }, from); await wait(400);
+    if (from === "an open object") { await click('.ov-card[data-id="m16"]'); await wait(700); }
+    await click(`.rail [data-hub="${tab}"]`); await wait(700); let over = await covered(); for (let k = 0; over && k < 12; k++) { await wait(250); over = await covered(); }
+    check(`${prefix}: ${tab} opens on top when you come from ${from}`, !over, over); await click("#hub-close"); await wait(250);
+  }
+  for (const s of ["#depth-exit", "#maker-exit"]) await page.evaluate((q) => { const e = document.querySelector(q); if (e?.getClientRects().length) e.click(); }, s);
+  await page.evaluate(() => { window.starmap.setView("objects"); document.querySelector("#objects-view [data-act=back]")?.click(); window.starmap.setView("map"); }); await wait(500);
   const base = await steps();
   await page.evaluate(() => window.starmap.setView("planetarium")); await isAt("#planetarium"); await page.evaluate(() => window.starmap.setView("map")); await isAt("#map");
   check(`${prefix}: back: going between views of the sky does not pile up steps`, await steps() === base, `${base} → ${await steps()}`);

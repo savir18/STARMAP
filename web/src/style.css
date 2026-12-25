@@ -1358,7 +1358,8 @@ body.red .hub { background: rgba(14, 0, 0, .985); }
 .hub ul.medals .medal { width: 64px; height: 64px; }
 .hub .badge-say { top: calc(-10px - var(--top) + var(--top)); margin: 0 0 6px; padding: 12px 0; min-height: 3.4em; background: #060d11; }
 .hub #account { max-width: 460px; }
-body.in-hub .locator, body.in-hub .details, body.in-hub .hint, body.in-hub .deep, body.in-hub .space-hud, body.in-hub #sky-pointer { visibility: hidden; }
+/* nothing of the view you came from shows through, or can be reached with the Tab key */
+body.in-hub :is(.locator, .details, .hint, .deep, .space-hud, #sky-pointer, #objects-view, .depthcard, .makercard) { visibility: hidden; }
 body.in-hub .rail [aria-selected="true"] { color: var(--muted); background: none; border-color: transparent; box-shadow: none; }
 #offlinepanel { width: 340px; max-height: min(84svh, 720px); overflow-y: auto; }
 #offlinepanel .intro-launch { width: 100%; margin-top: 8px; }
