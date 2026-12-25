@@ -183,7 +183,7 @@ export class Overlay {
     ctx.strokeStyle = this.colour("grid");
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.ellipse(cam.width / 2, cam.height / 2 + cam.mapOffsetY * k, 2 * Math.SQRT2 * k, Math.SQRT2 * k, 0, 0, 2 * Math.PI);
+    ctx.ellipse(cam.cx, cam.cy + cam.mapOffsetY * k, 2 * Math.SQRT2 * k, Math.SQRT2 * k, 0, 0, 2 * Math.PI);
     ctx.stroke();
   }
 

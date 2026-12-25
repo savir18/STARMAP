@@ -87,16 +87,16 @@
       <div class="lp-hero">
         <canvas class="lp-globe" aria-hidden="true"></canvas>
         <div class="lp-hero-text">
-          <p class="lp-kicker"><i></i> [ 00 ] · Star map · 7,296,421 stars measured by Gaia</p>
+          <p class="lp-kicker"><i></i> 7,296,421 real stars · Free · Nothing to install</p>
           <h1 id="intro-title" class="lp-h1"><span><span>The whole sky,</span></span><span><span>star by star.</span></span></h1>
         </div>
         <div class="lp-card">
-          <p>A star map of every star the Gaia space telescope has pinned down, placed where it really is. Find tonight's sky over you, fly between the stars in 3D, and see what's out there.</p>
+          <p>See tonight's sky over your own place, fly between the stars in 3D, and visit nebulae, black holes and satellites. Every star sits where ESA's Gaia space telescope measured it.</p>
           <button class="intro-launch" data-intro="launch">Launch star map <span aria-hidden="true">→</span></button>
           <div class="search lp-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="intro-search" type="search" placeholder="Search anything…" autocomplete="off" spellcheck="false" aria-label="Search everything" /><ul class="results" id="intro-results" role="listbox" hidden></ul></div>
           <div class="intro-more" role="group" aria-label="Or start with">
             <button data-intro="tonight">Tonight's sky</button><button data-intro="objects">Objects in 3D</button><button data-page="satellites">Satellites</button><button data-intro="vr">VR</button>
-            <button data-intro="game" data-arg="discover">Discover</button><button data-intro="game" data-arg="learn">Learn</button><button data-intro="game" data-arg="games">Games</button>
+            <button data-intro="game" data-arg="discover">Discover</button><button data-intro="game" data-arg="learn">Learn</button><button data-intro="game" data-arg="games">Games</button><button data-page="films">Films</button>
           </div>
           <button class="lp-install" id="lp-install" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg> Install the app</button>
           <a class="lp-scroll" href="#lp-idea">Read the idea <span aria-hidden="true">↓</span></a>
@@ -266,7 +266,7 @@
     <button data-toggle="showGrid" class="sky-only">Grid and celestial lines</button>
     <button data-toggle="galactic" class="frame-only">Galactic coordinates</button>
     <button data-toggle="red" class="phone-only">Red light (for observing)</button>
-    <button id="help-2" class="phone-only plain">Help and shortcuts</button>
+    <button id="help-2" class="phone-only plain">Help</button>
     <h3>Picture quality</h3>
     <button data-toggle="uhd">4K quality</button>
     <button id="sky-shot" class="plain">Save this view as a 4K picture</button>
@@ -539,6 +539,11 @@
     </div>
   </section>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <aside id="coach" class="coach" hidden aria-label="How to look around">
+    <p><b>Look around</b> <span class="for-touch">Drag to turn the sky and pinch to zoom. Tap a star, a planet or a nebula to meet it.</span><span class="for-keys">Drag to turn the sky and scroll to zoom. Click a star, a planet or a nebula to meet it.</span></p>
+    <div><button id="coach-tour" class="primary">Show me around</button><button id="coach-ok">Got it</button></div>
+  </aside>
 
   <section id="huntcard" class="card huntcard" hidden aria-live="polite">
     <div class="card-top"><span id="hunt-round"></span><span id="hunt-score"></span></div>

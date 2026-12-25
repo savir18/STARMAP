@@ -34,7 +34,7 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLSh
 }
 
 type Uniforms = Record<string, WebGLUniformLocation | null>;
-const PIXEL = ["u_minv", "u_mode", "u_k", "u_res", "u_dpr", "u_offY"];
+const PIXEL = ["u_minv", "u_mode", "u_k", "u_res", "u_dpr", "u_offY", "u_shift"];
 
 export class StarRenderer {
   readonly gl: WebGL2RenderingContext;
@@ -95,7 +95,7 @@ export class StarRenderer {
     this.gl = gl;
     const prog = link(gl, STAR_VS, STAR_FS);
     this.prog = prog;
-    for (const n of ["u_m", "u_mode", "u_k", "u_res", "u_offY", "u_years", "u_limit", "u_dpr", "u_zenith",
+    for (const n of ["u_m", "u_mode", "u_k", "u_res", "u_offY", "u_shift", "u_years", "u_limit", "u_dpr", "u_zenith",
       "u_clipHorizon", "u_dim", "u_red", "u_sizeScale", "u_air", "u_time"]) this.u[n] = gl.getUniformLocation(prog, n);
     this.sky = this.program(SKY_FS, ["u_dim", "u_red", "u_tex", "u_gaia", "u_colour", "u_close", "u_air", "u_zenith"]);
     this.air = this.program(AIR_FS, ["u_base", "u_air", "u_sun", "u_moon", "u_moonLit", "u_red"]);
@@ -164,6 +164,7 @@ export class StarRenderer {
     gl.uniform2f(p.u.u_res, cam.width, cam.height);
     gl.uniform1f(p.u.u_dpr, dpr);
     gl.uniform1f(p.u.u_offY, cam.mode === "map" ? cam.mapOffsetY : 0);
+    gl.uniform2f(p.u.u_shift, cam.cx - cam.width / 2, cam.height / 2 - cam.cy);
   }
   private surroundings(p: { u: Uniforms }, cam: Camera, o: DrawOptions): void {
     const gl = this.gl;
@@ -222,6 +223,7 @@ export class StarRenderer {
     gl.uniform1f(this.u.u_k, cam.scale());
     gl.uniform2f(this.u.u_res, cam.width, cam.height);
     gl.uniform1f(this.u.u_offY, cam.mode === "map" ? cam.mapOffsetY : 0);
+    gl.uniform2f(this.u.u_shift, cam.cx - cam.width / 2, cam.height / 2 - cam.cy);
     gl.uniform1f(this.u.u_years, o.years);
     gl.uniform1f(this.u.u_limit, o.limitMag);
     gl.uniform1f(this.u.u_dpr, dpr);

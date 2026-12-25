@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { checkPages } from "./page-checks.mjs";
 import { checkExtras } from "./extra-checks.mjs";
 import { checkTours } from "./tour-checks.mjs";
+import { checkFirst, checkNav } from "./nav-checks.mjs";
 
 const [url = "http://localhost:4173", out = "shots"] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
@@ -511,6 +512,7 @@ async function run(width, height, prefix) {
   await checkPages(page, { check, wait, out, prefix, url });
   await checkExtras(page, { check, wait, out, prefix });
   await checkTours(page, { check, wait, out, prefix });
+  await checkNav(page, { check, wait, out, prefix });
 
   // The map must survive heavy use. Browsers allow only so many 3D canvases and take away the oldest one's context
   // (the map's) when a page forgets to give its own back.

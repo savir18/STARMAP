@@ -253,7 +253,7 @@ export class Intro {
     const reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (reduce) { this.el.hidden = true; return; }
     this.el.classList.add("leaving");
-    setTimeout(() => { this.el.hidden = true; this.el.classList.remove("leaving"); }, 450);
+    setTimeout(() => { this.el.hidden = true; this.el.classList.remove("leaving"); }, 520);
     if (this.lastFocus instanceof HTMLElement && this.lastFocus !== document.body) this.lastFocus.focus({ preventScroll: true });
   }
 

@@ -7,6 +7,7 @@ export type ViewMode = "map" | "planetarium" | "horizon";
 export type Frame = "equatorial" | "galactic";
 export interface Observer { latDeg: number; lonDeg: number; date: Date }
 
+export interface Pad { l: number; r: number; t: number; b: number }
 const SQRT2 = Math.SQRT2;
 /** How Tonight opens: degrees across the shorter side of the screen, and how high it looks. */
 export const HORIZON_FOV = 92, HORIZON_ALT = 31;
@@ -27,6 +28,11 @@ export class Camera {
   perspective = false;
   /** Phone VR: turn of the view about its centre, degrees (head tilt). */
   roll = 0;
+
+  /** Pixels at each edge taken by panels and menus: the view sits in the middle of what is left. */
+  pad: Pad = { l: 0, r: 0, t: 0, b: 0 };
+  get cx(): number { return (this.width + this.pad.l - this.pad.r) / 2; }
+  get cy(): number { return (this.height + this.pad.t - this.pad.b) / 2; }
 
   constructor(public width: number, public height: number, public observer: Observer) {}
 
@@ -66,7 +72,7 @@ export class Camera {
   /** Pixels per projection unit. */
   scale(): number {
     if (this.mode === "map") {
-      return this.mapScale * 0.96 * Math.min(this.width / (4 * SQRT2), this.height / (2 * SQRT2));
+      return this.mapScale * 0.96 * Math.min((this.width - this.pad.l - this.pad.r) / (4 * SQRT2), (this.height - this.pad.t - this.pad.b) / (2 * SQRT2));
     }
     if (this.perspective) return (Math.min(this.width, this.height) / 2) / Math.tan((Math.min(this.fovDeg, 150) * DEG) / 2);
     return (Math.min(this.width, this.height) / 2) / Math.tan((this.fovDeg * DEG) / 4);
@@ -78,16 +84,16 @@ export class Camera {
       const lon = Math.atan2(w[1], w[0]) / DEG;
       const lat = Math.asin(Math.max(-1, Math.min(1, w[2]))) / DEG;
       const m = mollweide(lon, lat);
-      return { x: this.width / 2 - m.x * k, y: this.height / 2 - (m.y - this.mapOffsetY) * k };
+      return { x: this.cx - m.x * k, y: this.cy - (m.y - this.mapOffsetY) * k };
     }
     if (this.perspective) {
       if (w[2] < 0.05) return null;
-      return { x: this.width / 2 - (w[0] / w[2]) * k, y: this.height / 2 - (w[1] / w[2]) * k };
+      return { x: this.cx - (w[0] / w[2]) * k, y: this.cy - (w[1] / w[2]) * k };
     }
     if (1 + w[2] < 0.02) return null;
     const p = stereographic(w);
     if (!p) return null;
-    return { x: this.width / 2 - p.x * k, y: this.height / 2 - p.y * k };
+    return { x: this.cx - p.x * k, y: this.cy - p.y * k };
   }
 
   project(v: Vec3, m: Mat3 = this.matrix()): { x: number; y: number } | null {
@@ -96,17 +102,17 @@ export class Camera {
 
   unproject(px: number, py: number): Vec3 | null {
     const k = this.scale();
-    const x = (this.width / 2 - px) / k;
+    const x = (this.cx - px) / k;
     let w: Vec3;
     if (this.mode === "map") {
-      const inv = mollweideInverse(x, (this.height / 2 - py) / k + this.mapOffsetY);
+      const inv = mollweideInverse(x, (this.cy - py) / k + this.mapOffsetY);
       if (!inv) return null;
       w = radecToVec(inv.lon, inv.lat);
     } else if (this.perspective) {
-      const y = (this.height / 2 - py) / k, n = Math.hypot(x, y, 1);
+      const y = (this.cy - py) / k, n = Math.hypot(x, y, 1);
       w = [x / n, y / n, 1 / n];
     } else {
-      w = stereographicInverse(x, (this.height / 2 - py) / k);
+      w = stereographicInverse(x, (this.cy - py) / k);
     }
     return mat3MulVec(mat3Transpose(this.matrix()), w);
   }

@@ -36,31 +36,36 @@ export function detailsHtml(i: number, cat: Catalog, names: NameEntry[], extra: 
   const rgb = `#${cat.rgb[i].toString(16).padStart(6, "0")}`;
   const teff = colourOk ? temperatureFromBpRp(cat.bpRp[i]) : null;
   const pm = Math.hypot(cat.pmra[i], cat.pmdec[i]);
-  const rows: [string, string][] = [];
+  const rows: [string, string][] = [], more: [string, string][] = []; // what anyone would ask first; the measurements behind it below
+  rows.push(["Distance", formatDistance(cat.plx[i], cat.plxOverErr[i], fromHip || preview)]);
   const magLabel = preview ? "Magnitude (V)" : fromHip ? "Magnitude (G, from Hipparcos)" : "Magnitude (G)";
   rows.push([magLabel, cat.g[i].toFixed(2)]);
   rows.push(["Colour", colourOk
-    ? `<span class="swatch" style="background:${rgb}"></span>BP−RP ${cat.bpRp[i].toFixed(2)}${teff ? ` · about ${Math.round(teff / 50) * 50} K` : ""}`
+    ? `<span class="swatch" style="background:${rgb}"></span>${teff ? `about ${(Math.round(teff / 50) * 50).toLocaleString("en")} K · ` : ""}BP−RP ${cat.bpRp[i].toFixed(2)}`
     : "unreliable"]);
-  rows.push(["Distance", formatDistance(cat.plx[i], cat.plxOverErr[i], fromHip || preview)]);
   if (extra.altAz) {
     rows.push(["Altitude", `${extra.altAz.alt.toFixed(1)}°${extra.altAz.alt < 0 ? " (below the horizon)" : ""}`]);
     rows.push(["Azimuth", `${extra.altAz.az.toFixed(1)}° (${compass(extra.altAz.az)})`]);
   }
-  rows.push([`RA (${extra.epochLabel})`, formatRa(extra.ra)]);
-  rows.push([`Dec (${extra.epochLabel})`, formatDec(extra.dec)]);
-  rows.push(["Proper motion", Number.isFinite(pm) ? `${pm.toFixed(1)} mas/yr` : "unknown"]);
-  rows.push(["Radial velocity", Number.isFinite(cat.rv[i]) ? `${cat.rv[i].toFixed(1)} km/s ${cat.rv[i] < 0 ? "(approaching)" : "(receding)"}` : "unknown"]);
   if (extra.gaia) rows.push(...gaiaRows(extra.gaia));
-  if (cat.hip[i] > 0) rows.push(["Hipparcos", `HIP ${cat.hip[i]}`]);
-  if (cat.ids[i] > 0n) rows.push([releaseName(cat.release), cat.ids[i].toString()]);
+  more.push([`RA (${extra.epochLabel})`, formatRa(extra.ra)]);
+  more.push([`Dec (${extra.epochLabel})`, formatDec(extra.dec)]);
+  more.push(["Proper motion", Number.isFinite(pm) ? `${pm.toFixed(1)} mas/yr` : "unknown"]);
+  more.push(["Radial velocity", Number.isFinite(cat.rv[i]) ? `${cat.rv[i].toFixed(1)} km/s ${cat.rv[i] < 0 ? "(approaching)" : "(receding)"}` : "unknown"]);
+  if (cat.hip[i] > 0) more.push(["Hipparcos", `HIP ${cat.hip[i]}`]);
+  if (cat.ids[i] > 0n) more.push([releaseName(cat.release), cat.ids[i].toString()]);
 
   const trusted = cat.plx[i] > 0 && (fromHip || preview || cat.plxOverErr[i] > 10);
   const light = trusted ? lightTravel((1000 / cat.plx[i]) * 3.26156, extra.nowYear ?? new Date().getFullYear()) : null;
   const link = `${light ? `<p class="light">✦ ${esc(light.text)}</p>` : ""}${trusted && colourOk ? hrHtml() : ""}`;
   const sub = [entry?.bayer, entry?.name && name !== entry.name ? entry.name : ""].filter(Boolean).join(" · ");
   return `<h2>${esc(name)}</h2><div class="sub">${esc(sub || (preview ? "Preview data" : releaseName(cat.release)))}</div>
-${dlHtml(rows)}${link}`;
+<p class="eye">${seenWith(cat.g[i])}</p>
+${dlHtml(rows)}<details class="more"><summary>All measurements</summary>${dlHtml(more)}</details>${link}`;
+}
+/** What it takes to see something this bright, in plain words. */
+export function seenWith(mag: number): string {
+  return mag < 1.6 ? "One of the brightest stars in the sky" : mag < 3.6 ? "Bright enough to see from a town" : mag < 6.1 ? "Visible to the eye from a dark place" : mag < 9.6 ? "Too faint for the eye: try binoculars" : "Too faint for the eye: it takes a telescope";
 }
 
 function compass(az: number): string {
@@ -170,11 +175,16 @@ export function helpHtml(): string {
     ["r", "Red light"], ["l", "Layers"], ["t", "Time travel"], ["Space", "Play or pause time travel"], ["+ −", "Zoom"],
     ["Arrow keys", "Move around"], ["w s", "3D: travel forwards or back"], ["Double-click", "3D: fly to a star"], ["Esc", "Close details"], ["?", "This help"],
   ];
+  const touch: [string, string][] = [
+    ["Drag", "Look around"], ["Pinch", "Zoom in and out"], ["Tap", "Meet a star, a planet or a nebula"], ["Search", "Find anything by name, on the sky or on the site"],
+    ["Sky", "The map, the planetarium, tonight's sky and 3D"], ["Discover", "Satellites, planets, films, the calendar and more"], ["Learn", "Guided tours and short lessons"], ["Back", "Goes up one step"],
+  ];
   return `<h2>Using Starloom</h2><div class="sub">Drag to move, scroll or pinch to zoom, tap a star for details.</div>
-<dl>${keys.map(([k, v]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(v)}</dd>`).join("")}</dl>
+<dl class="for-touch">${touch.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+<dl class="for-keys">${keys.map(([k, v]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(v)}</dd>`).join("")}</dl>
 <div class="links">Lost? The box in the bottom corner shows where you are looking on the whole sky (or, in 3D, where you are around the Sun). Click it to go somewhere; ⌂ resets the view.</div>
 <div class="links">Share a view by adding <code>#map</code>, <code>#planetarium</code>, <code>#tonight</code>, <code>#3d</code> or <code>#objects</code> to the address.
-Once loaded, Starloom also works offline, for dark sites with no signal (not inside the Claude preview).</div>
+Once loaded, Starloom also works offline, for dark sites with no signal.</div>
 <h3 class="tonight-h">Credits</h3>
 <div class="links credits">Star data: ESA/Gaia/DPAC (Gaia DR4), with the brightest stars from ESA's Hipparcos mission. Constellation lines and Messier objects: d3-celestial by Olaf Frohn (BSD 3-Clause). Planet positions: astronomy-engine (MIT). Star summaries and photos: Wikipedia (CC BY-SA). 3D models of nebulae, galaxies and the Milky Way are illustrations.</div>`;
 }
