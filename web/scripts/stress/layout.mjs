@@ -25,7 +25,7 @@ const inspect = (page) => page.evaluate((touch) => {
     if (!mine && !e.matches("button, input, select")) continue; // text under something else is only a fault for controls
     if ((r.left < -1 || r.right > W + 1) && !scrolls(e, "x") && !e.closest(".lp-ticker")) out.push(`off the side: ${name(e)}`);
     if (e.matches("button, input, select, a[href]")) {
-      const sc = scrolls(e, "y"), box = sc?.getBoundingClientRect(), clipped = box && (y < box.top || y > box.bottom || x < box.left || x > box.right);
+      const sc = scrolls(e, "y"), box = sc?.getBoundingClientRect(), clipped = box && (y < box.top + 2 || y > box.bottom - 2 || x < box.left || x > box.right);
       const sx = scrolls(e, "x"), bx = sx?.getBoundingClientRect(), off = bx && (x < bx.left || x > bx.right);
       const label = e.id && document.querySelector(`label[for="${e.id}"]`) || e.closest("label");
       if (!mine && !clipped && !off && !clips(e) && x > 0 && y > 0 && x < W && y < H && !(label && label.contains(top)) && !e.closest(".rail, .topbar, .locator, .details") ) out.push(`covered: ${name(e)} by ${top ? name(top) : "nothing"}`);

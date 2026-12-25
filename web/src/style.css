@@ -682,10 +682,8 @@ body.intro-open .pointer-readout { display: none; }
 .lp-diagram .d-star { fill: var(--gold); }
 .lp-diagram text { font: 400 12px var(--mono); fill: var(--dim); letter-spacing: .06em; }
 .lp-feats { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
-.lp-feats button { width: 100%; display: grid; grid-template-columns: 4ch minmax(160px, 1.1fr) 2fr 2ch; gap: 20px; align-items: baseline; padding: 22px 0; border: 0; border-bottom: 1px solid var(--hair); background: none; color: var(--ink); text-align: left; font: inherit; position: relative; }
-.lp-feats button::before, .lp-col li button::before { content: ""; position: absolute; z-index: -1; inset: 0 -14px; border-radius: 4px; background: rgba(63, 208, 224, .07); opacity: 0; transition: opacity .2s ease; }
-:is(.lp-feats, .lp-col li) button:is(:hover, :focus-visible)::before { opacity: 1; }
-.lp-feats, .lp-col ul { isolation: isolate; }
+.lp-feats button { width: 100%; display: grid; grid-template-columns: 4ch minmax(160px, 1.1fr) 2fr 2ch; gap: 20px; align-items: baseline; padding: 22px 0; border: 0; border-bottom: 1px solid var(--hair); background: none; color: var(--ink); text-align: left; font: inherit; transition: background .2s ease, box-shadow .2s ease; }
+:is(.lp-feats, .lp-col li) button:is(:hover, :focus-visible) { background: rgba(63, 208, 224, .07); box-shadow: 14px 0 rgba(63, 208, 224, .07), -14px 0 rgba(63, 208, 224, .07); }
 .lp-feats .lp-n { font: 400 .74rem var(--mono); color: var(--dim); }
 .lp-feats b { font: 500 clamp(1.05rem, 1.86vw, 1.43rem)/1.1 var(--cond); text-transform: uppercase; }
 .lp-feats .lp-d { color: var(--dim); line-height: 1.55; }
@@ -1378,7 +1376,7 @@ body.touring .hub, body.intro-open .hub { display: none; }
   .rail { flex-wrap: wrap; row-gap: 5px; overflow: visible; }
   .rail .views { order: 1; flex: 5 1 0; }
   .rail .tools { order: 2; flex: 2 1 0; }
-  .rail .views button, .rail .tools button { min-width: 0; padding: 5px 0 4px; gap: 2px; font-size: .69rem; letter-spacing: -.025em; }
+  .rail .views button, .rail .tools button { min-width: 28px; padding: 5px 0 4px; gap: 2px; font-size: .69rem; letter-spacing: -.025em; }
   .rail button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .rail .tools button span { display: block; }
   body.in-hub .rail { background: #070f14; }
@@ -1519,3 +1517,7 @@ body:is(.touring, .in-vr, .pointing, .in-scale, .in-holo, .hunting, .quizzing) .
 @media (max-width: 1024px) { :is(.lp-h2, .hub-head h2, .pg-head h2, .page-wait h2, .wo-title h3, .by b, .cine-name, .holo h2) { font-weight: 400; } }
 #layers { width: 332px; } #layers > button[data-toggle] { font-size: .88rem; }
 @media (max-width: 380px) { .lp .intro-more button { font-size: .7rem; letter-spacing: .03em; } }
+/* a long translation may take two lines rather than spill over */
+html:not([lang="en"]) .lp .intro-more button { white-space: normal; line-height: 1.2; letter-spacing: .02em; }
+/* on a phone a panel covers most of the sky: nothing shows through behind its words */
+@media (max-width: 720px) { body:not(.red) .pop { background: rgba(7, 15, 20, .985); } }
