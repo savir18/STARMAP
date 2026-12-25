@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { emblemSvg } from "../src/account/profile";
 import { policy } from "../scripts/security-policy";
 
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
@@ -19,6 +20,9 @@ describe("the site's code", () => {
       expect(readFileSync(f, "utf8"), f.pathname).not.toMatch(/<[a-z][^>]*\son[a-z]+=["']/);
     }
   });
+});
+describe("emblems", () => {
+  it("take only names from their own lists", () => { for (const bad of ['"><img src=x onerror=1>', "constructor", "__proto__"]) { const s = emblemSvg(bad, bad); expect(s).toContain('data-look="star-teal"'); expect(s).not.toContain("<img"); } });
 });
 describe("the builds on GitHub", () => {
   const files = readdirSync(new URL("../../.github/workflows/", import.meta.url));

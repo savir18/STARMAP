@@ -2701,8 +2701,8 @@ pops.push([playBtn, playPanel]);
 // The tabs beside the sky. A second tap on the open one, the Sky tab or Escape goes back to the map.
 let hubTab: HubTab = "games";
 const HUB_TITLES: Record<HubTab, string> = { discover: "Discover", learn: "Learn", games: "Games", badges: "Badges" };
-const hubTop: Partial<Record<HubTab, number>> = {}; // how far down each tab was, for coming back to it
-playPanel.addEventListener("scroll", () => { if (!playPanel.hidden) hubTop[hubTab] = playPanel.scrollTop; }, { passive: true });
+const hubTop = new Map<HubTab, number>(); // how far down each tab was, for coming back to it
+playPanel.addEventListener("scroll", () => { if (!playPanel.hidden) hubTop.set(hubTab, playPanel.scrollTop); }, { passive: true });
 function openHub(tab: HubTab, back = false): void {
   const was = playPanel.hidden ? null : hubTab;
   if (quiz) endQuiz();
@@ -2717,7 +2717,7 @@ function openHub(tab: HubTab, back = false): void {
     const x = was ? 26 * Math.sign(HUB_TABS.indexOf(tab) - HUB_TABS.indexOf(was)) : 0;
     for (const el of playPanel.children) el.animate([{ opacity: 0, transform: x ? `translateX(${x}px)` : "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.23, 1, .32, 1)" });
   }
-  playPanel.scrollTop = back ? hubTop[tab] ?? 0 : 0;
+  playPanel.scrollTop = back ? hubTop.get(tab) ?? 0 : 0;
   playPanel.tabIndex = -1; playPanel.focus({ preventScroll: true }); // the next Tab goes into the page, not along the bar
 }
 /** Keeps the tab buttons, the page's class and the address in step with whether the page is open. */

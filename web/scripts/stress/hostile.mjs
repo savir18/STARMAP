@@ -25,8 +25,8 @@ const watch = () => {
 const page = await open(browser, { viewport: DESKTOP, at: `/?mine=${encodeURIComponent(BAD)}#map`, storage: stored, before: watch, intercept: async (r) => {
   const u = r.url(), json = (o) => r.respond({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(o) });
   if (FEEDS.test(u)) return json(spoil(await (await fetch(u)).json()));
-  if (/wikipedia\.org/.test(u)) return json(wiki);
-  if (/api\.github\.com/.test(u)) return json({ stargazers_count: BAD, name: BAD });
+  if (new URL(u).hostname === "en.wikipedia.org") return json(wiki);
+  if (new URL(u).hostname === "api.github.com") return json({ stargazers_count: BAD, name: BAD });
   return r.continue();
 } });
 const seen = [], look = async (where) => { await wait(500); const got = await page.evaluate(() => { const a = window.__pwn.splice(0); if (document.querySelector("x-pwn")) a.push("in the page"); if (window.__owned) a.push("IT RAN"); return a; }); if (got.length) seen.push(`${where}: ${got[0]}`); check(where, !got.length, got[0]); };

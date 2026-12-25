@@ -15,7 +15,7 @@ export async function checkNav(page, { check, wait, out, prefix }) {
   const down = await page.evaluate(() => document.querySelector("#playpanel").scrollTop);
   await click('#playpanel [data-game="satellites"]'); await isAt("#satellites"); await until(() => !!document.querySelector("#page .pg-head"));
   check(`${prefix}: back: each level is a step, with its own name on the browser's tab`, await steps() === base + 2 && await page.evaluate(() => /^Satellites · /.test(document.title)), `${await steps() - base} steps, ${await page.title()}`);
-  const one = await back("#discover"); await wait(350);
+  const one = await back("#discover"); await wait(350); await page.waitForFunction((d) => Math.abs(document.querySelector("#playpanel").scrollTop - d) < 3, { timeout: 5000 }, down).catch(() => {}); // a slow machine opens it a little later
   check(`${prefix}: back: from a page to the tab it was opened on, where you left it`, one && !(await hidden("#playpanel")) && await hidden("#page") && Math.abs(await page.evaluate(() => document.querySelector("#playpanel").scrollTop) - down) < 3, `${down} px down`);
   await click('#playpanel [data-game="calendar"]'); await until(() => !document.querySelector("#calpanel").hidden); await page.evaluate(() => history.back());
   check(`${prefix}: back: closes a panel and returns to its tab`, await until(() => document.querySelector("#calpanel").hidden && !document.querySelector("#playpanel").hidden) && await at() === "#discover");

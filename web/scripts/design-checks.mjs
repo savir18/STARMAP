@@ -88,7 +88,7 @@ for (const [size, w, h] of [["phone", 390, 844], ["small phone", 360, 640], ["de
 await browser.close();
 
 // what can be read straight from the stylesheets
-const css = (dir) => readdirSync(new URL(dir, import.meta.url), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? css(`${dir}${f.name}/`) : f.name.endsWith(".css") ? [[`${dir}${f.name}`.replace("../", ""), readFileSync(new URL(dir + f.name, import.meta.url), "utf8")]] : []));
+const css = (dir) => readdirSync(new URL(dir, import.meta.url), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? css(`${dir}${f.name}/`) : f.name.endsWith(".css") ? [[`${dir}${f.name}`.replace(/^(\.\.\/)+/, ""), readFileSync(new URL(dir + f.name, import.meta.url), "utf8")]] : []));
 const hue = (r, g, b) => { const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m; return d === 0 ? null : (60 * (M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4)); };
 for (const [file, text] of css("../src/")) text.split("\n").forEach((line, i) => {
   const at = `${file}:${i + 1}`;
