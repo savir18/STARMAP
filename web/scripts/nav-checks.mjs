@@ -55,6 +55,7 @@ export async function checkFirst(page, { check, wait, out, prefix, url }) {
   const title = await page.evaluate(() => { const r = document.querySelector(".intro-launch").getBoundingClientRect(); return { seen: r.bottom <= innerHeight, hash: location.hash, coach: document.querySelector("#coach").hidden }; });
   check(`${prefix}: first visit: the way in is on the first screen`, title.seen && title.hash === "" && title.coach, JSON.stringify(title));
   await page.evaluate(() => document.querySelector(".intro-launch").click()); await wait(1400);
+  await page.waitForFunction(() => { const e = document.querySelector("#coach"), r = e.getBoundingClientRect(), rail = document.querySelector(".rail").getBoundingClientRect(); return !e.hidden && (r.bottom <= rail.top || r.left >= rail.right); }, { timeout: 5000 }).catch(() => {});
   const c = await page.evaluate(() => { const e = document.querySelector("#coach"), r = e.getBoundingClientRect(), rail = document.querySelector(".rail").getBoundingClientRect(); return { on: !e.hidden, in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, clear: r.bottom <= rail.top || r.left >= rail.right }; });
   check(`${prefix}: first visit: says how to look around`, c.on && c.in && c.clear, JSON.stringify(c)); await page.screenshot({ path: `${out}/${prefix}-61-first.png` });
   await page.evaluate(() => document.querySelector("#coach-ok").click()); await wait(300); await page.evaluate(() => { document.querySelector('[data-hub="learn"]').click(); document.querySelector("#hub-close").click(); }); await wait(400);

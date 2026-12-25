@@ -2703,6 +2703,7 @@ let hubTab: HubTab = "games";
 const HUB_TITLES: Record<HubTab, string> = { discover: "Discover", learn: "Learn", games: "Games", badges: "Badges" };
 const hubTop = new Map<HubTab, number>(); // how far down each tab was, for coming back to it
 playPanel.addEventListener("scroll", () => { if (!playPanel.hidden) hubTop.set(hubTab, playPanel.scrollTop); }, { passive: true });
+playPanel.addEventListener("click", () => hubTop.set(hubTab, playPanel.scrollTop), true); // a scroll is only reported with the next picture; a tap can come sooner
 function openHub(tab: HubTab, back = false): void {
   const was = playPanel.hidden ? null : hubTab;
   if (quiz) endQuiz();

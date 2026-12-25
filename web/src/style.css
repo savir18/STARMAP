@@ -1553,3 +1553,5 @@ html:not([lang="en"]) .lp .intro-more button { white-space: normal; line-height:
 /* painted clouds behind the tabs, and grain over dark fades */
 .hub { background-image: var(--grain, none), var(--cloud, none), radial-gradient(1200px 700px at 78% -10%, rgba(24, 54, 74, .4) 0%, rgba(24, 54, 74, .3) 25%, rgba(24, 54, 74, .2) 37%, rgba(24, 54, 74, .1) 49%, rgba(24, 54, 74, .03) 62%, rgba(24, 54, 74, 0) 74%); background-size: 128px 128px, cover, auto; background-repeat: repeat, no-repeat, no-repeat; background-attachment: scroll; }
 body.red .hub { background-image: none; }
+/* a tab sliding in never makes the page wider */
+.hub { overflow-x: hidden; }
