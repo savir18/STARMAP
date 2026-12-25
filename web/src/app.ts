@@ -2722,9 +2722,10 @@ function openHub(tab: HubTab, back = false): void {
   playPanel.tabIndex = -1; playPanel.focus({ preventScroll: true }); // the next Tab goes into the page, not along the bar
 }
 /** Keeps the tab buttons, the page's class and the address in step with whether the page is open. */
+let hubShown = false;
 function syncHub(): void {
   const open = !playPanel.hidden;
-  document.body.classList.toggle("in-hub", open);
+  if (document.body.classList.toggle("in-hub", open) !== hubShown) gallery.rest(hubShown = open);
   document.querySelectorAll<HTMLElement>(".rail [data-hub]").forEach((b) => { const on = open && b.dataset.hub === hubTab; b.setAttribute("aria-expanded", String(on)); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   $<HTMLElement>("#sky-btn").toggleAttribute("aria-current", !open);
 }
@@ -3438,6 +3439,7 @@ function startQuiz(game: QuizGame, check?: Check, title?: string): void {
   tours.stop();
   const qs = makeQuestions(game, check);
   if (!qs.length) return;
+  if (settings.view === "objects") setView("planetarium"); // questions are asked over the sky, not over a wall of pictures
   quiz = { game, run: new QuizRun(qs), streak: 0, namesWere: settings.showNames, title: title ?? GAME_TITLE[game] };
   document.body.classList.add("quizzing");
   showQuestion();

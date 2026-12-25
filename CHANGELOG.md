@@ -2,6 +2,11 @@
 
 ## December 2026
 
+### Tabs open on top of Objects (#27)
+- Fixed: Discover, Learn, Games and Badges opened behind the Objects page, and partly behind the constellation-in-depth and constellation-maker cards
+- The daily challenge and Higher or lower start over the sky when you come from Objects
+- A 3D object under an open tab is no longer drawn, which saves battery
+
 ### Easier to use, smoother, and a new typeface (#26)
 - **Back goes up one level**, everywhere: from a tool to its page, from a page to the tab, from there to the sky, and only then out. The phone's back button, Escape and the crosses agree
 - **Smooth changes**: the last view melts into the next, tabs slide the way you are going, panels grow out of the button that opened them, and pages open with their title at once
