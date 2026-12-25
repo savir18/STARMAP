@@ -12,6 +12,9 @@ When on, people can sign in with Google to create a profile, and to keep badges,
 4. **Firestore Database**: create a database in production mode, then paste [`firestore.rules`](../firestore.rules) into the Rules tab and publish.
 5. **Project settings → Your apps → Web**: register an app and copy `apiKey`, `authDomain`, `projectId` and `appId` into `web/src/account/config.ts`.
 
+6. **Lock the key to the site**: in Google Cloud Console → APIs & Services → Credentials, open the browser key, set **Websites** to `https://savir18.github.io/*` and your project's `https://<project>.firebaseapp.com/*`, and limit it to the Identity Toolkit, Token Service and Cloud Firestore APIs.
+7. **App Check** (optional): makes it harder for anything but the site to use your database.
+
 These four values are not secrets; every visitor's browser sees them. The rules in step 4 are what keep each person's data private, so don't skip them.
 
 Then test for real: sign in, create a profile, earn a badge, sign in on a second device, and delete the account.

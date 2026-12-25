@@ -1,0 +1,30 @@
+# GitHub's own code scanner looks for security mistakes in the site, the pipeline and these workflows.
+# What it finds is under the repo's Security tab.
+name: Code scanning
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 4 * * 3"
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python, actions]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended
+      - uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3

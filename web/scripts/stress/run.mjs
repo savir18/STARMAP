@@ -1,7 +1,7 @@
 // Runs the stress tests one after another and sums them up:  npm run stress [-- monkey soak …]
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-const ALL = { inputs: [], storage: [], network: [], access: [], soak: ["6"], layout: [], monkey: ["180"] };
+const ALL = { inputs: [], storage: [], network: [], access: [], hostile: [], soak: ["6"], layout: [], monkey: ["180"] };
 const want = process.argv.slice(2), names = want.length ? want : Object.keys(ALL), rows = [];
 for (const n of names) {
   if (!ALL[n]) { console.error(`There is no test called ${n}. Choose from: ${Object.keys(ALL).join(", ")}`); process.exit(2); }

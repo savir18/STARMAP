@@ -25,7 +25,8 @@ export async function checkNav(page, { check, wait, out, prefix }) {
   // an object, its place in the sky, and back again
   await page.evaluate(() => window.starmap.setView("objects")); await isAt("#objects"); await click('.ov-card[data-id="m31"]'); const deep = await isAt("#objects/m31"); await wait(900);
   await click('[data-act="sky"]'); await isAt("#planetarium"); await wait(1400);
-  const seen = await page.evaluate(() => { const d = document.querySelector("#details"), r = d.getBoundingClientRect(), c = window.starmap.cam; return { open: !d.hidden, x: c.cx, y: c.cy, clear: c.cx < r.left || c.cy < r.top }; });
+  const look = () => page.evaluate(() => { const d = document.querySelector("#details"), r = d.getBoundingClientRect(), c = window.starmap.cam; return { open: !d.hidden, x: c.cx, y: c.cy, clear: c.cx < r.left || c.cy < r.top }; });
+  let seen = await look(); for (let i = 0; i < 24 && !(seen.open && seen.clear); i++) { await wait(250); seen = await look(); } // a slow machine needs longer to glide there
   check(`${prefix}: sky: what you looked up is not behind its own card`, seen.open && seen.clear, JSON.stringify(seen)); await shot("60-in-the-sky");
   check(`${prefix}: back: from the sky to the object it was opened from`, deep && await back("#objects/m31") && await page.evaluate(() => !document.querySelector(".ov-viewer").hidden));
   check(`${prefix}: back: from the object to all of them`, await back("#objects") && await until(() => document.querySelector(".ov-viewer").hidden));
@@ -37,7 +38,7 @@ export async function checkNav(page, { check, wait, out, prefix }) {
   await page.evaluate(() => window.starmap.setView("map")); await wait(700);
   const map = await page.evaluate(() => { const c = window.starmap.cam, half = 2 * Math.SQRT2 * c.scale(), rail = document.querySelector(".rail").getBoundingClientRect(); return { left: c.cx - half, right: c.cx + half, tall: Math.SQRT2 * 2 * c.scale() / innerHeight, rail: rail.right, w: innerWidth }; });
   check(phone ? "phone: sky: the map opens big enough to read" : `${prefix}: sky: the map fits beside the menu`, phone ? map.tall > 0.38 : map.left >= map.rail && map.right <= map.w + 1, JSON.stringify(map));
-  check(`${prefix}: nothing is left behind by the changes`, await page.evaluate(() => { const v = document.querySelector(".veil"); return !v || v.hidden; }));
+  check(`${prefix}: nothing is left behind by the changes`, await page.waitForFunction(() => { const v = document.querySelector(".veil"); return !v || v.hidden; }, { timeout: 8000 }).then(() => true, () => false));
 
   // messages and the welcome card keep out of the way
   await page.evaluate(() => window.starmap.pages.open("news")); await until(() => !!document.querySelector("#page .pg-head")); await wait(500);

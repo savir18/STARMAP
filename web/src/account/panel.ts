@@ -25,7 +25,7 @@ const SIGNED = "starmap.signedIn";
 
 export interface Account { refresh: () => void }
 export function setupAccount(d: PanelDeps): Account | null {
-  if (!FIREBASE) return null;
+  if (!FIREBASE || window.top !== window.self) return null; // and none inside another site's frame, where it could be laid under a decoy
   const cfg = FIREBASE, $ = (s: string) => document.querySelector<HTMLElement>(s)!;
   const row = $("#account"), lp = $("#lp-account"), body = $("#profile-body");
   let acc: AccountHandle | null = null, who: Who | null = null, busy = false, asking = false, msg = "";
@@ -140,8 +140,8 @@ ${con ? `<button class="tour-item" data-acc="con"><b>Favourite: <span>${esc(con.
     acc?.sync().catch(() => { msg = "Saved on this device. It will reach your account when you're back online."; render(); });
   });
 
-  row.hidden = lp.hidden = false; render();
   $("#lp-privacy").textContent = "No analytics and no ads. Signing in is optional; it saves your Google name, email and picture link, your profile, your badges and your constellations.";
+  row.hidden = lp.hidden = false; render();
   try { if (localStorage.getItem(SIGNED)) void load().catch(() => { /* offline: progress stays here */ }); } catch { /* private mode */ }
   // save when the page is put away, and now and then while it is open
   const save = () => { void acc?.sync().catch(() => { /* tried again later */ }); };

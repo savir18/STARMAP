@@ -24,6 +24,24 @@ All three are free fonts (SIL Open Font License) and are served from the site it
 
 Every dark shade and every grey has the same blue-green hue (about 204°). Red-light mode swaps the tokens.
 
+## Effects
+
+All are in `web/src/fx`. They stop when out of sight, and people who ask for less motion get none.
+
+| Effect | Where |
+| --- | --- |
+| Domain warping | The clouds behind the title page, and behind the tabs |
+| God rays | Light that streams out from behind the title page's globe |
+| Curl noise | The dust that drifts round it |
+| ASCII preloader | The start-up screen: the globe in letters fills in as the stars load |
+| Letter parallax | The headline and the closing word follow the mouse, near letters more than far ones |
+| Magnetic buttons | Launch and Star lean towards the mouse, by 6 pixels at most |
+| Spotlight hover | A light follows the mouse over cards and rows |
+| Holo foil | Badges you have earned |
+| Canvas textures | Clouds and grain behind the tabs, painted once by the page |
+
+A device that cannot draw the title page's backdrop 24 times a second gets one still picture of it.
+
 ## Rules
 
 | # | Rule | How it is kept |

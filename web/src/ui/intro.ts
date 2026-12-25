@@ -1,5 +1,9 @@
 /** The title screen shown before the map. */
 import { pixelRatio } from "../render/quality";
+import { asciiGlobe } from "../fx/ascii";
+import { Backdrop } from "../fx/backdrop";
+import { splitLetters } from "../fx/pointer";
+import { globeDots } from "./globe";
 
 const SKIP_KEY = "starmap.skipIntro";
 
@@ -27,30 +31,6 @@ export const thousands = (n: number): string => Math.round(n).toLocaleString("en
 
 export type IntroAction = "launch" | "map" | "objects" | "tour" | "hunt" | "vr" | "game" | "tonight" | "space" | "time" | "find";
 
-/** One dot of the halftone sky globe: screen offset from the centre (in radii), size and brightness (0..1). */
-export interface GlobeDot { x: number; y: number; v: number }
-
-/**
- * A halftone celestial sphere seen from outside: a grid of dots whose size follows the Milky Way's
- * brightness, shaded towards the limb. `spin` turns the sphere (radians).
- */
-export function globeDots(n: number, spin: number): GlobeDot[] {
-  const dots: GlobeDot[] = [];
-  const tilt = 0.3, roll = -0.5, cr = Math.cos(roll), sr = Math.sin(roll), ct = Math.cos(tilt), st = Math.sin(tilt);
-  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
-    const x = i / n, y = j / n, r2 = x * x + y * y;
-    if (r2 > 1) continue;
-    const z = Math.sqrt(1 - r2);
-    const nx = x * cr - y * sr, ny = -(x * sr + y * cr);
-    const y1 = ny * ct - z * st, z1 = ny * st + z * ct;
-    const lat = Math.asin(Math.max(-1, Math.min(1, y1))), lon = Math.atan2(nx, z1) + spin;
-    const band = Math.exp(-((lat / 0.22) ** 2)) * (0.55 + 0.45 * Math.cos(lon));
-    const grain = 0.5 + 0.5 * Math.sin(lon * 9.1 + lat * 13.7) * Math.cos(lon * 4.3 - lat * 7.9);
-    dots.push({ x, y, v: Math.min(1, band * (0.75 + 0.5 * grain) + 0.16) * (0.35 + 0.65 * z) });
-  }
-  return dots;
-}
-
 const HIDDEN_KEY = "starmap.hiddenStars";
 
 export interface IntroInfo { place: string; lst: string; tonight: string }
@@ -62,6 +42,8 @@ export class Intro {
   private globeRaf = 0;
   private globeLast = 0;
   private spin = 0;
+  private backdrop: Backdrop | null = null;
+  private asciiRaf = 0;
   private infoTimer = 0;
   private info: (() => IntroInfo) | null = null;
   private observer: IntersectionObserver | null = null;
@@ -111,6 +93,7 @@ export class Intro {
     document.body.classList.add("intro-open");
     requestAnimationFrame(() => this.launchBtn.focus({ preventScroll: true }));
     this.startGlobe();
+    if (this.isBooted) this.dress(); else this.startAscii();
     this.watchReveals();
     requestAnimationFrame(() => this.fitWord());
     this.tickInfo();
@@ -157,9 +140,39 @@ export class Intro {
     requestAnimationFrame(step);
   }
 
+  /** The start-up screen's globe, written in letters: it fills in as each step finishes. */
+  private startAscii(): void {
+    const pre = this.el.querySelector<HTMLElement>(".lp-ascii");
+    if (!pre || this.asciiRaf) return;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, steps = [...this.el.querySelectorAll("[data-step]")], cols = innerWidth < 700 ? 44 : 64;
+    let done = 0, last = 0;
+    const draw = (t: number) => {
+      this.asciiRaf = 0;
+      if (this.isBooted && done > 0.99 || this.el.hidden) return;
+      if (t - last > 32) {
+        last = t;
+        const want = this.isBooted ? 1 : 0.12 + 0.88 * steps.filter((x) => x.classList.contains("ok")).length / steps.length;
+        done += (want - done) * (reduce ? 1 : 0.14);
+        pre.textContent = asciiGlobe(cols, reduce ? 0 : t * 0.0004, done);
+      }
+      if (!reduce || done < 0.99) this.asciiRaf = requestAnimationFrame(draw);
+    };
+    this.asciiRaf = requestAnimationFrame(draw);
+  }
+
+  /** What moves behind and in the title page: clouds, light and dust, and letters that answer the mouse. */
+  private dress(): void {
+    const hero = this.el.querySelector<HTMLElement>(".lp-hero");
+    if (hero && this.globe) { this.backdrop ??= new Backdrop(hero, this.globe); this.backdrop.start(() => this.open); }
+    const h1 = this.el.querySelector<HTMLElement>(".lp-h1");
+    if (h1 && !h1.ariaLabel) h1.ariaLabel = [...h1.children].map((x) => x.textContent!.trim()).join(" ");
+    this.el.querySelectorAll<HTMLElement>(".lp-h1 > span > span").forEach(splitLetters);
+  }
+
   /** Start-up is over: fade the boot screen into the entry page. */
   booted(): void {
     this.isBooted = true;
+    if (this.open) this.dress();
     setTimeout(() => this.el.classList.add("booted"), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450);
   }
 
@@ -234,7 +247,7 @@ export class Intro {
   private restoreHidden(): void {
     let got: string[] = [];
     try { got = (localStorage.getItem(HIDDEN_KEY) ?? "").split(",").filter(Boolean); } catch { /* fine */ }
-    for (const id of got) this.el.querySelector(`[data-hidden="${id}"]`)?.classList.add("found");
+    for (const e of this.el.querySelectorAll<HTMLElement>("[data-hidden]")) if (got.includes(e.dataset.hidden!)) e.classList.add("found"); // saved text is compared, never used as a selector
     this.showFound();
   }
 

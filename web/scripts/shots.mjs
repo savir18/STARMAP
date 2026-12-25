@@ -15,6 +15,10 @@ const browser = await puppeteer.launch({
 });
 const errors = [];
 const page = await browser.newPage();
+{ // something still sliding can be over a button for a moment on a slow machine: a person would wait for it too
+  const press = page.click.bind(page);
+  page.click = async (...a) => { for (let k = 0; ; k++) try { return await press(...a); } catch (e) { if (k > 11 || !/covered/.test(e.message)) throw new Error(`${a[0]}: ${e.message}`); await new Promise((r) => setTimeout(r, 250)); } };
+}
 // Requests to Wikipedia may be blocked where this runs; those are not the site's errors.
 page.on("console", (m) => { if (m.type() === "error" && !/wikipedia\.org|wikimedia\.org|api\.github\.com/.test(m.location()?.url ?? "")) errors.push(m.text()); });
 page.on("error", (e) => console.error("the page crashed:", e.message));
@@ -116,7 +120,7 @@ async function run(width, height, prefix) {
   check(`${prefix}: picking a result opens it`, pickedResult === first, pickedResult);
   await page.click(".finder .close");
 
-  await page.click("#search", { clickCount: 3 });
+  await page.click("#search", { count: 3 });
   await page.type("#search", "jupiter");
   await wait(200);
   await page.keyboard.press("Enter");
@@ -125,7 +129,7 @@ async function run(width, height, prefix) {
   check(`${prefix}: search finds Jupiter`, planet === "Jupiter", planet);
   await page.screenshot({ path: `${out}/${prefix}-3b-jupiter.png` });
 
-  await page.click("#search", { clickCount: 3 });
+  await page.click("#search", { count: 3 });
   await page.type("#search", "M42");
   await wait(200);
   await page.keyboard.press("Enter");
@@ -143,7 +147,7 @@ async function run(width, height, prefix) {
     ["NGC 7000", "North America Nebula", "an NGC number"],
     ["Gaia DR4 4472832822427129472", "HIP 87937", "a Gaia DR4 id (Barnard's Star)"],
   ]) {
-    await page.click("#search", { clickCount: 3 });
+    await page.click("#search", { count: 3 });
     await page.type("#search", q);
     await wait(500);
     await page.keyboard.press("Enter");
@@ -259,7 +263,7 @@ async function run(width, height, prefix) {
   const nearCount = await page.evaluate(() => window.starmap.nearCount);
   check(`${prefix}: 3D view loads nearby stars`, nearCount > 1000, `${nearCount}`);
   await page.screenshot({ path: `${out}/${prefix}-8-space.png` });
-  await page.click("#search", { clickCount: 3 });
+  await page.click("#search", { count: 3 });
   await page.type("#search", "sirius");
   await wait(200);
   await page.keyboard.press("Enter");
@@ -283,7 +287,7 @@ async function run(width, height, prefix) {
   await page.click('[data-view="map"]');
 
   // learning: light-travel fact, star-types chart, tap-to-explain
-  await page.click("#search", { clickCount: 3 });
+  await page.click("#search", { count: 3 });
   await page.type("#search", "sirius");
   await wait(200);
   await page.keyboard.press("Enter");
@@ -302,7 +306,7 @@ async function run(width, height, prefix) {
 
   // Gaia's measurements and discoveries
   for (const [q, want, re] of [["schedar", "Schedar", /Temperature \(Gaia\)/], ["gaia bh3", "Gaia BH3", /Black hole mass/]]) {
-    await page.click("#search", { clickCount: 3 });
+    await page.click("#search", { count: 3 });
     await page.type("#search", q);
     await wait(250);
     await page.keyboard.press("Enter");

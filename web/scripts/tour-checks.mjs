@@ -26,7 +26,7 @@ export async function checkTours(page, { check, wait, out, prefix }) {
   check(`${prefix}: tours: nothing is left on the sky afterwards`, await page.evaluate(() => document.querySelector("#tourstage").hidden && !document.querySelector(".ts-film") && !/tour/.test(document.body.className)));
 
   // search, from the map and from a full-screen page
-  const bar = async (q) => { await page.evaluate(() => { window.starmap.pages.close(); document.querySelector("#hub-close").click(); window.starmap.setView("map"); }); await wait(150); await page.click("#search", { clickCount: 3 }); await page.keyboard.press("Backspace"); if (q) await page.type("#search", q); await wait(300); return page.$$eval("#results [role=option]", (l) => l.map((x) => x.children[1].textContent)); };
+  const bar = async (q) => { await page.evaluate(() => { window.starmap.pages.close(); document.querySelector("#hub-close").click(); window.starmap.setView("map"); }); await wait(150); await page.click("#search", { count: 3 }); await page.keyboard.press("Backspace"); if (q) await page.type("#search", q); await wait(300); return page.$$eval("#results [role=option]", (l) => l.map((x) => x.children[1].textContent)); };
   const none = await bar("");
   check(`${prefix}: search: offers something before you type`, none.length >= 5, none.slice(0, 3).join(", "));
   await shot("53-search");

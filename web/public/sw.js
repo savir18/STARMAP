@@ -2,12 +2,12 @@
 // - Files whose content never changes under the same name (built code, star tiles) come from this device when they are here.
 // - Everything else is asked for online first, so new data shows up; without a signal (or a very slow one) the copy is used.
 // - "starloom-pack" holds what someone chose to download (src/ui/offline.ts); this file only reads it.
-const CACHE = "starloom-v3", PACK = "starloom-pack", SLOW = 5000;
+const CACHE = "starloom-v4", PACK = "starloom-pack", SLOW = 5000;
 
 self.addEventListener("install", () => self.skipWaiting());
-// drop caches from older versions of the site
+// drop caches from older versions of this site, and only those: other pages can share the same address (savir18.github.io)
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== CACHE && k !== PACK) await caches.delete(k);
+  for (const k of await caches.keys()) if (/^(starloom|starmap)-/.test(k) && k !== CACHE && k !== PACK) await caches.delete(k);
   await self.clients.claim();
 })()));
 

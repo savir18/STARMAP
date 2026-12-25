@@ -97,6 +97,7 @@ export class Gallery {
   <aside class="ov-info"></aside>
 </div>`;
     this.grid = this.el.querySelector(".ov-grid")!;
+    this.grid.addEventListener("error", (e) => (e.target as HTMLElement).remove(), true); // a card whose picture is missing shows its colours
     this.viewerBox = this.el.querySelector(".ov-viewer")!;
     this.renderGrid();
     this.el.querySelector(".ov-chips")!.addEventListener("click", (e) => {
@@ -141,7 +142,7 @@ export class Gallery {
   private renderGrid(): void {
     this.grid.innerHTML = FAMOUS.filter((f) => this.filter === "all" || f.kind === this.filter).map((f) => `
 <button class="ov-card" data-id="${f.id}">
-  <span class="orb" style="background:${swatch(f)}"><img src="./thumbs/${f.id}.webp" alt="" width="320" height="200" loading="lazy" onerror="this.remove()"></span>
+  <span class="orb" style="background:${swatch(f)}"><img src="./thumbs/${f.id}.webp" alt="" width="320" height="200" loading="lazy"></span>
   <span class="kind">${KIND_WORD[f.kind]}</span>
   <b>${esc(f.name)}</b>
   <span class="tag">${esc(f.tagline)}</span>

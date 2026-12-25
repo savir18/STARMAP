@@ -15,12 +15,14 @@ const same = (a: Step, b: Step): boolean => a.d === b.d && a.hash === b.hash && 
 
 export class Trail {
   private steps: Step[] = [];
-  private going = false;
+  private going = 0;   // which request to go back is waiting for its answer (0: none)
+  private asked = 0;
+  private late = 0;    // until when an answer that was given up on may still turn up
   private jumping = false;
   constructor(private host: Host, private where: () => Step, private restore: (s: Step) => void) { this.steps = saved(host.state()) ?? []; }
   get depth(): number { return this.steps.length; }
-  /** The browser was asked to go back and has not answered yet. */
-  get away(): boolean { return this.going; }
+  /** The number of the request to go back that the browser has not answered yet, or 0. */
+  get away(): number { return this.going; }
 
   /** The next move follows a link to somewhere else ("Show it in the sky"): Back should return to where the link was. */
   jump(): void { this.jumping = true; }
@@ -35,15 +37,15 @@ export class Trail {
     if (now.d > top.d || jump) { this.steps = [...this.steps, now]; this.host.push({ trail: this.steps }, now.hash); return; }
     let keep = this.steps.length - 1;
     while (keep > 0 && this.steps[keep].d > now.d) keep--;
-    if (keep < this.steps.length - 1) { this.going = true; this.host.go(keep - this.steps.length + 1); return; }
+    if (keep < this.steps.length - 1) { this.going = ++this.asked; this.host.go(keep - this.steps.length + 1); return; }
     this.steps = [...this.steps.slice(0, -1), now];
     this.host.replace({ trail: this.steps }, now.hash);
   }
 
   /** The browser moved to another entry: by our own doing, or because someone pressed Back or Forward. */
   popped(state: unknown): boolean {
-    const there = saved(state), ours = this.going;
-    this.going = false;
+    const there = saved(state), ours = this.going > 0 || Date.now() < this.late;
+    this.going = 0; this.late = 0;
     if (!there) return false; // someone typed a new address
     this.steps = there;
     if (!ours && !same(there.at(-1)!, this.where())) this.restore(there.at(-1)!);
@@ -51,9 +53,17 @@ export class Trail {
     return true;
   }
   /** A new address was typed or followed: start again from here. */
-  restart(): void { this.steps = []; this.going = false; this.settle(); }
-  /** The browser never answered: carry on. */
-  unstick(): void { if (this.going) { this.going = false; this.steps = saved(this.host.state()) ?? this.steps; this.settle(); } }
+  restart(): void { this.steps = []; this.going = 0; this.late = 0; this.settle(); }
+  /** That request was not answered in time: carry on from here. It is never sent twice, as both could be carried out, and two steps back may lead off the site. */
+  unstick(request: number): void {
+    if (!this.going || this.going !== request) return;
+    this.going = 0; this.late = Date.now() + 10000;
+    const now = this.where(), steps = saved(this.host.state()) ?? this.steps;
+    let keep = steps.length - 1;
+    while (keep > 0 && steps[keep].d > now.d) keep--;
+    this.steps = [...steps.slice(0, now.d > steps[keep].d ? keep + 1 : keep), now];
+    this.host.replace({ trail: this.steps }, now.hash);
+  }
 }
 
 /** The browser's own history. Some hosts, such as a sandboxed preview, do not allow it: then nothing happens. */

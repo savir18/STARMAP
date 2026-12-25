@@ -12,6 +12,11 @@
 - **Seventeen design rules**, listed in [docs/design.md](docs/design.md) and measured by `npm run design`: one left edge, one hue, labels you can read, nothing hidden past the edge of a phone, focus rings on every box, switches that say On and Off, fades without edges
 - The sky behind the title page and the twinkling in Tonight move twice as smoothly. A device that can't keep up gets a still sky instead of a juddering one
 - A new preview picture when you share the link
+- **A living title page**: warped clouds, light from behind the globe, drifting dust, letters that follow the mouse and buttons that lean towards it. The start-up screen draws the globe in letters
+- Cards light up under the mouse, earned badges have holographic foil, and painted clouds lie behind the tabs
+- **Security check of everything**, with the results in [SECURITY.md](SECURITY.md): a content security policy, a test that hides attacks in all outside data, builds with the least rights they need, and testing tools updated past known holes
+- Fixed: damaged saved data about the hidden stars could stop the site from starting; names of voices and stars were not always treated as plain text; clearing old copies could have removed those of other sites on the same address
+- Fixed: closing pages quickly on a slow device could lead off the site
 - Fixed: names on 3D objects were cut off at the edge of the card
 
 ### Tours you can see, a real Milky Way, one search (#25)

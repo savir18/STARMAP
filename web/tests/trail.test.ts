@@ -74,4 +74,17 @@ describe("the trail of places", () => {
     t = new Trail(h, () => now, () => { now = stay; }); move(MAP); move(stay);
     travel(-1); expect(now).toEqual(stay); expect(h.at).toBe(2);
   });
+  it("a browser that answers late never carries the visitor off the site", () => {
+    for (let k = 0; k < 6; k++) { // open and close quickly, with a browser that has not answered yet
+      move(MAP); move(SAT); move(MAP); const first = t.away; t.unstick(first); move(SAT); move(MAP);
+      t.unstick(first); // the alarm set for the first request must not cut the second one short
+      let at = h.at; for (const n of h.waiting) { at += n; expect(at).toBeGreaterThanOrEqual(0); }
+      travel(); expect(now).toEqual(MAP); expect(h.list[h.at].url).toBe("#map");
+    }
+    expect(h.at).toBeLessThanOrEqual(3);
+  });
+  it("a late answer does not close what was opened since", () => {
+    move(MAP); move(SAT); move(MAP); t.unstick(t.away); move(DISC); travel(); expect(now).toEqual(DISC); expect(h.list[h.at].url).toBe("#discover");
+    travel(-1); expect(now).toEqual(MAP);
+  });
 });

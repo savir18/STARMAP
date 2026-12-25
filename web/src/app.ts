@@ -49,6 +49,8 @@ import { EQ_TO_GAL, lookAt, mat3MulVec } from "./astro/galactic";
 import { birthdayStars, decodeFigure, encodeFigure, spawnStreak, upcomingShowers, type MyFigure, type Shower, type Streak } from "./ui/fun";
 import { medalSvg } from "./ui/badges";
 import { LESSON_PLANS, worksheetHtml, type LessonPlan } from "./ui/teach";
+import { startPointer } from "./fx/pointer";
+import { paintTextures } from "./fx/texture";
 import { dateLocale, savedLang, startI18n, translateNow } from "./i18n/i18n";
 import { setupAccount } from "./account/panel";
 import { setupOffline } from "./ui/offline-panel";
@@ -178,7 +180,6 @@ let cat: Catalog | null = null;
 let manifest: Manifest | null = null;
 let namesJson: unknown = [];
 let upgrading = false;
-let introDrift = 0, introSlow = 0;
 let index: SkyIndex | null = null;
 let names: NameEntry[] = [];
 let constellations: ConstellationFigure[] = [];
@@ -346,16 +347,6 @@ function frame(): void {
       cam.fovDeg *= 1 - dtMs * 0.000014; dirty = true;
     }
     placeSpotlight();
-  }
-  // behind the title screen the sky turns slowly
-  // (30 updates a second: smooth to the eye, and half the work of drawing every frame)
-  if (intro.open && settings.view !== "space" && settings.view !== "objects" && !prefersReducedMotion()) {
-    introDrift += dtMs;
-    // moving means 24 pictures a second or better: a device that can't gets a still sky instead of a juddering one
-    if (introDrift > 24 && introSlow < 24) {
-      introSlow = introDrift > 45 ? introSlow + 1 : Math.max(0, introSlow - 0.5);
-      cam.centre.lon = (cam.centre.lon + introDrift * 0.0016) % 360; introDrift = 0; dirty = true;
-    }
   }
   if (followNow && cam.mode === "horizon") {
     const now = new Date();
@@ -2029,7 +2020,7 @@ function renderNarration(): void {
   const sel = $<HTMLSelectElement>("#narr-voice");
   const list = narrator.list();
   const cur = narrator.voice();
-  sel.innerHTML = list.slice(0, 40).map((v, k) => `<option value="${v.voiceURI.replace(/"/g, "&quot;")}"${v === cur ? " selected" : ""}>${v.name.replace(/[<>&]/g, "")} · ${v.lang}${k === 0 ? " (best here)" : ""}</option>`).join("");
+  sel.replaceChildren(...list.slice(0, 40).map((v, k) => new Option(`${v.name} · ${v.lang}${k === 0 ? " (best here)" : ""}`, v.voiceURI, false, v === cur))); // names come from the device: text, never markup
   $<HTMLElement>("#narr").hidden = !canSpeak || !list.length;
   $<HTMLInputElement>("#narr-speed").value = String(narrator.settings.speed);
   $<HTMLElement>("#narr-speed-out").textContent = `${narrator.settings.speed.toFixed(2)}×`;
@@ -2678,7 +2669,7 @@ function showHuntRound(msg: string): void {
   $<HTMLButtonElement>("#hunt-hint").textContent = "Hint";
   $<HTMLButtonElement>("#hunt-skip").hidden = false;
   $<HTMLElement>("#hunt-round").textContent = `Round ${hunt.round} of ${hunt.rounds}`;
-  $<HTMLElement>("#hunt-prompt").innerHTML = `Find <b>${hunt.target!.name}</b>`;
+  $<HTMLElement>("#hunt-prompt").innerHTML = `Find <b>${esc(hunt.target!.name)}</b>`;
   $<HTMLElement>("#hunt-msg").textContent = msg;
 }
 function revealHunt(text: string): void {
@@ -3028,7 +3019,7 @@ function printWorksheet(p: LessonPlan): void {
   const lq = lightQuestion(st, EVENTS, new Date().getFullYear(), r); if (lq) extra.push(lq);
   const html = worksheetHtml(p, extra, cls);
   const w = open("", "_blank");
-  if (w) { w.document.open(); w.document.write(html); w.document.close(); }
+  if (w) { w.document.open(); w.document.write(html.replace(' onclick="print()"', "")); w.document.close(); w.document.querySelector?.(".print")?.addEventListener("click", () => w.print()); } // the site's security policy bars scripts written into markup
   else {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
@@ -3718,6 +3709,8 @@ brandEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === 
 document.fonts?.ready.then(() => { dirty = true; }).catch(() => {});
 
 // ---------------------------------------------------------------- pointer
+startPointer();
+(window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 800)))(() => paintTextures());
 new Cursor((x, y) => {
   if (settings.view === "space" || settings.view === "objects" || intro.open || pages.current) return null;
   const v = cam.unproject(x, y);
@@ -3796,7 +3789,7 @@ let settling = false;
 function settleSoon(): void {
   if (settling || !trail) return;
   settling = true;
-  queueMicrotask(() => { settling = false; fitPad(); syncCoach(); trail?.settle(); nameTab(); if (trail?.away) setTimeout(() => trail?.unstick(), 800); });
+  queueMicrotask(() => { settling = false; fitPad(); syncCoach(); trail?.settle(); nameTab(); const asked = trail?.away; if (asked) setTimeout(() => trail?.unstick(asked), 1500); });
 }
 function beginTrail(): void {
   if (trail) return;

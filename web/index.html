@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="theme-color" content="#05090c" />
   <title>Star Map in 3D · Starloom · 7 million real stars from ESA's Gaia</title>
   <meta name="description" content="Starloom is a free interactive 3D star map and planetarium in your browser, built on ESA Gaia DR4: 7 million stars, tonight's sky for your place, 3D models of famous stars, nebulae and galaxies, Gaia black holes and planets, guided tours and a star-finding game." />
@@ -40,9 +41,9 @@
     "creditText": "Star data: ESA/Gaia/DPAC"
   }
   </script>
-  <meta name="claude:search" content="An interactive star map in the browser, like a small planetarium app. Drag and zoom an all-sky chart, switch to a planetarium or tonight's sky for a chosen place and time, search stars and planets, click a star for its details, and run time forward along stellar proper motion. Dark night-sky look with constellation lines and a red night-vision mode." />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Starloom" />
@@ -62,12 +63,13 @@
   <section id="intro" class="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" hidden>
     <div class="lp-boot" aria-live="polite">
       <div class="lp-boot-top"><span>STARLOOM — SKY ENGINE</span><span>ESA GAIA DR4</span></div>
+      <div class="lp-boot-mid"><pre class="lp-ascii" aria-hidden="true" translate="no"></pre>
       <ol class="lp-steps">
         <li data-step="fetch"><span>&gt; fetch gaia dr4 · brightest band</span><em></em><b>…</b></li>
         <li data-step="index"><span>&gt; build sky index</span><em></em><b>…</b></li>
         <li data-step="names"><span>&gt; load names and constellations</span><em></em><b>…</b></li>
         <li data-step="place"><span>&gt; place you on earth</span><em></em><b>…</b></li>
-      </ol>
+      </ol></div>
       <div class="lp-boot-foot"><div><small>STARS ON THE MAP</small><div class="lp-count">0</div></div><small class="lp-boot-of">OF 7,296,421</small></div>
       <div class="lp-bar"><i></i></div>
     </div>

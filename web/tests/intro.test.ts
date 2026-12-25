@@ -29,7 +29,7 @@ describe("title screen", () => {
   });
 });
 
-import { globeDots } from "../src/ui/intro";
+import { globeDots } from "../src/ui/globe";
 describe("halftone sky globe", () => {
   it("fills a disc with dots, brightest along the Milky Way and dimmer towards the edge", () => {
     const d = globeDots(20, 0);

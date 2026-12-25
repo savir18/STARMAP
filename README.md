@@ -93,6 +93,7 @@ TypeScript, Vite and hand-written WebGL2, with three.js only on the pages that n
 | [Changelog](CHANGELOG.md): what changed | [Live data](docs/live-data.md): satellites, exoplanets, news and launches |
 | | [Star data pipeline](docs/data-pipeline.md) and [file format](docs/data-format.md) |
 | | [Accounts](docs/accounts.md): turning on Google sign-in |
+| | [Security](SECURITY.md): what is protected and how, reporting a problem |
 
 ## Help out
 
