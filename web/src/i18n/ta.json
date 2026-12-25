@@ -100,7 +100,7 @@
  "Constellations": "விண்மீன் குழுக்கள்",
  "Star names": "விண்மீன் பெயர்கள்",
  "Galaxies, clusters, nebulae": "திரள்கள், கொத்துகள், நெபுலாக்கள்",
- "Found by Gaia: black holes, planets": "கையா கண்டவை: கருந்துளைகள், கோள்கள்",
+ "Gaia's black holes and planets": "கையா கண்டவை: கருந்துளைகள், கோள்கள்",
  "Grid and celestial lines": "கட்டமும் வான் கோடுகளும்",
  "Galactic coordinates": "பால்வீதி ஆயங்கள்",
  "Red light (for observing)": "சிவப்பு ஒளி (வானம் பார்க்க)",
@@ -860,5 +860,7 @@
  "Too faint for the eye: try binoculars": "கண்ணுக்கு மிக மங்கல்: இருகண் நோக்கியை முயலுங்கள்",
  "Too faint for the eye: it takes a telescope": "கண்ணுக்கு மிக மங்கல்: தொலைநோக்கி தேவை",
  "Drag to turn · pinch to zoom": "திருப்ப இழுக்கவும் · பெரிதாக்க இரு விரல்கள்",
- "Drag to turn · scroll to zoom · double-click to reset": "திருப்ப இழுக்கவும் · பெரிதாக்க உருட்டவும் · மீட்டமைக்க இரட்டைக் கிளிக்"
+ "Drag to turn · scroll to zoom · double-click to reset": "திருப்ப இழுக்கவும் · பெரிதாக்க உருட்டவும் · மீட்டமைக்க இரட்டைக் கிளிக்",
+ "On": "ஆம்",
+ "Time to launch": "ஏவுதலுக்கான நேரம்"
 }

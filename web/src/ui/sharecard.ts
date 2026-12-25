@@ -94,14 +94,14 @@ export async function renderCard(c: ShareCard): Promise<Blob> {
   cv.width = CARD_W; cv.height = CARD_H;
   const ctx = cv.getContext("2d")!;
   try {
-    await Promise.all(["200 132px Antonio", "500 30px 'DM Mono'", "400 26px 'DM Mono'", "400 40px 'Inter Variable'"].map((f) => document.fonts.load(f)));
+    await Promise.all(["300 76px 'Unbounded Variable'", "500 30px 'DM Mono'", "400 26px 'DM Mono'", "400 40px 'Geist Variable'"].map((f) => document.fonts.load(f)));
   } catch { /* fonts are optional */ }
   // night-sky background with a soft glow and a field of stars
   const bg = ctx.createLinearGradient(0, 0, 0, CARD_H);
-  bg.addColorStop(0, "#081019"); bg.addColorStop(1, "#020306");
+  bg.addColorStop(0, "#08131a"); bg.addColorStop(1, "#020507");
   ctx.fillStyle = bg; ctx.fillRect(0, 0, CARD_W, CARD_H);
   const glow = ctx.createRadialGradient(CARD_W * 0.72, CARD_H * 0.3, 0, CARD_W * 0.72, CARD_H * 0.3, 620);
-  glow.addColorStop(0, "rgba(240,189,82,.18)"); glow.addColorStop(1, "rgba(240,189,82,0)");
+  glow.addColorStop(0, "rgba(242,179,61,.18)"); glow.addColorStop(1, "rgba(242,179,61,0)");
   ctx.fillStyle = glow; ctx.fillRect(0, 0, CARD_W, CARD_H);
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -112,15 +112,15 @@ export async function renderCard(c: ShareCard): Promise<Blob> {
   }
   const pad = 84;
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "#f0bd52";
+  ctx.fillStyle = "#f2b33d";
   ctx.font = "500 30px 'DM Mono', ui-monospace, monospace";
   ctx.fillText(c.kicker.toUpperCase(), pad, 150);
   ctx.fillRect(pad, 176, 90, 3);
   ctx.fillStyle = "#eef3f8";
-  ctx.font = "200 132px 'Antonio', 'Arial Narrow', sans-serif";
+  ctx.font = "300 76px 'Unbounded Variable', sans-serif";
   const titleLines = wrapLines(c.title.toUpperCase(), CARD_W - pad * 2, (s) => ctx.measureText(s).width, 3);
   let y = 330;
-  for (const l of titleLines) { ctx.fillText(l, pad, y); y += 138; }
+  for (const l of titleLines) { ctx.fillText(l, pad, y); y += 100; }
   y += 10;
 
   if (c.figure && c.figure.pts.length) {
@@ -147,7 +147,7 @@ export async function renderCard(c: ShareCard): Promise<Blob> {
   }
 
   ctx.fillStyle = "rgba(223,232,240,.86)";
-  ctx.font = "400 40px 'Inter Variable', 'Inter', system-ui, sans-serif";
+  ctx.font = "400 40px 'Geist Variable', system-ui, sans-serif";
   for (const para of c.lines) {
     for (const l of wrapLines(para, CARD_W - pad * 2, (s) => ctx.measureText(s).width, 4)) {
       if (y > CARD_H - 190) break;
@@ -157,7 +157,7 @@ export async function renderCard(c: ShareCard): Promise<Blob> {
   }
   // footer
   ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(pad, CARD_H - 150, CARD_W - pad * 2, 2);
-  ctx.fillStyle = "#eef3f8"; ctx.font = "200 54px 'Antonio', 'Arial Narrow', sans-serif";
+  ctx.fillStyle = "#eef3f8"; ctx.font = "400 34px 'Unbounded Variable', sans-serif";
   ctx.fillText("STARLOOM", pad, CARD_H - 72);
   ctx.fillStyle = "rgba(223,232,240,.6)"; ctx.font = "400 26px 'DM Mono', ui-monospace, monospace";
   ctx.textAlign = "right";

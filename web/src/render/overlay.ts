@@ -274,13 +274,13 @@ export class Overlay {
     const inside = nadir ? pointInPolygon(nadir, pts) : false;
     if (!inside) ctx.rect(0, 0, cam.width, cam.height);
     ctx.save(); ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "#000"; ctx.fill("evenodd"); ctx.restore();
-    ctx.font = "600 14px 'Inter', system-ui, sans-serif";
+    ctx.font = "600 14px 'Geist Variable', system-ui, sans-serif";
     ctx.fillStyle = this.colour("horizon");
     ctx.textAlign = "center";
     for (const [label, az] of [["N", 0], ["NE", 45], ["E", 90], ["SE", 135], ["S", 180], ["SW", 225], ["W", 270], ["NW", 315]] as const) {
       const p = proj(mat3MulVec(toSky, radecToVec(-az, 0)));
       if (p && p.x > -20 && p.x < cam.width + 20 && p.y > -20 && p.y < cam.height + 20) {
-        ctx.font = label.length === 1 ? "700 15px 'Inter', system-ui, sans-serif" : "500 11px 'Inter', system-ui, sans-serif";
+        ctx.font = label.length === 1 ? "700 15px 'Geist Variable', system-ui, sans-serif" : "500 11px 'Geist Variable', system-ui, sans-serif";
         ctx.fillText(label, p.x, p.y + 18);
       }
     }
@@ -306,7 +306,7 @@ export class Overlay {
     for (const [label, az] of [["N", 0], ["NE", 45], ["E", 90], ["SE", 135], ["S", 180], ["SW", 225], ["W", 270], ["NW", 315]] as const) {
       const p = proj(mat3MulVec(toSky, radecToVec(-az, 0)));
       if (p && p.x > -20 && p.x < cam.width + 20 && p.y > -20 && p.y < cam.height + 20) {
-        ctx.font = label.length === 1 ? "700 16px 'Inter', system-ui, sans-serif" : "500 12px 'Inter', system-ui, sans-serif";
+        ctx.font = label.length === 1 ? "700 16px 'Geist Variable', system-ui, sans-serif" : "500 12px 'Geist Variable', system-ui, sans-serif";
         ctx.fillText(label, p.x, p.y + 18);
       }
     }

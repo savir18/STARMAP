@@ -100,7 +100,7 @@
  "Constellations": "तारामंडल",
  "Star names": "तारों के नाम",
  "Galaxies, clusters, nebulae": "आकाशगंगाएँ, गुच्छे, निहारिकाएँ",
- "Found by Gaia: black holes, planets": "गाया की खोज: ब्लैक होल, ग्रह",
+ "Gaia's black holes and planets": "गाया की खोज: ब्लैक होल, ग्रह",
  "Grid and celestial lines": "ग्रिड और खगोलीय रेखाएँ",
  "Galactic coordinates": "गैलेक्टिक निर्देशांक",
  "Red light (for observing)": "लाल रोशनी (आकाश देखने के लिए)",
@@ -860,5 +860,7 @@
  "Too faint for the eye: try binoculars": "आँख के लिए बहुत धुँधला: दूरबीन (बाइनॉक्युलर) आज़माएँ",
  "Too faint for the eye: it takes a telescope": "आँख के लिए बहुत धुँधला: इसके लिए टेलिस्कोप चाहिए",
  "Drag to turn · pinch to zoom": "घुमाने के लिए खींचें · ज़ूम के लिए दो उँगलियाँ",
- "Drag to turn · scroll to zoom · double-click to reset": "घुमाने के लिए खींचें · ज़ूम के लिए स्क्रोल · पहले जैसा करने के लिए डबल-क्लिक"
+ "Drag to turn · scroll to zoom · double-click to reset": "घुमाने के लिए खींचें · ज़ूम के लिए स्क्रोल · पहले जैसा करने के लिए डबल-क्लिक",
+ "On": "चालू",
+ "Time to launch": "प्रक्षेपण में समय"
 }

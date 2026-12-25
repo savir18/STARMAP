@@ -171,7 +171,7 @@ export class Intro {
       this.globeRaf = 0;
       if (!this.open) return;
       if (!reduce) this.globeRaf = requestAnimationFrame(draw);
-      if (t - this.globeLast < 33 && !reduce) return; // 30 frames a second is plenty for a slow turn
+      if (t - this.globeLast < 24 && !reduce) return; // 30 frames a second: smooth, and half the work
       const dt = Math.min(100, t - (this.globeLast || t));
       this.globeLast = t;
       const rect = cv.getBoundingClientRect();

@@ -1,10 +1,8 @@
 import { pixelRatio, setUhd, UHD } from "./render/quality";
-import "@fontsource/michroma/400.css";
-import "@fontsource/antonio/100.css";
-import "@fontsource/antonio/200.css";
 import "@fontsource/dm-mono/400.css";
 import "@fontsource/dm-mono/500.css";
-import "@fontsource-variable/inter/index.css";
+import "@fontsource-variable/geist/index.css";
+import "@fontsource-variable/unbounded/index.css";
 import { Cursor } from "./ui/cursor";
 import { formatDec, formatRa } from "./ui/format";
 import { Veil } from "./ui/veil";
@@ -180,7 +178,7 @@ let cat: Catalog | null = null;
 let manifest: Manifest | null = null;
 let namesJson: unknown = [];
 let upgrading = false;
-let introDrift = 0;
+let introDrift = 0, introSlow = 0;
 let index: SkyIndex | null = null;
 let names: NameEntry[] = [];
 let constellations: ConstellationFigure[] = [];
@@ -302,7 +300,7 @@ let shooting = false;
 async function skyPicture(): Promise<void> {
   const tall = innerHeight > innerWidth, w = tall ? 1080 : 1920, h = tall ? 1920 : 1080, k = UHD / 1920;
   const out = document.createElement("canvas"); out.width = w * k; out.height = h * k;
-  await Promise.all([document.fonts.load("20px Michroma"), document.fonts.load("20px 'DM Mono'")]);
+  await Promise.all([document.fonts.load("20px 'Unbounded Variable'"), document.fonts.load("20px 'DM Mono'")]);
   shooting = true;
   try {
     for (const c of [glCanvas, ovCanvas]) { c.width = w * k; c.height = h * k; }
@@ -311,7 +309,7 @@ async function skyPicture(): Promise<void> {
     const x = out.getContext("2d")!;
     x.drawImage(glCanvas, 0, 0); x.drawImage(ovCanvas, 0, 0);
     x.scale(k, k); x.textBaseline = "alphabetic"; x.shadowColor = "rgba(2,4,10,.9)"; x.shadowBlur = 8;
-    x.fillStyle = "#ecf3f7"; x.font = "20px Michroma, sans-serif"; x.fillText("STARLOOM", 36, h - 34);
+    x.fillStyle = "#ecf3f7"; x.font = "20px 'Unbounded Variable', sans-serif"; x.fillText("STARLOOM", 36, h - 34);
     x.textAlign = "right"; x.fillStyle = "#9fb3c0"; x.font = "15px 'DM Mono', monospace"; x.fillText("Data: ESA/Gaia/DPAC", w - 36, h - 34);
   } finally { shooting = false; resize(); }
   const m = await import("./ui/uhd");
@@ -350,10 +348,14 @@ function frame(): void {
     placeSpotlight();
   }
   // behind the title screen the sky turns slowly
-  // (about 20 updates a second is plenty for so slow a turn, and spares phones a full redraw every frame)
+  // (30 updates a second: smooth to the eye, and half the work of drawing every frame)
   if (intro.open && settings.view !== "space" && settings.view !== "objects" && !prefersReducedMotion()) {
     introDrift += dtMs;
-    if (introDrift > 50) { cam.centre.lon = (cam.centre.lon + introDrift * 0.0016) % 360; introDrift = 0; dirty = true; }
+    // moving means 24 pictures a second or better: a device that can't gets a still sky instead of a juddering one
+    if (introDrift > 24 && introSlow < 24) {
+      introSlow = introDrift > 45 ? introSlow + 1 : Math.max(0, introSlow - 0.5);
+      cam.centre.lon = (cam.centre.lon + introDrift * 0.0016) % 360; introDrift = 0; dirty = true;
+    }
   }
   if (followNow && cam.mode === "horizon") {
     const now = new Date();
@@ -387,7 +389,7 @@ function paint(now: number): void {
       drawDepth(ctx, spaceCam, depth.d, settings.red, depth.side, document.body.classList.contains("presenter") ? 1.6 : 1);
       if (depth.side > 0.02) { const s = spaceCam.project([0, 0, 0]); if (s) {
         ctx.globalAlpha = depth.side; ctx.fillStyle = settings.red ? "rgba(255,80,80,1)" : "#ffd36a";
-        ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, 2 * Math.PI); ctx.fill(); ctx.font = "600 13px 'Inter Variable', system-ui, sans-serif"; ctx.fillText("Sun and Earth", s.x + 10, s.y + 4); ctx.globalAlpha = 1; } }
+        ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, 2 * Math.PI); ctx.fill(); ctx.font = "600 13px 'Geist Variable', system-ui, sans-serif"; ctx.fillText("Sun and Earth", s.x + 10, s.y + 4); ctx.globalAlpha = 1; } }
     } else drawSpaceOverlay(ctx, spaceCam, near, (i) => (settings.showNames ? nearName(i) : null), nearSelected, settings.red, dpr, uiRects(), warp);
     updateLocator();
     dirty = false;
@@ -416,10 +418,10 @@ function paint(now: number): void {
     if (vr) vrComposite(now);
     else if (selRef() || selectedBody || tonightShown || selectedDso || selectedMark) renderDetails();
   } else if (vr && cat) vrComposite(now);
-  else if (lastSky?.opts.air?.time && cam.mode === "horizon" && settings.view === "horizon" && !document.hidden && now - lastSky.at > 66 && lastSky.opts.dim > 0.3 && !document.body.classList.contains("intro-open")) {
+  else if (lastSky?.opts.air?.time && cam.mode === "horizon" && settings.view === "horizon" && !document.hidden && now - lastSky.at > 24 && lastSky.opts.dim > 0.3 && !document.body.classList.contains("intro-open")) {
     // the stars twinkle: only they are drawn again, not the names and lines over them
     // on a device that can't keep up they stop, and the sky stays still
-    slowDraws = now - lastSky.at > 100 ? slowDraws + 1 : Math.max(0, slowDraws - 0.25);
+    slowDraws = now - lastSky.at > 45 ? slowDraws + 1 : Math.max(0, slowDraws - 0.25);
     if (slowDraws > 5) { twinkles = false; lastSky.opts.air!.time = 0; return; }
     lastSky.at = now; lastSky.opts.air!.time = (now / 1000) % 3600;
     renderer.draw(cam, lastSky.opts);
@@ -1502,7 +1504,7 @@ function constellationHtml(id: string): string {
   const sub = [litVia ? `${litVia} is part of it` : f.english && f.english !== name ? `“${f.english}”` : "", `Constellation · ${id}`, f.genitive ? `genitive ${f.genitive}` : ""].filter(Boolean).join(" · ");
   const esc = (t: string) => t.replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[m]!);
   const list = stars.length ? `<div class="const-stars">${stars.map((e) => `<button data-star="${e.index}"><b>${esc(e.name || e.bayer)}</b><span>${esc(e.bayer)} · mag ${cat!.g[e.index].toFixed(1)}</span></button>`).join("")}</div>` : "";
-  return `<h2>${esc(name)}</h2><div class="sub">${esc(sub)}</div>
+  return `<h2>${esc(name)}</h2><div class="sub${sub.startsWith("“") ? " hangs" : ""}">${esc(sub)}</div>
 ${stars.length ? `<p>Its brightest named stars:</p>${list}` : `<p>None of its stars has a common name.</p>`}
 <div class="links"><button data-read="${esc(name)} (constellation)">Read about ${esc(name)}</button></div>`;
 }
@@ -2525,14 +2527,14 @@ function vrComposite(now: number): void {
       const sub = vt.phase === "done" ? "Keep looking around" : `${vt.title} · stop ${vt.i + 1} of ${vt.stops.length}`;
       if (title) {
         ctx.textAlign = "center";
-        ctx.fillStyle = "#ffc46b"; ctx.font = "600 16px 'Inter', system-ui, sans-serif";
+        ctx.fillStyle = "#ffc46b"; ctx.font = "600 16px 'Geist Variable', system-ui, sans-serif";
         ctx.fillText(title, mx, 34);
         ctx.fillStyle = "rgba(220,230,240,.75)"; ctx.font = "400 11px 'DM Mono', monospace";
         ctx.fillText(sub, mx, 52);
         ctx.textAlign = "start";
       }
     } else if (now - vr.started < 6000) {
-      ctx.textAlign = "center"; ctx.fillStyle = "rgba(220,230,240,.85)"; ctx.font = "500 14px 'Inter', system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.fillStyle = "rgba(220,230,240,.85)"; ctx.font = "500 14px 'Geist Variable', system-ui, sans-serif";
       ctx.fillText("Hold your gaze on a star · look down for the menu", mx, 34);
       ctx.textAlign = "start";
     }
@@ -3154,7 +3156,7 @@ function renderMeteors(): void {
   const now = new Date();
   $<HTMLElement>("#meteor-list").innerHTML = upcomingShowers(now).map(({ shower: s, peak, days }) => {
     const when = days === 0 ? "Peaks tonight" : days === 1 ? "Peaks tomorrow night" : `Peaks ${peak.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} · in ${days} days`;
-    return `<button class="tour-item meteor-item" data-shower="${s.id}"><b>${s.name}${days <= 1 ? ' <i class="hot">SOON</i>' : ""}</b><span>${when} · up to ${s.zhr} an hour · ${s.speed} km/s</span><span class="meteor-note">From ${s.parent}. ${s.note}</span></button>`;
+    return `<button class="tour-item meteor-item" data-shower="${s.id}"><b>${s.name}${days <= 1 ? ` <i class="hot">${days ? "Tomorrow" : "Tonight"}</i>` : ""}</b><span>${when} · up to ${s.zhr} an hour · ${s.speed} km/s</span><span class="meteor-note">From ${s.parent}. ${s.note}</span></button>`;
   }).join("");
 }
 $<HTMLElement>("#meteor-list").addEventListener("click", (e) => {
@@ -3367,7 +3369,7 @@ function drawExtras(now: number): void {
     for (const p of all) { ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.fill(); }
     if (all.length && fig.name) {
       const cx = all.reduce((t, p) => t + p.x, 0) / all.length, cy = Math.min(...all.map((p) => p.y)) - 16;
-      ctx.font = "600 15px 'Inter', system-ui, sans-serif"; ctx.textAlign = "center";
+      ctx.font = "600 15px 'Geist Variable', system-ui, sans-serif"; ctx.textAlign = "center";
       ctx.fillText(fig.name.toUpperCase(), cx, cy);
       ctx.textAlign = "start";
     }

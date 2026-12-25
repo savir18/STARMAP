@@ -100,7 +100,7 @@
  "Constellations": "তারামণ্ডল",
  "Star names": "তারার নাম",
  "Galaxies, clusters, nebulae": "ছায়াপথ, গুচ্ছ, নীহারিকা",
- "Found by Gaia: black holes, planets": "গাইয়ার খোঁজ: কৃষ্ণগহ্বর, গ্রহ",
+ "Gaia's black holes and planets": "গাইয়ার খোঁজ: কৃষ্ণগহ্বর, গ্রহ",
  "Grid and celestial lines": "গ্রিড ও আকাশরেখা",
  "Galactic coordinates": "ছায়াপথীয় স্থানাঙ্ক",
  "Red light (for observing)": "লাল আলো (আকাশ দেখার জন্য)",
@@ -860,5 +860,7 @@
  "Too faint for the eye: try binoculars": "খালি চোখে খুব ক্ষীণ: বাইনোকুলার দিয়ে দেখুন",
  "Too faint for the eye: it takes a telescope": "খালি চোখে খুব ক্ষীণ: টেলিস্কোপ লাগবে",
  "Drag to turn · pinch to zoom": "ঘোরাতে টানুন · জুম করতে দুই আঙুল",
- "Drag to turn · scroll to zoom · double-click to reset": "ঘোরাতে টানুন · জুম করতে স্ক্রল · আগের মতো করতে ডাবল-ক্লিক"
+ "Drag to turn · scroll to zoom · double-click to reset": "ঘোরাতে টানুন · জুম করতে স্ক্রল · আগের মতো করতে ডাবল-ক্লিক",
+ "On": "চালু",
+ "Time to launch": "উৎক্ষেপণের বাকি সময়"
 }

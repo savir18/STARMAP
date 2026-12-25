@@ -100,7 +100,7 @@
  "Constellations": "నక్షత్ర మండలాలు",
  "Star names": "నక్షత్రాల పేర్లు",
  "Galaxies, clusters, nebulae": "గెలాక్సీలు, గుచ్ఛాలు, నీహారికలు",
- "Found by Gaia: black holes, planets": "గయా కనుగొన్నవి: కృష్ణబిలాలు, గ్రహాలు",
+ "Gaia's black holes and planets": "గయా కనుగొన్నవి: కృష్ణబిలాలు, గ్రహాలు",
  "Grid and celestial lines": "గడులు, ఆకాశ రేఖలు",
  "Galactic coordinates": "గెలాక్సీ నిరూపకాలు",
  "Red light (for observing)": "ఎర్ర కాంతి (ఆకాశం చూడటానికి)",
@@ -860,5 +860,7 @@
  "Too faint for the eye: try binoculars": "కంటికి చాలా మసక: బైనాక్యులర్లు ప్రయత్నించండి",
  "Too faint for the eye: it takes a telescope": "కంటికి చాలా మసక: టెలిస్కోప్ కావాలి",
  "Drag to turn · pinch to zoom": "తిప్పడానికి లాగండి · జూమ్‌కు రెండు వేళ్లు",
- "Drag to turn · scroll to zoom · double-click to reset": "తిప్పడానికి లాగండి · జూమ్‌కు స్క్రోల్ · మొదటికి రావడానికి డబుల్-క్లిక్"
+ "Drag to turn · scroll to zoom · double-click to reset": "తిప్పడానికి లాగండి · జూమ్‌కు స్క్రోల్ · మొదటికి రావడానికి డబుల్-క్లిక్",
+ "On": "అవును",
+ "Time to launch": "ప్రయోగానికి సమయం"
 }

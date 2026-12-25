@@ -32,7 +32,7 @@ export class Stage {
   constructor(readonly canvas: HTMLCanvasElement, private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(this.dpr);
-    this.renderer.setClearColor(0x020409, 1);
+    this.renderer.setClearColor(0x020609, 1);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;

@@ -751,6 +751,7 @@ errors.length = 0; // failed requests while offline are expected
 errors.push(...errorsBefore);
 await run(390, 844, "phone");
 const leads = await page.evaluate(() => [...window.leads]);
+await checkFirst(page, { check, wait, out, prefix: "phone", url }); // last: it empties the browser's memory of the site
 check("nothing leads off the site", !leads.length && !tabs.length, [...leads, ...tabs].join(" | "));
 check("no console errors", errors.length === 0, errors.join(" | "));
 await browser.close();

@@ -100,7 +100,7 @@
  "Constellations": "Constellations",
  "Star names": "Noms des étoiles",
  "Galaxies, clusters, nebulae": "Galaxies, amas, nébuleuses",
- "Found by Gaia: black holes, planets": "Trouvés par Gaia : trous noirs, planètes",
+ "Gaia's black holes and planets": "Trouvés par Gaia : trous noirs, planètes",
  "Grid and celestial lines": "Grille et lignes célestes",
  "Galactic coordinates": "Coordonnées galactiques",
  "Red light (for observing)": "Lumière rouge (pour observer)",
@@ -860,5 +860,7 @@
  "Too faint for the eye: try binoculars": "Trop faible pour l'œil : essayez des jumelles",
  "Too faint for the eye: it takes a telescope": "Trop faible pour l'œil : il faut un télescope",
  "Drag to turn · pinch to zoom": "Glisser pour tourner · pincer pour zoomer",
- "Drag to turn · scroll to zoom · double-click to reset": "Glisser pour tourner · molette pour zoomer · double-clic pour réinitialiser"
+ "Drag to turn · scroll to zoom · double-click to reset": "Glisser pour tourner · molette pour zoomer · double-clic pour réinitialiser",
+ "On": "Oui",
+ "Time to launch": "Temps avant le lancement"
 }
