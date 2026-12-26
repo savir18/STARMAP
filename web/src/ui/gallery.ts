@@ -233,7 +233,7 @@ export class Gallery {
     this.viewerBox.hidden = false;
     this.el.classList.add("viewing");
     this.viewerBox.querySelector(".ov-info")!.innerHTML = `
-<button class="ov-back" data-act="back">← All objects</button>
+<div class="ov-top"><button class="ov-back" data-act="back">← All objects</button><button class="ov-back ov-share" data-act="share">Share</button></div>
 <div class="kind">${KIND_WORD[f.kind]}</div>
 <h2>${esc(f.name)}</h2>
 <p class="tag">${esc(f.tagline)}</p>
@@ -241,7 +241,7 @@ export class Gallery {
 <dl>${f.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
 <p class="note"></p>
 <figure class="ov-photo" hidden><img alt="" /><figcaption>The real thing. <button data-act="photo">Its story and credit</button></figcaption></figure>
-${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}<button class="ov-sky ov-holo" data-act="holo">See it as a hologram</button><button class="ov-sky ov-holo" data-act="share">Share</button>
+${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}<button class="ov-sky ov-holo" data-act="holo">See it as a hologram</button>
 ${UHD_HTML}`;
     if (f.kind !== "simulation") void this.showPhoto(f);
     if (!webgl2Available()) { this.viewerBox.querySelector(".ov-hint")!.textContent = "3D needs WebGL 2, which this browser lacks."; return; }

@@ -1570,3 +1570,4 @@ body:is(.in-page, .in-hub, .intro-open) .askstar { display: none; }
 @media (max-width: 720px) { .askstar .by-star { flex: 1; justify-content: center; } }
 .details .links { display: flex; flex-wrap: wrap; gap: 8px; }
 .details .links button { background: rgba(214, 232, 243, .04); }
+.ov-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

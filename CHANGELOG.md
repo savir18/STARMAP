@@ -2,7 +2,7 @@
 
 ## December 2026
 
-### Sky guides, sharing, and easier to find (#29)
+### Sky guides, sharing, and easier to find (#30)
 - **A guide to the night sky**: 139 pages you can read without opening the map. All 88 constellations with a chart drawn from the real stars, how to find them and their stories; every object in 3D; tonight's planets, eclipses, meteor showers and Moon phases, worked out again each day; the nearest and the brightest stars, the Blaze Star, Gaia DR4, black holes, satellites, planets, VR, and a page for teachers
 - **Share** on every object and constellation gives a link with its own picture and words
 - **Put the sky on your own website** with one line of code
