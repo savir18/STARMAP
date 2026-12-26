@@ -27,7 +27,8 @@ export const TOP: [string, string][] = [["Constellations", "constellations"], ["
 export const facts = (list: [string, string][]): string => `<dl class="facts">${list.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`;
 /** On a phone a table with long cells turns into a list: each row a small block, each cell with its heading beside it. */
 export const table = (head: string[], rows: string[][], caption: string): string => {
-  const words = (c: string) => c.replace(/<[^>]*>/g, ""), short = head.length <= 3 && rows.every((r) => r.every((c) => words(c).length < 24));
+  const long = (c: string) => { let n = 0, tag = false; for (const x of c) { if (x === "<") tag = true; else if (x === ">") tag = false; else if (!tag) n++; } return n >= 24; }; // letters on the page, not in the markup
+  const short = head.length <= 3 && !rows.some((r) => r.some(long));
   return `<div class="table${short ? "" : " folds"}" tabindex="0" role="region" aria-label="${esc(caption)}"><table role="table"><thead role="rowgroup"><tr role="row">${head.map((h) => `<th scope="col" role="columnheader">${esc(h)}</th>`).join("")}</tr></thead><tbody role="rowgroup">${rows.map((r) => `<tr role="row">${r.map((c, k) => (k ? `<td role="cell" data-h="${esc(head[k])}">${c}</td>` : `<th scope="row" role="rowheader">${c}</th>`)).join("")}</tr>`).join("")}</tbody></table></div>`;
 };
 export const section = (title: string, html: string): string => `<section><h2>${esc(title)}</h2>${html}</section>`;

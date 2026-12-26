@@ -47,7 +47,12 @@ describe("guide pages", () => {
     }
   });
   it("runs no code, and carries data that search engines can read", () => {
-    for (const [path, h] of html) { expect(h, path).toContain("default-src 'none'"); for (const [, kind, text] of h.matchAll(/<script([^>]*)>(.*?)<\/script>/gs)) { expect(kind).toContain("application/ld+json"); expect(() => JSON.parse(text), path).not.toThrow(); } }
+    const OPEN = '<script type="application/ld+json">';
+    for (const [path, h] of html) {
+      expect(h, path).toContain("default-src 'none'");
+      const parts = h.split(OPEN); expect(parts, path).toHaveLength(2); expect(h.toLowerCase().split("<script"), path).toHaveLength(2); // the data, and nothing that runs
+      expect(() => JSON.parse(parts[1].slice(0, parts[1].indexOf("</"))), path).not.toThrow();
+    }
   });
   it("lists every page in the sitemap once", () => {
     const locs = [...sitemap(site.pages, "2026-12-27", "2026-12-01").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
