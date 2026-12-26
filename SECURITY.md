@@ -8,7 +8,7 @@ Only the version on the [live site](https://savir18.github.io/STARMAP/) is suppo
 
 ## What there is to protect
 
-Starloom is a set of plain files. There is no server, no password and no payment. Your place, birthday, badges and settings stay in your browser. Google sign-in is built but switched off; [accounts.md](docs/accounts.md) says what it would store.
+Starloom is a set of plain files. There is no server, no password and no payment. Your place, birthday, badges and settings stay in your browser. Signing in with Google is optional; [accounts.md](docs/accounts.md) says what it stores, and visitors can read the same at `#privacy`.
 
 ## How it is protected
 

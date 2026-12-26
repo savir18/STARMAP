@@ -5,6 +5,7 @@ import { BADGES, bestStreak, type Logbook } from "../ui/games";
 import type { ShareCard } from "../ui/sharecard";
 import type { AccountHandle, Who } from "./account";
 import { FIREBASE } from "./config";
+import { openPrivacy } from "./privacy";
 import { cleanName, COLOURS, EMBLEMS, emblemSvg, NAME_MAX, rank, today, type Profile } from "./profile";
 import { readProgress, writeProgress, type Progress } from "./progress";
 
@@ -32,7 +33,8 @@ export function setupAccount(d: PanelDeps): Account | null {
   let draft: { emblem: string; colour: string; con: string; name: string } | null = null; // being created or edited
 
   const mine = (): Profile | null => (who ? readProgress(localStorage, who.uid).profile : null);
-  const GOOGLE = () => `<button class="pg-google" data-acc="in"${busy ? " disabled" : ""}>${busy ? "Opening Google…" : "Sign in with Google"}</button>`;
+  const PRIVATE = `<button type="button" class="acc-privacy" data-acc="privacy">How your data is used</button>`;
+  const GOOGLE = () => `<button class="pg-google" data-acc="in"${busy ? " disabled" : ""}>${busy ? "Opening Google…" : "Sign in with Google"}</button>${PRIVATE}`;
 
   /** The short line in the Play menu and on the title page. */
   const chip = (): string => {
@@ -71,7 +73,7 @@ ${con ? `<button class="tour-item" data-acc="con"><b>Favourite: <span>${esc(con.
 
   const account = (): string => `<div class="pf-account"><p>Signed in as <b translate="no">${esc(who!.email || who!.name)}</b></p>${asking
     ? `<p>Delete your account, your profile and the saved copy? Badges on this device stay.</p><div class="card-actions"><button data-acc="erase">Yes, delete it</button><button data-acc="keep" class="primary">Keep it</button></div>`
-    : `<div class="card-actions"><button data-acc="out"${busy ? " disabled" : ""}>Sign out</button><button data-acc="ask" class="ghost">Delete my account</button></div>`}</div>`;
+    : `<div class="card-actions"><button data-acc="out"${busy ? " disabled" : ""}>Sign out</button><button data-acc="ask" class="ghost">Delete my account</button></div>`}${PRIVATE}</div>`;
 
   const render = () => {
     const p = mine(), note = msg ? `<p class="account-msg" role="status">${esc(msg)}</p>` : "";
@@ -90,7 +92,13 @@ ${con ? `<button class="tour-item" data-acc="con"><b>Favourite: <span>${esc(con.
     if (!draft || p.profile) { draft = null; render(); } // don't disturb a form someone is filling in, unless their profile just arrived
   }));
 
+  // Phones only let a page open Google's window right after a tap, so the sign-in code is fetched (from this site) as soon as the
+  // button is in view. Nothing is asked of Google until someone taps it, or is signed in already.
+  const near = new IntersectionObserver((list) => { if (list.some((e) => e.isIntersecting)) { near.disconnect(); void import("./account").catch(() => { /* offline: tried again on the tap */ }); } });
+  for (const el of [row, lp, body]) near.observe(el);
+
   const act = async (a: string) => {
+    if (a === "privacy") { openPrivacy(); return; }
     if (busy) return;
     msg = "";
     if (a === "open") { render(); d.open(true); return; }

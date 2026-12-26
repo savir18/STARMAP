@@ -95,7 +95,7 @@ In the **Learn**, **Games** and **Badges** tabs, and on the title page.
 - **You on other worlds** (`?play=worlds`): your age and next birthday on each planet, what something weighs there and how high you would jump
 - **Listen to the sky** (`?play=listen`): a line sweeps over the stars in view and each plays a note. Blue stars are high, red ones low, bright ones loud
 - 43 badges, kept in the logbook. Tap one to see how to earn it and how far along you are. The violet ones are rare
-- A profile with a name, an emblem and a rank, once [Google sign-in](accounts.md) is switched on
+- A profile with a name, an emblem and a rank, after signing in with Google, which is optional ([how it works](accounts.md))
 - Share cards: a picture of your birthday star, score, constellation, badges or profile
 
 **For teachers** (`?play=teach`): seven lesson plans with timings and buttons that open the right activity, printable worksheets with an answer key, and a projector mode with bigger text.

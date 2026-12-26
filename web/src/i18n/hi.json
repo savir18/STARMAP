@@ -862,5 +862,7 @@
  "Drag to turn · pinch to zoom": "घुमाने के लिए खींचें · ज़ूम के लिए दो उँगलियाँ",
  "Drag to turn · scroll to zoom · double-click to reset": "घुमाने के लिए खींचें · ज़ूम के लिए स्क्रोल · पहले जैसा करने के लिए डबल-क्लिक",
  "On": "चालू",
- "Time to launch": "प्रक्षेपण में समय"
+ "Time to launch": "प्रक्षेपण में समय",
+ "How your data is used": "आपके डेटा का उपयोग कैसे होता है",
+ "No analytics and no ads. Signing in is optional; it saves your Google name, email and picture link, your profile, your badges and your constellations.": "न एनालिटिक्स, न विज्ञापन। साइन इन करना ज़रूरी नहीं है; करने पर आपका Google नाम, ईमेल और तस्वीर का लिंक, आपकी प्रोफ़ाइल, बैज और तारामंडल सहेजे जाते हैं।"
 }

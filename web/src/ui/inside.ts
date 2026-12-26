@@ -9,6 +9,9 @@ interface Sheet { el: HTMLDialogElement; body: HTMLElement; foot: HTMLElement; s
 let open: Sheet | null = null;
 /** True while a window is open: the page behind it leaves the keys alone. */
 export const insideOpen = (): boolean => !!open;
+let leaving = 0;
+/** Also true just after closing, until the browser has taken back the window's step in the history. */
+export const insideBusy = (): boolean => !!open || Date.now() < leaving;
 
 function sheet(title: string, kind: "media" | "text", onClose?: () => void): Sheet {
   open?.close();
@@ -21,7 +24,7 @@ function sheet(title: string, kind: "media" | "text", onClose?: () => void): She
   const shut = (back: boolean) => {
     if (stop.signal.aborted) return;
     stop.abort(); open = null; removeEventListener("popstate", onBack);
-    if (back && mine) history.back();
+    if (back && mine) { leaving = Date.now() + 1500; addEventListener("popstate", () => { leaving = 0; }, { once: true }); history.back(); }
     el.close(); el.remove(); onClose?.();
   };
   const onBack = () => shut(false), close = () => shut(true);
@@ -133,4 +136,12 @@ export function openStory(n: { title: string; site: string; url: string; summary
   where.append(make("span", "", `The full story is on ${n.site}:`), " ", a);
   copy.addEventListener("click", () => { void navigator.clipboard?.writeText(n.url).then(() => { copy.textContent = "Copied"; }, () => { /* it can still be selected by hand */ }); });
   s.foot.append(where, copy);
+}
+
+/** A page of the site's own words. */
+export function openText(title: string, parts: [heading: string, lines: string[]][], note = ""): void {
+  const s = sheet(title, "text"), text = make("div", "in-text"); text.lang = "en"; text.translate = false;
+  for (const [heading, lines] of parts) text.append(make("h3", "", heading), ...lines.map((l) => make("p", "", l)));
+  s.body.append(text);
+  if (note) { const n = make("p", "in-from", note); n.lang = "en"; n.translate = false; s.foot.append(n); }
 }

@@ -2,6 +2,12 @@
 
 ## December 2026
 
+### Sign in with Google (#28)
+- **Sign in with Google**, if you like, to create a profile and keep your badges, constellations and best score on all your devices. Everything still works without an account
+- **A privacy page** in plain words, inside the site and at `#privacy`: what is saved, where, who can see it and how to delete it
+- The sign-in code loads when its button comes into view, so phones are less likely to block Google's window
+- Fixed: closing an article, picture or video that was opened over a tab could close the tab too, and even leave the site
+
 ### Tabs open on top of Objects (#27)
 - Fixed: Discover, Learn, Games and Badges opened behind the Objects page, and partly behind the constellation-in-depth and constellation-maker cards
 - The daily challenge and Higher or lower start over the sky when you come from Objects

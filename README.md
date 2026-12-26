@@ -92,7 +92,7 @@ TypeScript, Vite and hand-written WebGL2, with three.js only on the pages that n
 | [Hologram](docs/hologram.md): what you need and how to build one | [Languages](docs/languages.md): how translation works, adding a language |
 | [Changelog](CHANGELOG.md): what changed | [Live data](docs/live-data.md): satellites, exoplanets, news and launches |
 | | [Star data pipeline](docs/data-pipeline.md) and [file format](docs/data-format.md) |
-| | [Accounts](docs/accounts.md): turning on Google sign-in |
+| | [Accounts](docs/accounts.md): Google sign-in and what it stores |
 | | [Security](SECURITY.md): what is protected and how, reporting a problem |
 
 ## Help out

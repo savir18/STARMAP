@@ -31,7 +31,8 @@ import { hashForView, objectFromHash, viewFromHash } from "./ui/hash";
 import { Finder } from "./ui/finder";
 import { animate, describeStar, type Depiction } from "./ui/depict";
 import { fetchWiki, wikiCandidates } from "./data/wiki";
-import { insideOpen, openArticle } from "./ui/inside";
+import { insideBusy, insideOpen, openArticle } from "./ui/inside";
+import { openPrivacy, PRIVACY_HASH } from "./account/privacy";
 import { spectralClass, starFacts } from "./data/query";
 import { temperatureFromBpRp } from "./ui/format";
 import { MAX_YEARS, TimeTravel } from "./astro/timetravel";
@@ -1286,6 +1287,7 @@ const placeBtn = $<HTMLButtonElement>("#place-btn"), placePanel = $<HTMLElement>
 pops.push([layersBtn, layersPanel], [timeBtn, timePanel], [placeBtn, placePanel]);
 for (const [b, p] of pops) b.addEventListener("click", () => togglePanel(b, p));
 document.addEventListener("pointerdown", (e) => {
+  if (insideOpen()) return; // a tap in a window on top is not a tap beside the panel under it
   const t = e.target as Node;
   for (const [b, p] of pops) if (!p.hidden && !p.contains(t) && !b.contains(t) && p !== timePanel) togglePanel(b, p, false);
 });
@@ -2966,7 +2968,7 @@ $<HTMLElement>("#birth-out").addEventListener("click", (e) => {
   }
 });
 
-// ---------------------------------------------------------------- account and profile (off until src/account/config.ts is filled in)
+// ---------------------------------------------------------------- account and profile (src/account/config.ts switches sign-in on)
 const profilePanel = $<HTMLElement>("#profilepanel");
 pops.push([playBtn, profilePanel]);
 const account = setupAccount({
@@ -2978,6 +2980,7 @@ const account = setupAccount({
   open: (on) => { if (on && intro.open) intro.hide(); togglePanel(playBtn, profilePanel, on); },
   locale: dateLocale,
 });
+$("#lp-privacy-more").addEventListener("click", openPrivacy);
 
 // ---------------------------------------------------------------- teacher mode
 const teachPanel = $<HTMLElement>("#teachpanel");
@@ -3771,6 +3774,7 @@ function backTo(s: Step): void {
   goAddress(s.hash, true);
 }
 function goAddress(hash: string, back = false): void {
+  if (hash === PRIVACY_HASH) { if (!insideOpen()) openPrivacy(); return; }
   const page = pageFromHash(hash), tab = hubFromHash(hash);
   if (page) { if (pages.current !== page) openPage(page); return; }
   if (pages.current) { hubBack = null; pages.close(); }
@@ -3792,7 +3796,8 @@ let settling = false;
 function settleSoon(): void {
   if (settling || !trail) return;
   settling = true;
-  queueMicrotask(() => { settling = false; fitPad(); syncCoach(); trail?.settle(); nameTab(); const asked = trail?.away; if (asked) setTimeout(() => trail?.unstick(asked), 1500); });
+  // (a window on top has a step of its own in the history: two steps back at once could lead off the site)
+  queueMicrotask(() => { settling = false; fitPad(); syncCoach(); if (!insideBusy()) trail?.settle(); nameTab(); const asked = trail?.away; if (asked) setTimeout(() => trail?.unstick(asked), 1500); });
 }
 function beginTrail(): void {
   if (trail) return;
@@ -3822,7 +3827,7 @@ async function start(): Promise<void> {
   const thing = objectFromHash(arrivedWith);
   if (page) void dataReady.then(() => { openPage(page); beginTrail(); });
   else if (tab) void dataReady.then(() => { openHub(tab); beginTrail(); });
-  else { if (shouldShowIntro(arrivedWith, introSkipped())) intro.show(); if (thing) void gallery.open(thing); beginTrail(); }
+  else { if (shouldShowIntro(arrivedWith, introSkipped())) intro.show(); if (thing) void gallery.open(thing); beginTrail(); if (arrivedWith === PRIVACY_HASH) openPrivacy(); }
   syncToggles();
   document.body.classList.toggle("red", settings.red);
   syncWhen();

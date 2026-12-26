@@ -17,6 +17,17 @@ export async function checkNav(page, { check, wait, out, prefix }) {
   }
   for (const s of ["#depth-exit", "#maker-exit"]) await page.evaluate((q) => { const e = document.querySelector(q); if (e?.getClientRects().length) e.click(); }, s);
   await page.evaluate(() => { window.starmap.setView("objects"); document.querySelector("#objects-view [data-act=back]")?.click(); window.starmap.setView("map"); }); await wait(500);
+  // a window on top of a tab, closed with a real tap: that once closed the tab as well, went back twice and left the site
+  await click('.rail [data-hub="badges"]'); await isAt("#badges"); await wait(500);
+  for (const how of ["cross", "tap beside it", "Escape", "back button"]) {
+    await click('#account [data-acc="privacy"]'); await wait(400);
+    if (how === "cross") await page.click("dialog.inside .pg-close"); else if (how === "tap beside it") await page.mouse.click(4, 4); else if (how === "Escape") await page.keyboard.press("Escape"); else await page.evaluate(() => history.back());
+    await wait(1200);
+    const left = await page.evaluate(() => ({ at: location.href.startsWith("http") ? location.hash : "off the site", open: !!document.querySelector("dialog.inside"), tab: document.querySelector("#playpanel")?.hidden === false })).catch((e) => ({ at: String(e) }));
+    check(`${prefix}: closing a window over a tab leads back to the tab (${how})`, left.at === "#badges" && !left.open && left.tab, JSON.stringify(left));
+    if (left.at === "off the site") return;
+  }
+  await click("#hub-close"); await isAt("#map"); await wait(300);
   const base = await steps();
   await page.evaluate(() => window.starmap.setView("planetarium")); await isAt("#planetarium"); await page.evaluate(() => window.starmap.setView("map")); await isAt("#map");
   check(`${prefix}: back: going between views of the sky does not pile up steps`, await steps() === base, `${base} → ${await steps()}`);
