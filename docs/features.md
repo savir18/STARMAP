@@ -129,3 +129,11 @@ English, Hindi, Bengali, Tamil, Telugu, Spanish, French, German and Portuguese, 
 ## Nothing leads off the site
 
 No link opens another site or another tab, except the button that asks for a star on GitHub. Wikipedia articles, headlines, 4K pictures and videos open in a window on top of the page (`web/src/ui/inside.ts`), and sources are named in plain text. `web/tests/inside.test.ts` and the browser checks fail if a link to another site appears.
+
+## Sky guides (`/guide/`)
+
+Pages to read, outside the map: [savir18.github.io/STARMAP/guide](https://savir18.github.io/STARMAP/guide/). One for each of the 88 constellations and each famous object, and one each for tonight's sky, eclipses, meteor showers, Moon phases, the nearest and brightest stars, the Blaze Star, Gaia DR4, black holes, satellites, planets of other stars, VR, teachers and embedding. They are in English.
+
+**Share** on an object or a constellation gives the address of its page, which has a picture and words of its own for the preview. `?see=ori` opens a constellation in the live sky (any of the [three-letter names](https://en.wikipedia.org/wiki/IAU_designated_constellations)), and `?see=ori&in=3d` shows it from the side.
+
+**On your own website.** Copy the code from the [embed page](https://savir18.github.io/STARMAP/guide/embed/).

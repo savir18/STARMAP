@@ -47,6 +47,24 @@ What the tests cannot cover, so try it by hand: real phone motion sensors, real 
 | `node scripts/offline-list.mjs` | Rewrites `dist/offline.json`; `npm run build` runs it. Run it again if you add data to `dist/` afterwards |
 | `node scripts/bench.mjs http://localhost:4173` | Measures long pauses while panning and zooming |
 
+## Guide pages
+
+`npm run build` also writes the pages under `/guide/` and the sitemap: `scripts/guide.mjs` runs `scripts/guide/pages.ts`.
+
+| File | Holds |
+|---|---|
+| `scripts/guide/constellations.ts`, `objects.ts` | The words. Object facts come from `src/data/objects.ts` |
+| `scripts/guide/facts.ts`, `sky.ts` | The numbers: stars, sizes, seasons, eclipses, showers, phases |
+| `scripts/guide/chart.ts` | Star charts as SVG |
+| `scripts/guide/page.ts`, `public/guide/guide.css` | The frame and the look. The pages run no code |
+| `src/data/guide.ts` | Addresses. Never change one: people keep links |
+
+- The calendar pages (tonight, eclipses, showers, Moon phases) are worked out again by the daily deploy.
+- After changing a title, a chart or a picture, run `node scripts/guide-cards.mjs` for the pictures shown when a link is shared. A new page needs one, and a test says so.
+- When you change words, change `WRITTEN` in `page.ts` too, so that search engines look again.
+- `node scripts/guide-checks.mjs http://localhost:4173` opens them on three screen sizes and checks sharing, embedding and the request for a star.
+- After a push to `main`, the deploy tells Bing and others through [IndexNow](https://www.indexnow.org). The key is the 32-character `.txt` file in `public/`; it is meant to be public.
+
 ## Workflows
 
 | Workflow | When | Does |

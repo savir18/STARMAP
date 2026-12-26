@@ -123,6 +123,7 @@ export class Gallery {
       const t = e.target as HTMLElement;
       if (t.closest("[data-act=back]")) this.close();
       if (t.closest("[data-act=sky]") && this.current) this.onSky(this.current);
+      if (t.closest("[data-act=share]") && this.current) this.onShare?.(this.current);
       if (t.closest("[data-act=holo]") && this.current) { this.viewer?.stop(); this.onHolo?.(this.current.id); }
       const see = t.closest<HTMLElement>("[data-act=picture], [data-act=video]"), v = this.viewer;
       if (see && this.current && !this.saving) { v?.stop(); openMedia(objectMedia(this.current), see.dataset.act as "picture" | "video", () => { if (this.current && !this.el.hidden) this.viewer?.start(); }); } // leave the graphics card to the video
@@ -161,6 +162,7 @@ export class Gallery {
   onOpen: ((id: string) => void) | null = null;
   onSimEnd: ((id: string) => void) | null = null;
   onHolo: ((id: string) => void) | null = null;
+  onShare: ((f: Famous) => void) | null = null;
 
   // ---------------------------------------------------------------- simulation playback
   private sim: Scene["timeline"] | null = null;
@@ -239,7 +241,7 @@ export class Gallery {
 <dl>${f.facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
 <p class="note"></p>
 <figure class="ov-photo" hidden><img alt="" /><figcaption>The real thing. <button data-act="photo">Its story and credit</button></figcaption></figure>
-${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}<button class="ov-sky ov-holo" data-act="holo">See it as a hologram</button>
+${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}<button class="ov-sky ov-holo" data-act="holo">See it as a hologram</button><button class="ov-sky ov-holo" data-act="share">Share</button>
 ${UHD_HTML}`;
     if (f.kind !== "simulation") void this.showPhoto(f);
     if (!webgl2Available()) { this.viewerBox.querySelector(".ov-hint")!.textContent = "3D needs WebGL 2, which this browser lacks."; return; }

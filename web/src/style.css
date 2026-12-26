@@ -1557,3 +1557,16 @@ html:not([lang="en"]) .lp .intro-more button { white-space: normal; line-height:
 body.red .hub { background-image: none; }
 /* a tab sliding in never makes the page wider */
 .hub { overflow-x: hidden; }
+
+/* ---------------------------------------------------------------- links to the guide pages, and the one time we ask for a star */
+.lp-guide { padding: clamp(48px, 9svh, 96px) var(--lp-edge); border-bottom: 1px solid var(--hair); }
+.lp-guide div { display: flex; flex-wrap: wrap; gap: 10px; }
+.lp-guide a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--text); font-size: .95rem; text-decoration: none; transition: border-color .16s ease; }
+.lp-guide a:hover { border-color: var(--accent); }
+.askstar .by-star { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 16px; border-radius: 3px; background: var(--gold); color: #1c1200; font-size: .9rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.askstar .by-star:hover { filter: brightness(1.12); }
+.askstar p { color: var(--text); }
+body:is(.in-page, .in-hub, .intro-open) .askstar { display: none; }
+@media (max-width: 720px) { .askstar .by-star { flex: 1; justify-content: center; } }
+.details .links { display: flex; flex-wrap: wrap; gap: 8px; }
+.details .links button { background: rgba(214, 232, 243, .04); }

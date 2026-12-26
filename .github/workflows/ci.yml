@@ -40,6 +40,7 @@ jobs:
           npx vite preview --port 4173 &
           sleep 3
           node scripts/shots.mjs http://localhost:4173 shots
+          node scripts/guide-checks.mjs http://localhost:4173 shots
       - name: Sign-in and profiles (with stand-ins for Google and the database)
         run: |
           FAKE_ACCOUNT=1 npx vite build --outDir dist-account

@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: If you use Starloom in teaching or research, please cite it, and credit the star data to ESA/Gaia/DPAC.
+title: "Starloom: an interactive 3D star map built on Gaia DR4"
+type: software
+authors:
+  - given-names: Savir
+    family-names: Ghai
+url: "https://savir18.github.io/STARMAP/"
+repository-code: "https://github.com/savir18/STARMAP"
+license: MIT
