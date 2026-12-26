@@ -25,7 +25,7 @@ If you published the rules before profiles were added (December 2026), publish t
 
 After the first sign-in, people are asked to create a profile: a name (the first name from Google is suggested, and can be changed), one of 12 emblems, a colour and a favourite constellation. The profile page adds a rank, which rises with badges, and some numbers. They can skip it, edit it, or share a picture of it.
 
-Nobody else can see a profile. There is no list of people and no public page.
+Other visitors cannot see a profile (the owner of the Firebase project can). There is no list of people and no public page.
 
 ## What is stored
 

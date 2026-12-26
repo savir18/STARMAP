@@ -52,7 +52,7 @@ export function setupAccount(d: PanelDeps): Account | null {
   <fieldset class="pf-emblems"><legend>Emblem</legend>${Object.entries(EMBLEMS).map(([id, e]) => pick("emblem", id, e.name, emblemSvg(id, f.colour))).join("")}</fieldset>
   <fieldset class="pf-colours"><legend>Colour</legend>${Object.entries(COLOURS).map(([id, c]) => pick("colour", id, c.name, `<i style="background:${c.hex}"></i>`)).join("")}</fieldset>
   <label class="pf-con">Favourite constellation<select name="pf-con"><option value="">None yet</option>${d.constellations().map((c) => `<option value="${c.id}"${c.id === f.con ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
-  <p class="pf-note">Only you see your profile. It is saved to your account.</p>
+  <p class="pf-note">Other visitors can't see your profile. It is saved to your account.</p>
   <div class="card-actions"><button type="submit" class="primary">${editing ? "Save" : "Create profile"}</button>${editing ? `<button type="button" data-acc="cancel">Cancel</button>` : `<button type="button" data-acc="close">Not now</button>`}</div>
 </form>`;
   };
