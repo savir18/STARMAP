@@ -373,7 +373,7 @@
  "Favourite constellation": "Constellation préférée",
  "None yet": "Pas encore",
  "A nickname is fine": "Un pseudo suffit",
- "Only you see your profile. It is saved to your account.": "Vous seul voyez votre profil. Il est enregistré dans votre compte.",
+ "Other visitors can't see your profile. It is saved to your account.": "Les autres visiteurs ne peuvent pas voir votre profil. Il est enregistré dans votre compte.",
  "Create profile": "Créer le profil",
  "Not now": "Pas maintenant",
  "Cancel": "Annuler",
@@ -862,5 +862,7 @@
  "Drag to turn · pinch to zoom": "Glisser pour tourner · pincer pour zoomer",
  "Drag to turn · scroll to zoom · double-click to reset": "Glisser pour tourner · molette pour zoomer · double-clic pour réinitialiser",
  "On": "Oui",
- "Time to launch": "Temps avant le lancement"
+ "Time to launch": "Temps avant le lancement",
+ "How your data is used": "Comment vos données sont utilisées",
+ "No analytics and no ads. Signing in is optional; it saves your Google name, email and picture link, your profile, your badges and your constellations.": "Ni statistiques ni publicité. La connexion est facultative ; elle enregistre votre nom Google, votre e-mail et le lien de votre photo, votre profil, vos badges et vos constellations."
 }

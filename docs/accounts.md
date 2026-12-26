@@ -1,10 +1,10 @@
 # Accounts (Google sign-in)
 
-**Off by default.** Until you add settings, the site shows no sign-in and downloads no sign-in code.
+**On since 27 December 2026**, with the Firebase project `starloom-9ae6d`. To switch it off, set `FIREBASE` to `null` in `web/src/account/config.ts`; the site then shows no sign-in and downloads no sign-in code.
 
-When on, people can sign in with Google to create a profile, and to keep badges, home-made constellations and their best star-hunt score across devices. Nobody needs an account to use the site.
+People can sign in with Google to create a profile, and to keep badges, home-made constellations and their best star-hunt score across devices. Nobody needs an account to use the site.
 
-## Turning it on
+## Setting it up (or moving it to another project)
 
 1. At https://console.firebase.google.com, create a project (the free Spark plan is enough; Analytics is not needed).
 2. **Authentication → Sign-in method**: enable Google.
@@ -25,13 +25,13 @@ If you published the rules before profiles were added (December 2026), publish t
 
 After the first sign-in, people are asked to create a profile: a name (the first name from Google is suggested, and can be changed), one of 12 emblems, a colour and a favourite constellation. The profile page adds a rank, which rises with badges, and some numbers. They can skip it, edit it, or share a picture of it.
 
-Nobody else can see a profile. There is no list of people and no public page.
+Other visitors cannot see a profile (the owner of the Firebase project can). There is no list of people and no public page.
 
 ## What is stored
 
 Firebase keeps the person's Google name, email and picture link. Firestore keeps one document per person with the profile, badges, badge counts, constellations and the best score. The birthday, class name and place never leave the device.
 
-"Delete my account" removes both. If you turn this on, you are responsible for that data: add a short privacy page, and be careful with school classes, since rules for children's accounts vary by country.
+"Delete my account" removes both. The owner of the Firebase project is responsible for that data. The privacy page (`src/account/privacy.ts`, at `#privacy`) says all this to visitors: change it whenever what is stored changes. Be careful with school classes, since rules for children's accounts vary by country.
 
 ## How syncing works
 

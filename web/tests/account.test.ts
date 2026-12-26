@@ -109,3 +109,18 @@ describe("syncing with the account", () => {
     await Promise.all([s.sync(), s.sync(), s.sync()]); expect(cloud.puts).toBe(1);
   });
 });
+
+import { FIREBASE } from "../src/account/config";
+import { PRIVACY } from "../src/account/privacy";
+import { policy } from "../scripts/security-policy";
+describe("sign-in on the real site", () => {
+  it("is on, with a whole set of settings that belong together", () => {
+    expect(FIREBASE).not.toBeNull(); const f = FIREBASE!;
+    expect(f.apiKey).toMatch(/^AIza[\w-]{35}$/); expect(f.authDomain).toBe(`${f.projectId}.firebaseapp.com`); expect(f.appId).toMatch(/^1:\d+:web:[0-9a-f]+$/);
+    expect(policy(f)).toContain(`frame-src https://${f.authDomain};`);
+  });
+  it("comes with a privacy page that names everything saved", () => {
+    const all = PRIVACY.flatMap(([, l]) => l).join(" ");
+    for (const w of ["name", "email", "picture", "profile", "emblem", "colour", "constellation", "badges", "counts", "star-hunt score", "Delete my account", "Firebase"]) expect(all).toContain(w);
+  });
+});

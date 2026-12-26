@@ -27,6 +27,11 @@ for (const [w, h, p] of [[1280, 800, "desktop"], [390, 844, "phone"]]) {
   await page.evaluate(() => localStorage.setItem("fake.person", "asha"));
   await click("#hunt-btn"); await wait(200);
   await page.evaluate(() => document.querySelector("#account").scrollIntoView()); await page.screenshot({ path: `${out}/${p}-account-0.png` });
+  await click('[data-hub="badges"]'); await wait(500); await click('#account [data-acc="privacy"]'); await wait(300);
+  check(`${p}: the privacy page opens inside the site and fits`, await page.$eval("dialog.inside", (e) => { const r = e.getBoundingClientRect(), b = e.querySelector(".in-body"); return /Deleting it/.test(e.textContent) && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && b.scrollWidth <= b.clientWidth + 1; }));
+  await page.screenshot({ path: `${out}/${p}-account-privacy.png` });
+  await page.keyboard.press("Escape"); await wait(400);
+  check(`${p}: closing it leads back to the sign-in button`, !(await page.$("dialog.inside")) && (await page.$eval('#account [data-acc="in"]', (e) => e.getBoundingClientRect().width > 0)));
   await click('#account [data-acc="in"]'); await wait(400);
   check(`${p}: the first sign-in goes straight to "Create your profile"`, (await panel()) && /Create your profile/.test(await text("#profile-body")));
   check(`${p}: only the first name is suggested`, (await page.$eval('[name="pf-name"]', (e) => e.value)) === "Asha");
@@ -74,6 +79,9 @@ for (const [w, h, p] of [[1280, 800, "desktop"], [390, 844, "phone"]]) {
   await click('[data-acc="erase"]'); await wait(300);
   check(`${p}: deleting removes the saved copy, not the badges`, (await store("fake.cloud.asha")) === null && (await store("starmap.profile")) === null && (await store("starmap.badges")).length >= 2 && /Sign in/.test(await text("#profile-body")));
 }
+await open("#privacy"); await wait(500);
+check("the privacy page has an address of its own", /Where it is kept/.test(await text("dialog.inside")));
+await page.keyboard.press("Escape"); await wait(400); check("closing it stays on the site", (await page.url()).startsWith(url) && !(await page.$("dialog.inside")));
 check("no console errors", !errors.length, errors.join(" | "));
 await browser.close();
 process.exit(results.every(Boolean) ? 0 : 1);

@@ -13,7 +13,7 @@ export interface AccountHandle { signIn(): Promise<void>; signOut(): Promise<voi
 /** Error codes from Firebase, in plain words; null means the person simply closed the window. */
 export function authMessage(code: string): string | null {
   if (/popup-closed|cancelled-popup|user-cancelled/.test(code)) return null;
-  if (/popup-blocked/.test(code)) return "Your browser blocked the sign-in window. Allow pop-ups for this site and try again.";
+  if (/popup-blocked/.test(code)) return "Your browser blocked the sign-in window. Tap the button once more. If that doesn't help, allow pop-ups for this site.";
   if (/network/.test(code)) return "No connection. Your progress is still saved on this device.";
   if (/unauthorized-domain/.test(code)) return "Sign-in isn't set up for this web address yet.";
   return "Sign-in didn't work. Your progress is still saved on this device.";

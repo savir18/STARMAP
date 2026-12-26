@@ -373,7 +373,7 @@
  "Favourite constellation": "பிடித்த விண்மீன் குழு",
  "None yet": "இன்னும் இல்லை",
  "A nickname is fine": "புனைபெயரும் போதும்",
- "Only you see your profile. It is saved to your account.": "உங்கள் சுயவிவரம் உங்களுக்கு மட்டுமே தெரியும். அது உங்கள் கணக்கில் சேமிக்கப்படும்.",
+ "Other visitors can't see your profile. It is saved to your account.": "மற்ற பார்வையாளர்கள் உங்கள் சுயவிவரத்தைப் பார்க்க முடியாது. அது உங்கள் கணக்கில் சேமிக்கப்படும்.",
  "Create profile": "சுயவிவரம் உருவாக்கு",
  "Not now": "இப்போது வேண்டாம்",
  "Cancel": "ரத்து செய்",
@@ -862,5 +862,7 @@
  "Drag to turn · pinch to zoom": "திருப்ப இழுக்கவும் · பெரிதாக்க இரு விரல்கள்",
  "Drag to turn · scroll to zoom · double-click to reset": "திருப்ப இழுக்கவும் · பெரிதாக்க உருட்டவும் · மீட்டமைக்க இரட்டைக் கிளிக்",
  "On": "ஆம்",
- "Time to launch": "ஏவுதலுக்கான நேரம்"
+ "Time to launch": "ஏவுதலுக்கான நேரம்",
+ "How your data is used": "உங்கள் தரவு எப்படிப் பயன்படுகிறது",
+ "No analytics and no ads. Signing in is optional; it saves your Google name, email and picture link, your profile, your badges and your constellations.": "கண்காணிப்பு இல்லை, விளம்பரங்கள் இல்லை. உள்நுழைவது விருப்பம்; உள்நுழைந்தால் உங்கள் Google பெயர், மின்னஞ்சல், பட இணைப்பு, சுயவிவரம், பதக்கங்கள், விண்மீன் குழுக்கள் சேமிக்கப்படும்."
 }
