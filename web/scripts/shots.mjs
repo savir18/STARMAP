@@ -691,7 +691,7 @@ await page.screenshot({ path: `${out}/hindi.png` });
 await page.evaluate(() => { const s = document.querySelector("select.lang-pick"); s.value = "en"; s.dispatchEvent(new Event("change")); });
 await page.waitForFunction(() => document.documentElement.lang === "en" && document.querySelector('[data-view="map"] span')?.textContent === "Sky map", { timeout: 15000 }).catch(() => {});
 check("the language picker brings English back", await page.evaluate(() => document.querySelector('[data-view="map"] span').textContent === "Sky map"));
-check("the title page offers sign-in", await page.evaluate(() => { const b = document.querySelector('#lp-signin [data-acc="in"]'); return !!b && b.getClientRects().length > 0; }));
+check("the Badges tab offers sign-in", await page.evaluate(async () => { document.querySelector('[data-hub="badges"]').click(); await new Promise((r) => setTimeout(r, 600)); const b = document.querySelector('#account [data-acc="in"]'), ok = !!b && b.getClientRects().length > 0; document.querySelector("#hub-close").click(); await new Promise((r) => setTimeout(r, 600)); return ok; }));
 
 // a VR headset, played by Meta's emulator (iwer)
 await page.goto(`${url}#planetarium`, { waitUntil: "load" });
