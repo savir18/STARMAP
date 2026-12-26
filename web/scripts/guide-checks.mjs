@@ -46,6 +46,11 @@ for (const [w, h, name] of [[1440, 900, "desktop"], [390, 844, "phone"], [320, 5
   check("it does not ask for a star while a panel is open", await page.$eval("#askstar", (e) => e.hidden));
   await page.keyboard.press("Escape"); await page.waitForFunction(() => !document.querySelector("#askstar").hidden, { timeout: 25000 }).catch(() => {});
   check("it asks for a star once things are quiet", await page.$eval("#askstar", (e) => !e.hidden && getComputedStyle(e).display !== "none")); await page.screenshot({ path: `${out}/guide-ask.png` });
+  const seen = () => page.$eval("#askstar", (e) => e.getClientRects().length > 0), aside = [];
+  for (const [what, on, off] of [["an object", () => { location.hash = "#objects/m31"; }, () => { location.hash = "#planetarium"; }], ["the Learn tab", () => document.querySelector('[data-hub="learn"]').click(), () => document.querySelector("#hub-close").click()], ["a star's card", () => window.starmap && document.querySelector("#help").click(), () => document.querySelector("#close-details").click()]]) {
+    await page.evaluate(on); await wait(1500); if (await seen()) aside.push(`stays over ${what}`); await page.evaluate(off); await wait(1500); if (!(await seen())) aside.push(`does not come back after ${what}`);
+  }
+  check("it steps aside for whatever is opened, and comes back", !aside.length, aside.join(", "));
   await page.evaluate(() => document.querySelector("#askstar button").click()); check("Not now closes it", await page.$eval("#askstar", (e) => e.hidden));
   await page.evaluate(() => localStorage.setItem("starmap.badges", '["night","reader","planner"]')); await moon(); await page.keyboard.press("Escape"); await wait(12000);
   check("it never asks again", await page.$eval("#askstar", (e) => e.hidden));

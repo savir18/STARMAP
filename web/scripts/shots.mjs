@@ -23,6 +23,8 @@ const page = await browser.newPage();
 page.on("console", (m) => { if (m.type() === "error" && !/wikipedia\.org|wikimedia\.org|api\.github\.com/.test(m.location()?.url ?? "")) errors.push(m.text()); });
 page.on("error", (e) => console.error("the page crashed:", e.message));
 page.on("pageerror", (e) => errors.push(String(e)));
+// the one request for a star comes by the clock, so it would turn up at a different place on every run: guide-checks.mjs tests it
+await page.evaluateOnNewDocument(() => { try { localStorage.setItem("starmap.asked", "1"); } catch { /* no storage on this page */ } });
 // nothing may lead off the site: every link that ever appears is noted, and so is every new tab
 await page.evaluateOnNewDocument(() => {
   window.leads = new Set(JSON.parse(sessionStorage.getItem("leads") ?? "[]"));

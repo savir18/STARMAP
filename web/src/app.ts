@@ -3755,7 +3755,7 @@ let askTimer: ReturnType<typeof setTimeout> | null = null;
 /** After a finished tour or a few badges, and only once things are quiet again, ask once for a star on GitHub. Never again after that. */
 function thankLater(): void {
   if (askTimer || !timeToAsk({ asked: wasAsked(), tours: logbook.items("tours").length, badges: logbook.count, classroom: document.body.classList.contains("presenter"), embedded: window.top !== window })) return;
-  const quiet = () => !intro.open && !pages.current && playPanel.hidden && !openTool() && !insideBusy() && toastEl.hidden && !medalQueue.length && coach.hidden && !document.hidden && !document.querySelector("dialog[open]");
+  const quiet = () => settings.view !== "objects" && !intro.open && !pages.current && playPanel.hidden && !openTool() && !insideBusy() && toastEl.hidden && !medalQueue.length && coach.hidden && !document.hidden && !document.querySelector("dialog[open]");
   const look = () => { if (!quiet()) { askTimer = setTimeout(look, 4000); return; } askTimer = null; noteAsked(); askBox.hidden = false; };
   askTimer = setTimeout(look, 6000);
 }

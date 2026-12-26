@@ -1566,7 +1566,8 @@ body.red .hub { background-image: none; }
 .askstar .by-star { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 16px; border-radius: 3px; background: var(--gold); color: #1c1200; font-size: .9rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .askstar .by-star:hover { filter: brightness(1.12); }
 .askstar p { color: var(--text); }
-body:is(.in-page, .in-hub, .intro-open) .askstar { display: none; }
+/* only over the open sky: it steps aside for anything you open, and is there again afterwards */
+body:is(.in-page, .in-hub, .intro-open, .mode-objects, .has-details, .touring, .quizzing, .hunting, .making, .in-depth, .in-scale, .in-holo, .in-vr, .pointing, .finder-open) .askstar, body:has(.pop:not([hidden]), .meteorbar:not([hidden]), dialog[open]) .askstar { display: none; }
 @media (max-width: 720px) { .askstar .by-star { flex: 1; justify-content: center; } }
 .details .links { display: flex; flex-wrap: wrap; gap: 8px; }
 .details .links button { background: rgba(214, 232, 243, .04); }
