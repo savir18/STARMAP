@@ -2,6 +2,10 @@
 
 ## December 2026
 
+### Sign-in greets you (#29)
+- The first time you open the site, a card offers to sign you in with Google or carry on without an account. It is shown once; links to a particular view go straight there
+- A sign-in button sits on the title page, under "Launch star map". Once you are signed in it opens your profile
+
 ### Sign in with Google (#28)
 - **Sign in with Google**, if you like, to create a profile and keep your badges, constellations and best score on all your devices. Everything still works without an account
 - **A privacy page** in plain words, inside the site and at `#privacy`: what is saved, where, who can see it and how to delete it

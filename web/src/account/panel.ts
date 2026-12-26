@@ -22,13 +22,19 @@ export interface PanelDeps {
   locale: () => string;
 }
 const esc = (t: string) => t.replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[m]!);
-const SIGNED = "starmap.signedIn";
+const SIGNED = "starmap.signedIn", WELCOMED = "starmap.welcomed";
+const flag = (k: string): boolean => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
 
-export interface Account { refresh: () => void }
+export interface Account {
+  refresh: () => void;
+  /** The first thing a new visitor sees: sign in, or carry on without an account. Asked once. */
+  welcome: () => void;
+}
 export function setupAccount(d: PanelDeps): Account | null {
   if (!FIREBASE || window.top !== window.self) return null; // and none inside another site's frame, where it could be laid under a decoy
   const cfg = FIREBASE, $ = (s: string) => document.querySelector<HTMLElement>(s)!;
-  const row = $("#account"), lp = $("#lp-account"), body = $("#profile-body");
+  const row = $("#account"), lp = $("#lp-account"), body = $("#profile-body"), hero = $("#lp-signin");
+  let card: HTMLDialogElement | null = null;
   let acc: AccountHandle | null = null, who: Who | null = null, busy = false, asking = false, msg = "";
   let draft: { emblem: string; colour: string; con: string; name: string } | null = null; // being created or edited
 
@@ -42,6 +48,15 @@ export function setupAccount(d: PanelDeps): Account | null {
     if (!who) return `<p>Sign in to create a profile and keep your badges on all your devices. You don't need an account to use Starloom.</p>${GOOGLE()}`;
     return `<button class="pf-chip" data-acc="open">${p ? emblemSvg(p.emblem, p.colour) : emblemSvg("star", "teal")}<span>${p ? `<b translate="no">${esc(p.name)}</b><span>${rank(got).name}</span>` : "<b>Create your profile</b><span>Pick a name and an emblem</span>"}</span><i aria-hidden="true">→</i></button>`;
   };
+
+  /** On the title page, right under the button that opens the map. */
+  const heroBit = (): string => {
+    const p = mine();
+    if (who) return `<button data-acc="open">${p ? emblemSvg(p.emblem, p.colour) : ""}<span${p ? ' translate="no"' : ""}>${p ? esc(p.name) : "Create your profile"}</span></button>`;
+    return flag(SIGNED) ? "" : `<button data-acc="in"${busy ? " disabled" : ""}>${busy ? "Opening Google…" : "Sign in with Google"}</button>`; // signed in before: their name is on its way
+  };
+  const cardBit = (note: string): string => `<h2 id="welcome-title">Welcome to Starloom</h2><p>Sign in to create a profile and keep your badges on all your devices. You don't need an account to use Starloom.</p>${GOOGLE()}${note}<button type="button" class="wl-skip" data-acc="skip">Continue without an account</button>`;
+  const shutCard = () => { if (!card) return; const c = card; card = null; c.close(); c.remove(); try { localStorage.setItem(WELCOMED, "1"); } catch { /* private mode: asked again next time */ } };
 
   const form = (): string => {
     const f = draft!, editing = !!mine();
@@ -77,7 +92,8 @@ ${con ? `<button class="tour-item" data-acc="con"><b>Favourite: <span>${esc(con.
 
   const render = () => {
     const p = mine(), note = msg ? `<p class="account-msg" role="status">${esc(msg)}</p>` : "";
-    row.innerHTML = chip() + note; lp.innerHTML = chip() + note;
+    row.innerHTML = chip() + note; lp.innerHTML = chip() + note; hero.innerHTML = heroBit() + (card ? "" : note);
+    if (card) { const inner = card.firstElementChild!, held = inner.contains(document.activeElement); inner.innerHTML = cardBit(note); if (held && !busy) inner.querySelector<HTMLElement>(".pg-google")!.focus(); }
     if (!who) body.innerHTML = `<h3 id="profile-title">Your profile</h3>${chip()}${note}`;
     else { if (!p && !draft) draft = start(); body.innerHTML = (draft ? form() : profile(p!)) + note + (draft && p ? "" : account()); }
   };
@@ -95,10 +111,11 @@ ${con ? `<button class="tour-item" data-acc="con"><b>Favourite: <span>${esc(con.
   // Phones only let a page open Google's window right after a tap, so the sign-in code is fetched (from this site) as soon as the
   // button is in view. Nothing is asked of Google until someone taps it, or is signed in already.
   const near = new IntersectionObserver((list) => { if (list.some((e) => e.isIntersecting)) { near.disconnect(); void import("./account").catch(() => { /* offline: tried again on the tap */ }); } });
-  for (const el of [row, lp, body]) near.observe(el);
+  for (const el of [row, lp, body, hero]) near.observe(el);
 
   const act = async (a: string) => {
     if (a === "privacy") { openPrivacy(); return; }
+    if (a === "skip") { shutCard(); render(); return; }
     if (busy) return;
     msg = "";
     if (a === "open") { render(); d.open(true); return; }
@@ -121,10 +138,20 @@ ${con ? `<button class="tour-item" data-acc="con"><b>Favourite: <span>${esc(con.
       const { authMessage } = await import("./account");
       msg = authMessage(String((err as { code?: string }).code ?? err)) ?? "";
     }
-    busy = false; render();
+    busy = false; if (who) shutCard(); render();
     if (a === "in" && who && !mine()) d.open(true); // the first time: straight to "Create your profile"
   };
-  for (const el of [row, lp, body]) el.addEventListener("click", (e) => { const a = (e.target as HTMLElement).closest<HTMLElement>("[data-acc]")?.dataset.acc; if (a) { e.stopPropagation(); void act(a); } });
+  const onClick = (e: Event) => { const a = (e.target as HTMLElement).closest<HTMLElement>("[data-acc]")?.dataset.acc; if (a) { e.stopPropagation(); void act(a); } };
+  for (const el of [row, lp, body, hero]) el.addEventListener("click", onClick);
+  const welcome = () => {
+    if (card || who || flag(SIGNED) || flag(WELCOMED)) return;
+    const c = card = document.createElement("dialog"); c.className = "welcome"; c.setAttribute("aria-labelledby", "welcome-title"); c.append(document.createElement("div"));
+    c.addEventListener("click", onClick);
+    c.addEventListener("cancel", (e) => { e.preventDefault(); void act("skip"); }); // Escape, or Back on Android
+    c.addEventListener("close", () => { if (card === c) void act("skip"); });
+    c.addEventListener("keydown", (e) => e.stopPropagation()); // the map and the title page have keys of their own
+    document.body.append(c); render(); c.showModal(); near.observe(c);
+  };
   body.addEventListener("input", (e) => {
     const t = e.target as HTMLInputElement;
     if (!draft) return;
@@ -149,11 +176,11 @@ ${con ? `<button class="tour-item" data-acc="con"><b>Favourite: <span>${esc(con.
   });
 
   $("#lp-privacy").textContent = "No analytics and no ads. Signing in is optional; it saves your Google name, email and picture link, your profile, your badges and your constellations.";
-  row.hidden = lp.hidden = false; render();
+  row.hidden = lp.hidden = hero.hidden = false; render();
   try { if (localStorage.getItem(SIGNED)) void load().catch(() => { /* offline: progress stays here */ }); } catch { /* private mode */ }
   // save when the page is put away, and now and then while it is open
   const save = () => { void acc?.sync().catch(() => { /* tried again later */ }); };
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
   setInterval(save, 60e3);
-  return { refresh: () => { if (!draft) render(); } };
+  return { refresh: () => { if (!draft) render(); }, welcome };
 }

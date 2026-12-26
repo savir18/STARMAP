@@ -38,7 +38,7 @@ async function run(width, height, prefix) {
   await page.setViewport({ width, height, deviceScaleFactor: 1 });
   // the title screen keeps the sky moving, so wait for "load" and the data, not for network quiet
   await page.goto(url, { waitUntil: "load" });
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem("starmap.welcomed", "1"); });
   await page.goto(url, { waitUntil: "load" });
   await page.waitForFunction(() => document.querySelector("#status")?.textContent === "", { timeout: 20000 });
   await wait(700);
@@ -691,7 +691,7 @@ await page.screenshot({ path: `${out}/hindi.png` });
 await page.evaluate(() => { const s = document.querySelector("select.lang-pick"); s.value = "en"; s.dispatchEvent(new Event("change")); });
 await page.waitForFunction(() => document.documentElement.lang === "en" && document.querySelector('[data-view="map"] span')?.textContent === "Sky map", { timeout: 15000 }).catch(() => {});
 check("the language picker brings English back", await page.evaluate(() => document.querySelector('[data-view="map"] span').textContent === "Sky map"));
-check("sign-in stays hidden until it is set up", await page.evaluate(() => document.querySelector("#account").hidden));
+check("the title page offers sign-in", await page.evaluate(() => { const b = document.querySelector('#lp-signin [data-acc="in"]'); return !!b && b.getClientRects().length > 0; }));
 
 // a VR headset, played by Meta's emulator (iwer)
 await page.goto(`${url}#planetarium`, { waitUntil: "load" });
