@@ -4,6 +4,7 @@ import puppeteer from "puppeteer-core";
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const page = await browser.newPage();
 await page.setViewport({ width: 1200, height: 630 });
+await page.evaluateOnNewDocument(() => { try { localStorage.setItem("starmap.welcomed", "1"); } catch { /* none */ } });
 await page.goto(process.argv[2] ?? "http://localhost:4173", { waitUntil: "load" });
 await page.waitForFunction(() => window.starmap?.gmax > 0, { timeout: 60000 });
 await page.evaluate(() => { document.querySelector(".intro-launch").click(); const S = window.starmap; S.setView("planetarium"); });

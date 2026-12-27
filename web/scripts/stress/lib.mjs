@@ -27,6 +27,7 @@ export async function open(browser, { viewport = DESKTOP, at = "/#map", before, 
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
   await page.setViewport(viewport);
   if (!sw) await page.evaluateOnNewDocument(() => { try { Object.defineProperty(navigator, "serviceWorker", { value: undefined }); } catch { /* fixed */ } });
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("starmap.welcomed", "1"); } catch { /* none */ } });
   if (storage) await page.evaluateOnNewDocument((s) => { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, storage);
   if (before) await page.evaluateOnNewDocument(before);
   if (intercept) { await page.setRequestInterception(true); page.on("request", (r) => { Promise.resolve(intercept(r)).catch(() => {}); }); }

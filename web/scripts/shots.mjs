@@ -40,7 +40,7 @@ async function run(width, height, prefix) {
   await page.setViewport({ width, height, deviceScaleFactor: 1 });
   // the title screen keeps the sky moving, so wait for "load" and the data, not for network quiet
   await page.goto(url, { waitUntil: "load" });
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem("starmap.welcomed", "1"); });
   await page.goto(url, { waitUntil: "load" });
   await page.waitForFunction(() => document.querySelector("#status")?.textContent === "", { timeout: 20000 });
   await wait(700);
@@ -694,7 +694,8 @@ await page.screenshot({ path: `${out}/hindi.png` });
 await page.evaluate(() => { const s = document.querySelector("select.lang-pick"); s.value = "en"; s.dispatchEvent(new Event("change")); });
 await page.waitForFunction(() => document.documentElement.lang === "en" && document.querySelector('[data-view="map"] span')?.textContent === "Sky map", { timeout: 15000 }).catch(() => {});
 check("the language picker brings English back", await page.evaluate(() => document.querySelector('[data-view="map"] span').textContent === "Sky map"));
-check("sign-in stays hidden until it is set up", await page.evaluate(() => document.querySelector("#account").hidden));
+await page.waitForFunction(() => window.starmap?.gmax > 0, { timeout: 60000 }); // a change of language loads the page again
+check("the Badges tab offers sign-in", await page.evaluate(async () => { document.querySelector('[data-hub="badges"]').click(); await new Promise((r) => setTimeout(r, 600)); const b = document.querySelector('#account [data-acc="in"]'), ok = !!b && b.getClientRects().length > 0; document.querySelector("#hub-close").click(); await new Promise((r) => setTimeout(r, 600)); return ok; }));
 
 // a VR headset, played by Meta's emulator (iwer)
 await page.goto(`${url}#planetarium`, { waitUntil: "load" });

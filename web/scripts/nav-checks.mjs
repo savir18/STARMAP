@@ -73,6 +73,14 @@ export async function checkNav(page, { check, wait, out, prefix }) {
 export async function checkFirst(page, { check, wait, out, prefix, url }) {
   await page.goto(url, { waitUntil: "load" }); await page.evaluate(() => localStorage.clear()); await page.goto(url, { waitUntil: "load" });
   await page.waitForFunction(() => window.starmap?.gmax > 0, { timeout: 60000 }); await wait(900);
+  const card = await page.evaluate(() => { const e = document.querySelector("dialog.welcome"), r = e?.getBoundingClientRect(); return e && { fits: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && e.scrollHeight <= e.clientHeight + 1, says: e.textContent }; });
+  check(`${prefix}: first visit: sign-in is the first thing to appear, with a way past it`, card?.fits && /Sign in with Google/.test(card.says) && /Continue without an account/.test(card.says), JSON.stringify(card)); await page.screenshot({ path: `${out}/${prefix}-60-welcome.png` });
+  await page.click("dialog.welcome .acc-privacy"); await wait(400); const read = await page.$("dialog.inside"); await page.keyboard.press("Escape"); await wait(500);
+  check(`${prefix}: first visit: the privacy page opens over the card and leads back to it`, read && !(await page.$("dialog.inside")) && await page.$("dialog.welcome"));
+  await page.click("dialog.welcome .wl-skip"); await wait(300);
+  check(`${prefix}: first visit: carrying on without an account leads to the title page`, await page.evaluate(() => !document.querySelector("dialog.welcome") && !document.querySelector("#intro").hidden && document.querySelector('#lp-signin [data-acc="in"]').getClientRects().length > 0));
+  await page.reload({ waitUntil: "load" }); await page.waitForFunction(() => window.starmap?.gmax > 0, { timeout: 60000 }); await wait(900);
+  check(`${prefix}: first visit: the card is not shown again`, !(await page.$("dialog.welcome")));
   const title = await page.evaluate(() => { const r = document.querySelector(".intro-launch").getBoundingClientRect(); return { seen: r.bottom <= innerHeight, hash: location.hash, coach: document.querySelector("#coach").hidden }; });
   check(`${prefix}: first visit: the way in is on the first screen`, title.seen && title.hash === "" && title.coach, JSON.stringify(title));
   await page.evaluate(() => document.querySelector(".intro-launch").click()); await wait(1400);
