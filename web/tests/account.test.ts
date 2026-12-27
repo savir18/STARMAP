@@ -7,6 +7,13 @@ beforeEach(() => { store = new Mem(); });
 const P = (p: Partial<Progress>): Progress => ({ badges: [], tallies: {}, mine: [], huntBest: 0, profile: null, ...p });
 
 describe("progress that follows an account", () => {
+  it("is not upset by a count named like something every object has", () => {
+    for (const k of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      const odd = cleanProgress(JSON.parse(`{"tallies":{"${k}":["a"],"days":["2"]}}`)), mine = P({ tallies: { days: ["1"] } });
+      expect(mergeProgress(odd, mine).tallies).toEqual({ days: ["2", "1"] }); expect(mergeProgress(mine, odd).tallies).toEqual({ days: ["1", "2"] });
+      expect(({} as Record<string, unknown>).a).toBeUndefined();
+    }
+  });
   it("joins two devices without losing anything", () => {
     const m = mergeProgress(P({ badges: ["a", "b"], tallies: { x: ["1"] }, mine: ["Kite~1"], huntBest: 40 }), P({ badges: ["b", "c"], tallies: { x: ["2"], y: ["3"] }, mine: ["Kite~1", "Boat~2"], huntBest: 90 }));
     expect(m.badges.sort()).toEqual(["a", "b", "c"]);

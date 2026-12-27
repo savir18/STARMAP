@@ -24,6 +24,12 @@ describe("the site's code", () => {
 describe("emblems", () => {
   it("take only names from their own lists", () => { for (const bad of ['"><img src=x onerror=1>', "constructor", "__proto__"]) { const s = emblemSvg(bad, bad); expect(s).toContain('data-look="star-teal"'); expect(s).not.toContain("<img"); } });
 });
+describe("packages", () => {
+  it("come from npm's own server, each with a fingerprint", () => {
+    const all = Object.entries(JSON.parse(read("web/package-lock.json")).packages as Record<string, { resolved?: string; integrity?: string }>).filter(([k]) => k);
+    for (const [k, p] of all) { expect(p.resolved, k).toMatch(/^https:\/\/registry\.npmjs\.org\//); expect(p.integrity, k).toMatch(/^sha512-/); }
+  });
+});
 describe("the builds on GitHub", () => {
   const files = readdirSync(new URL("../../.github/workflows/", import.meta.url));
   it("use tools pinned to an exact copy, and may only read unless they must write", () => {
@@ -32,6 +38,7 @@ describe("the builds on GitHub", () => {
       for (const [, use] of y.matchAll(/uses: (\S+)/g)) expect(use, f).toMatch(/@[0-9a-f]{40}$/);
       expect(y, f).toMatch(/^permissions:\n {2}contents: read$/m);
       for (const [step] of y.matchAll(/actions\/checkout@[^\n]*\n(?:\s+with:\n(?:\s{10,}[^\n]*\n)*)?/g)) expect(step, f).toContain("persist-credentials: false");
+      if (/deploy-pages/.test(y)) expect(y, f).not.toMatch(/cache: npm|actions\/cache/); // what goes live is built from fresh, checked downloads
       expect(y, f).not.toMatch(/pull_request_target|\$\{\{ *github\.(event|head_ref)/);
     }
   });
