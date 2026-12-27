@@ -73,7 +73,7 @@ for (const [size, w, h] of [["phone", 390, 844], ["small phone", 360, 640], ["de
   const page = await browser.newPage(), touch = size !== "desktop";
   page.on("pageerror", (e) => fault("0 errors", String(e), size));
   await page.setViewport({ width: w, height: h, isMobile: touch, hasTouch: touch });
-  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("starmap.coached", "1"); } catch { /* none */ } });
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem("starmap.coached", "1"); localStorage.setItem("starmap.welcomed", "1"); } catch { /* none */ } });
   await page.goto(url, { waitUntil: "load" }); await page.waitForFunction(() => window.starmap?.gmax > 0, { timeout: 60000 }); await wait(1800);
   const note = async (where) => { for (const [r, x] of await page.evaluate(measure)) fault(r, x, `${size}: ${where}`); await focusRing(page, `${size}: ${where}`); };
   if (!only) { await page.evaluate(() => { for (const e of document.querySelectorAll(".rv")) e.classList.add("in"); }); await wait(600); await note("title"); }

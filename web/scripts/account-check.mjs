@@ -50,7 +50,8 @@ for (const [w, h, p] of [[1280, 800, "desktop"], [390, 844, "phone"]]) {
   const cloud = await store("fake.cloud.asha");
   check(`${p}: it is saved to the account`, cloud?.profile?.name === "Star <i>Asha</i>" && cloud.profile.emblem === "saturn" && cloud.profile.con === "Ori" && cloud.badges.length === 2, JSON.stringify(cloud));
   await page.screenshot({ path: `${out}/${p}-account-2-profile.png` });
-  await open("");
+  await page.evaluate(() => localStorage.removeItem("starmap.welcomed")); await open("");
+  check(`${p}: someone signed in is not asked to sign in`, !(await page.$("dialog.welcome")));
   await page.waitForFunction(() => /Asha/.test(document.querySelector("#lp-account").innerText), { timeout: 5000 }).catch(() => {});
   check(`${p}: still signed in after a reload; the title page shows it`, /Asha/.test(await text("#lp-account")));
   await click('#lp-account [data-acc="open"]'); await wait(700);
@@ -79,6 +80,10 @@ for (const [w, h, p] of [[1280, 800, "desktop"], [390, 844, "phone"]]) {
   await click('[data-acc="erase"]'); await wait(300);
   check(`${p}: deleting removes the saved copy, not the badges`, (await store("fake.cloud.asha")) === null && (await store("starmap.profile")) === null && (await store("starmap.badges")).length >= 2 && /Sign in/.test(await text("#profile-body")));
 }
+await page.evaluate(() => { localStorage.clear(); localStorage.setItem("fake.person", "closed"); }); await open("");
+await page.click("dialog.welcome .pg-google"); await wait(300); check("the welcome card stays if Google's window is closed", !!(await page.$("dialog.welcome")));
+await page.evaluate(() => localStorage.setItem("fake.person", "asha")); await page.click("dialog.welcome .pg-google"); await wait(900);
+check("signing in on the welcome card leads to creating a profile", !(await page.$("dialog.welcome")) && (await panel()) && /Create your profile/.test(await text("#profile-body")));
 await open("#privacy"); await wait(500);
 check("the privacy page has an address of its own", /Where it is kept/.test(await text("dialog.inside")));
 await page.keyboard.press("Escape"); await wait(400); check("closing it stays on the site", (await page.url()).startsWith(url) && !(await page.$("dialog.inside")));

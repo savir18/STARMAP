@@ -3821,6 +3821,7 @@ async function start(): Promise<void> {
   ready = true;
   resize();
   const arrivedWith = ARRIVED; // setView rewrites the hash, so decide about the title screen first
+  if (shouldShowIntro(arrivedWith, false)) account?.welcome(); // at the front door; a link to something goes straight there
   setView(viewFromHash(arrivedWith) ?? settings.view);
   const page = pageFromHash(arrivedWith);
   const tab = hubFromHash(arrivedWith);
