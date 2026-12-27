@@ -48,6 +48,23 @@ for (const g of ["calendar", "meteors", "moon", "birthday", "worlds", "badges", 
 await home(); await page.evaluate(() => window.starmap.start("learn")); await click('[data-tour="highlights"]'); await wait(1500); await click("#tour-voice"); await wait(400); await look("a tour, with poisoned voice names");
 await page.done();
 
+// the same feeds with text where numbers and dates belong, and an attack behind every digit: nothing may trust a value for its place
+{
+  const twist = (v, k = "") => (typeof v === "number" ? `${v}${BAD}` : typeof v === "string" ? (["fields", "columns"].includes(k) ? v : v + BAD) : Array.isArray(v) ? v.map((x) => twist(x, k)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, twist(b, a)])) : v);
+  for (const [name, keepNumbers] of [["text for numbers", false], ["poisoned dates and codes", true]]) for (const [tool, then] of [["satellites", ["[data-hit]", "[data-passes]"]], ["planets", ["[data-planet]"]], ["news", ["[data-story]"]], ["calendar", [".cal-fold"]]]) {
+    const p = await open(browser, { viewport: DESKTOP, at: `/?see=${encodeURIComponent(BAD)}&play=${encodeURIComponent(BAD)}#objects/${encodeURIComponent(BAD)}`, before: watch, ready: false, intercept: async (r) => {
+      if (!/data\/(satellites|exoplanets|news|launches|messier|deepsky)\.json/.test(r.url())) return r.continue();
+      const j = await (await fetch(r.url())).json(), bend = (v, k = "") => (keepNumbers && typeof v === "number" ? v : Array.isArray(v) ? v.map((x) => bend(x, k)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, bend(b, a)])) : twist(v, k));
+      return r.respond({ status: 200, contentType: "application/json", body: JSON.stringify(bend(j)) });
+    } });
+    await p.waitForFunction(() => window.starmap?.gmax > 0, { timeout: 60000 }); await p.evaluate((t) => window.starmap.start(t), tool); await wait(3500);
+    if (tool === "satellites") await p.evaluate(() => { const i = document.querySelector(".sat-search input"); if (i) { i.value = "s"; i.dispatchEvent(new Event("input", { bubbles: true })); } });
+    for (const s of then) { await wait(400); await p.evaluate((s) => document.querySelector(s)?.click(), s); } await wait(900);
+    const got = await p.evaluate(() => { const a = window.__pwn.splice(0); if (document.querySelector("x-pwn")) a.push("in the page"); if (window.__owned) a.push("IT RAN"); return a; });
+    if (got.length) seen.push(`${tool}, ${name}: ${got[0]}`); check(`${tool}, ${name}`, !got.length, got[0]); await p.done();
+  }
+}
+
 // the browser's own guard: even if something slipped through, it would not run, load or send
 {
   const p = await open(browser, { viewport: DESKTOP }), csp = await p.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content ?? "");

@@ -25,8 +25,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          # no shared cache here: other jobs can write to it, and this build is what visitors get
       - run: npm ci --ignore-scripts
       - run: npm test
       # The star data replaces only the star files; names, constellations and the deep-sky lists come from this repo.

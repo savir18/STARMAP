@@ -2,6 +2,12 @@
 
 ## December 2026
 
+### Security check
+- The site, sign-in, database rules, build steps, packages and the repo's whole history were checked. No way in was found, and no secret had ever been committed
+- Fixed: a saved badge count with an odd name, such as "constructor", could stop an account from syncing
+- The build that goes live no longer uses the cache that other builds can write to
+- The attack test now also puts bad text where numbers and dates belong
+
 ### The sky comes sooner
 - On a slow phone line (1.6 Mbit/s, simulated) the first stars and constellations are there after about 3 seconds instead of 7, and the title page after 4 instead of 8. The brightest 2,173 stars come first, the fainter ones follow, and the finished sky is the same as before
 - The same star data takes a quarter less to send, and not one digit is different

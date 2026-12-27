@@ -15,7 +15,7 @@ export function cleanProgress(j: unknown): Progress {
   const o = (j && typeof j === "object" ? j : {}) as Record<string, unknown>;
   const tallies: Record<string, string[]> = {};
   if (o.tallies && typeof o.tallies === "object" && !Array.isArray(o.tallies)) {
-    for (const [k, v] of Object.entries(o.tallies).slice(0, 40)) { const l = texts(v, 80); if (l.length && k.length <= 40) tallies[k] = l; }
+    for (const [k, v] of Object.entries(o.tallies).slice(0, 40)) { const l = texts(v, 80); if (l.length && k.length <= 40 && !(k in {})) tallies[k] = l; } // not "constructor" and the like, which every object has already
   }
   const best = Number(o.huntBest);
   return { badges: texts(o.badges, 40), tallies, mine: texts(o.mine, 4000, MAX_MINE), huntBest: Number.isFinite(best) && best > 0 ? Math.min(1e6, Math.floor(best)) : 0, profile: cleanProfile(o.profile) };
