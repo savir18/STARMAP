@@ -4,6 +4,7 @@ import { asciiGlobe } from "../fx/ascii";
 import { Backdrop } from "../fx/backdrop";
 import { splitLetters } from "../fx/pointer";
 import { globeDots } from "./globe";
+import { chapters, openChapter } from "./phone";
 
 const SKIP_KEY = "starmap.skipIntro";
 
@@ -62,13 +63,16 @@ export class Intro {
       const a = t.closest<HTMLAnchorElement>('a[href^="#lp-"]');
       if (a) { // in-page links scroll the entry page without touching the address (the hash picks the map view)
         e.preventDefault();
-        el.querySelector(a.getAttribute("href")!)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        const sec = el.querySelector<HTMLElement>(a.getAttribute("href")!);
+        openChapter(sec);
+        sec?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
         return;
       }
       const h = t.closest<HTMLElement>("[data-hidden]");
       if (h) this.findHidden(h);
     });
     this.restoreHidden();
+    chapters(el);
     el.addEventListener("keydown", (e) => {
       if (e.key === "Escape") { e.preventDefault(); this.choose("launch"); }
       if (e.key === "Tab") { // keep focus inside the title screen while it is open

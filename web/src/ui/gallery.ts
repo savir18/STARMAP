@@ -5,6 +5,7 @@ import { teffToRgb, type Scene } from "../render/scene";
 import { fetchWiki, wikiImage } from "../data/wiki";
 import { objectMedia } from "../data/uhd-files";
 import { openArticle, openMedia } from "./inside";
+import { foldable, type Fold } from "./phone";
 import { isUhd, photoWidth } from "../render/quality";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -68,6 +69,7 @@ export class Gallery {
   private grid: HTMLElement;
   private viewerBox: HTMLElement;
   private viewer: ModelViewer | null = null;
+  private fold: Fold | null = null;
   private filter: ObjectKind | "all" = "all";
   current: Famous | null = null;
 
@@ -243,6 +245,7 @@ export class Gallery {
 <figure class="ov-photo" hidden><img alt="" /><figcaption>The real thing. <button data-act="photo">Its story and credit</button></figcaption></figure>
 ${f.sky ? `<button class="ov-sky" data-act="sky">Show it in the sky</button>` : ""}<button class="ov-sky ov-holo" data-act="holo">See it as a hologram</button>
 ${UHD_HTML}`;
+    (this.fold ??= foldable(this.viewerBox.querySelector<HTMLElement>(".ov-info")!)).mount();
     if (f.kind !== "simulation") void this.showPhoto(f);
     if (!webgl2Available()) { this.viewerBox.querySelector(".ov-hint")!.textContent = "3D needs WebGL 2, which this browser lacks."; return; }
     if (this.viewer?.lost) { // the browser took its context away: start again on fresh canvases

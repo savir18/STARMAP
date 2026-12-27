@@ -63,5 +63,6 @@ A device that cannot draw the title page's backdrop 24 times a second gets one s
 | 15 | Full screens in `svh` | Panels fit while a phone's address bar shows |
 | 16 | Tinted shadows | Coloured buttons throw a shadow of their own colour |
 | 17 | Hanging quotation marks | `.hangs` |
+| 18 | On a phone, one thing at a time | One row at each end of the screen, four fifths of it for the sky, buttons at least 36 px, and long words folded behind **Show more** (`ui/phone.ts`) |
 
-`npm run design` opens about 40 screens at three sizes and measures rules 5, 11, 12, 13 and 17 on each of them. It reads rules 2, 4, 6, 15 and 16 from the files. The rest are kept by eye.
+`npm run design` opens about 40 screens at three sizes and measures rules 5, 11, 12, 13 and 17 on each of them. It reads rules 2, 4, 6, 15 and 16 from the files. `node scripts/phone-checks.mjs` measures rule 18. The rest are kept by eye.

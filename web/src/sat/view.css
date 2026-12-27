@@ -68,11 +68,22 @@
 .sat-time button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .sat-time time { font: .82rem var(--mono); min-width: 13.5em; text-align: center; font-variant-numeric: tabular-nums; }
 
+.sat-more { display: none; }
 @media (max-width: 700px) {
+  /* the ways in first; the kinds of orbit and what they mean are one tap away */
+  .sat-side .sat-search { order: 1; } .sat-side .sat-quick { order: 2; } .sat-side .sat-orbits { order: 3; } .sat-side .sat-about { order: 4; } .sat-side .sat-legend { order: 5; }
+  .sat-side:not(.open) :is(.sat-orbits, .sat-about, .sat-legend), .has-card .sat-more { display: none; }
+  .sat-side.open { margin: -10px -6px 0; padding: 10px 6px 0; background: var(--solid); border-radius: 6px; box-shadow: 0 20px 40px 10px var(--solid); overflow-y: auto; }
+  .sat-more { order: 6; display: flex; align-items: center; justify-content: center; gap: 9px; align-self: center; min-height: 44px; padding: 0 18px; border: 0; background: none; color: var(--accent); font: 500 .92rem var(--font); text-shadow: 0 0 8px #00070c; }
+  .sat-more::after { content: ""; width: 8px; height: 8px; margin-top: -4px; border: solid currentColor; border-width: 0 1.8px 1.8px 0; rotate: 45deg; }
+  .sat-more[aria-expanded="true"]::after { rotate: 225deg; margin-top: 4px; }
+  .sat-quick { gap: 8px; } .sat-quick button { min-height: 42px; padding: 0 14px; font-size: .9rem; }
+  .sat-search input { height: 48px; }
+
   .pg-head { padding-left: 14px; padding-right: 14px; }
-  .sat-side { left: var(--edge); right: var(--edge); top: calc(max(16px, env(safe-area-inset-top)) + 74px); width: auto; gap: 8px; max-height: 60%; }
+  .sat-side { left: var(--edge); right: var(--edge); top: calc(max(16px, env(safe-area-inset-top)) + 74px); width: auto; gap: 12px; max-height: 66%; }
   .sat-search input { font-size: 16px; }
-  .sat-about { font-size: .82rem; }
+  .sat-about { font-size: .92rem; }
   .has-card .sat-about, .has-card .sat-quick, .has-card .sat-legend { display: none; }
   .sat-card { left: 10px; right: 10px; top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 56px); width: auto; max-height: 42%; }
   .sat-time { left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); transform: none; justify-content: space-between; gap: 2px; }

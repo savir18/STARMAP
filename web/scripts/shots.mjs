@@ -16,7 +16,17 @@ const browser = await puppeteer.launch({
 const errors = [];
 const page = await browser.newPage();
 { // something still sliding can be over a button for a moment on a slow machine: a person would wait for it too
-  const press = page.click.bind(page);
+  // on a phone the views are under one button, Layers and Time step aside for a card, and a card's facts are folded
+  const press = async (q, o) => {
+    if (await page.evaluate((q) => {
+      const seen = (e) => !!e?.getClientRects().length, tap = (s) => { const e = document.querySelector(s); if (seen(e)) e.click(); }, e = document.querySelector(q);
+      if (innerWidth > 720 || (seen(e) && !e.closest("#details"))) return false;
+      const panel = document.querySelector(".pop:not([hidden], .hub)"), mine = e?.getAttribute("aria-expanded") === "true"; if (e?.closest(".tools")) tap("#coach button:last-child"); if (e?.closest(".tools") && panel) { panel.querySelector(".pop-x").click(); if (mine) return true; }
+      if (e?.closest("#views")) tap("#view-btn"); else if (e?.closest(".lp-card")) tap("#start-more"); else if (e?.closest(".tools")) tap("#close-details"); else if (e?.closest("#details:not(.open)") && q !== "#close-details") tap("#details .fold-more");
+      return false;
+    }, q).catch(() => false)) return;
+    return click(q, o);
+  }, click = page.click.bind(page);
   page.click = async (...a) => { for (let k = 0; ; k++) try { return await press(...a); } catch (e) { if (k > 11 || !/covered/.test(e.message)) throw new Error(`${a[0]}: ${e.message}`); await new Promise((r) => setTimeout(r, 250)); } };
 }
 // Requests to Wikipedia may be blocked where this runs; those are not the site's errors.

@@ -70,15 +70,22 @@
   .wo-pane { display: none; }
   .wo-side.open .wo-pane { display: flex; height: min(62svh, 520px); margin-top: 8px; padding: 10px; background: var(--glass-strong); border: 1px solid var(--line-strong); border-radius: 3px; }
   .wo-search { font-size: 16px; }
-  .wo-title { left: var(--edge); right: var(--edge); bottom: max(14px, env(safe-area-inset-bottom)); max-width: none; }
+  .wo-title { left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); max-width: none; padding: 24px 16px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--solid); text-shadow: none; }
+  .wo-title:not(.open) :is(.wo-why, .wo-letters, .wo-acts, small) { display: none; }
+  .wo-title.open { max-height: 66svh; overflow-y: auto; overscroll-behavior: contain; }
+  .wo-title .fold-more { position: sticky; bottom: 0; background: var(--solid); }
+  .wo-title h3 { font-size: 1.3rem; } .wo-title p { font-size: .94rem; } .wo-title small { font-size: .8rem; }
+  .wo-acts { gap: 8px; } .wo-acts button { min-height: 42px; }
+  .has-card .wo-title { padding: 0 14px 6px; }
   .list-open .wo-title { display: none; }
-  .has-card .wo-title > :not(.wo-cards):not(h3) { display: none; }
-  .wo-letters { font-size: .74rem; }
+  .has-card .wo-title > :not(.wo-cards) { display: none; }
+  #page .wo-letters { font-size: .8rem; margin-top: 10px; }
   /* a system of eight still fits: name under its picture, the kind is on the card it opens */
-  .wo-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+  .wo-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin: 14px 0 6px; }
   .wo-cards button { grid-template-columns: auto; justify-items: center; row-gap: 4px; min-width: 0; padding: 6px 2px; }
   .wo-cards i { grid-row: auto; width: 24px; height: 24px; } .wo-cards b { font-size: .8rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; } .wo-cards span { display: none; }
-  .wo-card { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 122px); max-height: 38%; }
+  .has-card .wo-cards i { display: none; } .has-card .wo-cards button { min-height: 40px; }
+  .wo-card { bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--title-h, 130px) + 8px); max-height: 38%; }
   .wo-tag.planet { font-size: .76rem; }
   .wo-tag.size { font-size: .7rem; }
   .wo-tag.scale { display: none; }

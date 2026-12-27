@@ -26,6 +26,7 @@ flowchart LR
 | `web/src/worlds/` | Planetary systems: `data.ts`, `scene.ts`, `view.ts` |
 | `web/src/three/stage.ts` | The 3D stage those two share: camera, controls, star backdrop, labels |
 | `web/src/ui/` | Panels, tabs (`hub.ts`), tours, games, title page, phone VR, headset (`webxr.ts`), hologram, offline, news, films, teacher mode |
+| `web/src/ui/phone.ts` | What only a phone needs: cards that fold and can be pulled, the title page's chapters, the list of views |
 | `web/src/ui/pages.ts` | Opens the full-screen pages, one at a time, each with its own link |
 | `web/src/i18n/` | Languages |
 | `web/src/account/` | Optional Google sign-in: `panel.ts` (what people see), `profile.ts`, `sync.ts`, `progress.ts`, and `account.ts` (the only file that knows Firebase) |

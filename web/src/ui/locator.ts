@@ -63,16 +63,20 @@ export class Locator {
   private bright: { ra: number; dec: number; g: number }[] = [];
   private lastClickMap: ((x: number, y: number) => void) | null = null;
 
-  constructor(onReset: () => void, onPick: (ra: number, dec: number) => void) {
+  constructor(onReset: () => void, onPick: (ra: number, dec: number) => void, onFold: () => void = () => {}) {
     this.el = document.createElement("section");
     this.el.id = "locator";
     this.el.className = "locator";
     this.el.innerHTML = `<canvas aria-label="Where you are looking on the whole sky. Click to go there."></canvas>
 <div class="loc-text"><b></b><span></span></div>
-<button class="loc-reset" title="Reset the view" aria-label="Reset the view"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5M6.5 9.5V20h11V9.5"/></svg></button>`;
+<button class="loc-reset" title="Reset the view" aria-label="Reset the view"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5M6.5 9.5V20h11V9.5"/></svg></button>
+<button class="loc-fold" aria-label="Small map" aria-expanded="false"></button>`;
     this.canvas = this.el.querySelector("canvas")!;
     this.text = this.el.querySelector(".loc-text b")!;
     this.sub = this.el.querySelector(".loc-text span")!;
+    // on a phone it is a name you tap to see the map
+    const fold = this.el.querySelector<HTMLElement>(".loc-fold")!;
+    fold.addEventListener("click", () => { fold.setAttribute("aria-expanded", String(this.el.classList.toggle("open"))); onFold(); });
     this.el.querySelector(".loc-reset")!.addEventListener("click", onReset);
     this.canvas.addEventListener("click", (e) => {
       const r = this.canvas.getBoundingClientRect();

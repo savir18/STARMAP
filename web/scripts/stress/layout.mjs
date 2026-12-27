@@ -13,7 +13,8 @@ const inspect = (page) => page.evaluate((touch) => {
   const out = [], W = innerWidth, H = innerHeight, name = (e) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : e.className && typeof e.className === "string" ? `.${e.className.split(" ")[0]}` : ""} "${(e.getAttribute("aria-label") ?? e.textContent).trim().replace(/\s+/g, " ").slice(0, 26)}"`;
   if (document.documentElement.scrollWidth > W + 1) out.push(`the page scrolls sideways (${document.documentElement.scrollWidth})`);
   const clips = (e) => { for (let p = e.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") { const b = p.getBoundingClientRect(), r = e.getBoundingClientRect(); if (r.left < b.left - 1 || r.right > b.right + 1) return true; } return false; };
-  const scrolls = (e, ax) => { for (let p = e.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (/auto|scroll/.test(ax === "x" ? s.overflowX : s.overflowY)) return p; } return null; };
+  // (a folded card hides its end on purpose)
+  const scrolls = (e, ax) => { for (let p = e.parentElement; p; p = p.parentElement) { const s = getComputedStyle(p); if (/auto|scroll/.test(ax === "x" ? s.overflowX : s.overflowY) || (ax === "y" && innerWidth <= 720 && p.matches(".foldable:not(.open)"))) return p; } return null; };
   for (const e of document.querySelectorAll("button, input, select, a, h1, h2, h3, h4, p, b, span, dt, dd, li, label")) {
     const r = e.getBoundingClientRect(), s = getComputedStyle(e);
     if (r.width < 2 || r.height < 2 || s.visibility === "hidden" || Number(s.opacity) === 0 || e.closest("[hidden], .sr, .visually-hidden")) continue;

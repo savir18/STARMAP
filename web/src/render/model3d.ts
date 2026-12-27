@@ -345,6 +345,8 @@ export function photoGrid(n: number, aspect: number): { pos: Float32Array; index
 const KINDS = ["emission", "planetary", "remnant", "pillars", "galaxy", "bipolar"];
 
 type Mat4 = Float32Array;
+/** Half the angle seen from top to bottom: 20°, and wider in a window taller than it is wide, so that a galaxy still fits across. */
+export const halfView = (aspect: number): number => Math.atan(Math.tan(Math.PI / 9) * Math.max(1, 1.35 / aspect));
 function perspective(fovy: number, aspect: number, near: number, far: number): Mat4 {
   const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
   return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
@@ -688,7 +690,7 @@ export class ModelViewer {
     const up = cross(right, fwd);
     const view = new Float32Array([right[0], up[0], -fwd[0], 0, right[1], up[1], -fwd[1], 0, right[2], up[2], -fwd[2], 0,
       -dot(right, eye), -dot(up, eye), dot(fwd, eye), 1]);
-    const fovy = (40 * Math.PI) / 180;
+    const fovy = 2 * halfView(w / h);
     const proj = perspective(fovy, w / h, this.dist * 0.002, this.dist * 50);
     const vp = mul(proj, view);
     const pxPerUnitAt1 = h / 2 / Math.tan(fovy / 2);
@@ -883,7 +885,7 @@ export class ModelViewer {
       if (cw <= 0) continue;
       const x = (cx / cw * 0.5 + 0.5) * w, y = (1 - (cy / cw * 0.5 + 0.5)) * h;
       // beside the thing it names, not on top of it
-      const size = Math.min(h * 0.4, Math.max((it.r ?? 0) * h / 2 / Math.tan(Math.PI / 9) / cw, (it.least ?? 0) * dpr)) * 0.74;
+      const size = Math.min(h * 0.4, Math.max((it.r ?? 0) * h / 2 / Math.tan(halfView(this.canvas.width / Math.max(1, this.canvas.height))) / cw, (it.least ?? 0) * dpr)) * 0.74;
       const tw = ctx.measureText(it.text).width, line = 14 * dpr;
       if (x < 0 || x > w) continue;
       const tx = Math.max(4 * dpr, Math.min(x + size + 6 * dpr, w - tw - 6 * dpr)); // never cut off by the edge
