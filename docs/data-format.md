@@ -72,3 +72,9 @@ Each tile file (`tiles/L<level>/<id>.bin`) uses the same column layout as a band
 Tile ids: the sky is cut into declination bands of the tile size; band `b` is cut into
 `max(1, floor(360 · cos(centre dec) / size + 0.5))` RA cells; the id is `"<band>-<cell>"`.
 `pipeline/starmap_data/tiles.py` and `web/src/data/tiles.ts` implement the same rule; a test checks they agree.
+
+## Packed bands
+
+The build adds smaller copies of the bands to the finished site (`web/scripts/pack.mjs`), which `web/src/data/pack.ts` reads back bit for bit. In each column all first bytes come first, then all second bytes, and so on; the result is compressed with zlib. They are named `data/pack/g<magnitude>.<fingerprint>.z`, so a browser can keep them for good.
+
+There is one extra band with the stars brighter than magnitude 5, for the first sky. The list, a `manifest.json` with a `pack` for each band, is written into `index.html` as `#star-files`, next to `preload` links for the first files. If a packed file is missing or damaged, the site takes the plain one. The development server has no packed files and uses `manifest.json`.

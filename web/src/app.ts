@@ -184,6 +184,8 @@ let cat: Catalog | null = null;
 let manifest: Manifest | null = null;
 let namesJson: unknown = [];
 let upgrading = false;
+let markDataReady: () => void = () => {};
+const dataReady = new Promise<void>((r) => { markDataReady = r; });
 let index: SkyIndex | null = null;
 let names: NameEntry[] = [];
 let constellations: ConstellationFigure[] = [];
@@ -2988,6 +2990,7 @@ $<HTMLElement>("#birth-out").addEventListener("click", (e) => {
 const profilePanel = $<HTMLElement>("#profilepanel");
 pops.push([playBtn, profilePanel]);
 const account = setupAccount({
+  settled: dataReady,
   logbook,
   constellations: () => constellations.filter((c) => c.name).map((c) => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name)),
   show: (id) => { if (intro.open) intro.hide(); const c = constellations.find((x) => x.id === id); if (c) chooseConstellation(c as Constellation); },
@@ -3684,8 +3687,6 @@ function updateLocator(): void {
 }
 
 // ---------------------------------------------------------------- title screen
-let markDataReady: () => void = () => {};
-const dataReady = new Promise<void>((r) => { markDataReady = r; });
 const intro = new Intro($<HTMLElement>("#intro"), (a: IntroAction, arg?: string) => {
   const sky = (v: View) => { if (settings.view !== v) setView(v); };
   if (a === "launch") { if (settings.view === "objects") sky("map"); }
@@ -3853,6 +3854,9 @@ function beginTrail(): void {
 }
 
 // ---------------------------------------------------------------- start
+const json = (f: string) => fetch(`${DATA}/${f}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+/** Lets the browser show what is ready before the next piece of work (a tab in the background shows nothing, so it does not wait long). */
+const painted = () => new Promise<void>((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 120); });
 async function start(): Promise<void> {
   ready = true;
   resize();
@@ -3871,11 +3875,17 @@ async function start(): Promise<void> {
   syncTravelUi();
   requestAnimationFrame(frame);
   intro.bootStep("fetch", "", false);
+  // everything the first sky needs is asked for at once
+  const [listed, namesCame, figuresCame] = [loadManifest(DATA), json("names.json"), json("constellations.json")];
+  let whole: Promise<Catalog> | null = null; // every star you can see without a telescope, when a smaller band goes ahead of it
   try {
-    manifest = await loadManifest(DATA);
-    // the brightest stars first (a fifth of the bytes), so the sky appears quickly; the fuller band follows
-    const first = manifest.bands.reduce((a, b) => (b.gmax < a.gmax ? b : a));
-    cat = await loadCatalog(DATA, Math.min(first.gmax, 8), manifest);
+    manifest = await listed;
+    const m = manifest, bands = [...m.bands].sort((a, b) => a.gmax - b.gmax), ahead = !bands[0].file && bands[1];
+    if (ahead) {
+      cat = await loadCatalog(DATA, bands[0].gmax, m).catch(() => null);
+      whole = loadCatalog(DATA, Math.min(ahead.gmax, 8), m);
+      if (!cat) { cat = await whole; whole = null; } else whole.catch(() => { /* looked at below */ });
+    } else cat = await loadCatalog(DATA, Math.min(bands[0].gmax, 8), m);
   } catch (err) {
     status.textContent = `Couldn't load the star data. ${(err as Error).message}`;
     intro.setStatus("STAR DATA UNAVAILABLE", false);
@@ -3883,21 +3893,18 @@ async function start(): Promise<void> {
     intro.booted();
     return;
   }
+  await painted(); // the title page first
   renderer.setCatalog(cat);
+  dirty = true;
   intro.setStatus("STAR DATA READY", true);
   intro.bootStep("fetch", `${thousands(cat.count)} stars`);
   intro.bootCount(cat.count);
-  let fullerBand: Promise<unknown> = Promise.resolve();
-  if (cat.gmax < 8 && manifest.bands.some((b) => b.gmax === 8)) {
-    upgrading = true;
-    fullerBand = loadCatalog(DATA, 8, manifest).then(useCatalog).catch(() => { /* keep the bright band */ }).finally(() => { upgrading = false; });
-  }
   index = new SkyIndex(cat.ra, cat.dec);
   intro.bootStep("index", "ready");
-  intro.bootStep("names", "", false);
   const bright: { ra: number; dec: number; g: number }[] = [];
   for (let i = 0; i < cat.count; i++) if (cat.g[i] < 3.6) bright.push({ ra: cat.ra[i], dec: cat.dec[i], g: cat.g[i] });
   locator.setBrightStars(bright);
+  intro.bootStep("names", "", false);
   status.textContent = "";
   if (isPreview(cat.release)) {
     const b = $<HTMLDivElement>("#banner");
@@ -3911,12 +3918,39 @@ async function start(): Promise<void> {
       dirty = true;
     });
   }
-  fetch(`${DATA}/tiles.json`).then((r) => (r.ok ? r.json() : null))
-    .then((j) => { if (j) { tileSet = new TileSet(j, TILE_BUDGET); dirty = true; } })
-    .catch(() => { /* no tiles: the site uses the single deeper band if there is one */ });
+  const [n, c] = await Promise.all([namesCame, figuresCame]);
+  namesJson = n ?? [];
+  names = parseNames(namesJson, cat);
+  if (c) {
+    constellations = ((c.constellations ?? []) as ConstellationFigure[]).map((f) => ({ ...f, name: f.name.replace(/\s+/g, " ") }));
+    genitives = Object.fromEntries((c.constellations ?? []).filter((f: { genitive?: string }) => f.genitive)
+      .map((f: { id: string; genitive: string }) => [f.id, f.genitive]));
+    for (const f of constellations) {
+      f.stars = f.lines.map((seg) => seg.map(([ra, dec]) => index!.nearest(ra, dec, 0.3, (i) => cat!.g[i] < 7)));
+    }
+  }
+  intro.bootStep("names", `${constellations.length} constellations`);
+  { const { latDeg: lat, lonDeg: lon } = cam.observer; intro.bootStep("place", `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"} ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? "E" : "W"}`); }
+  intro.booted();
+  dirty = true;
+  await painted();
   fetch(`${DATA}/milkyway.json`).then((r) => (r.ok ? r.json() : null))
     .then((d) => { if (d) { milkyWay = d; renderer.setMilkyWay(d); dirty = true; } void loadGaiaSky().catch(() => { /* the plain map stays */ }); })
     .catch(() => { /* the glow is optional */ });
+  // the rest of the naked-eye stars, before anything that needs to find one
+  if (whole) {
+    upgrading = true;
+    try { useCatalog(await whole); } catch { /* the brightest stay; zooming in asks again */ }
+    upgrading = false;
+  }
+  let fullerBand: Promise<unknown> = Promise.resolve();
+  if (cat.gmax < 8 && manifest.bands.some((b) => b.gmax === 8)) {
+    upgrading = true;
+    fullerBand = loadCatalog(DATA, 8, manifest).then(useCatalog).catch(() => { /* keep the bright band */ }).finally(() => { upgrading = false; });
+  }
+  fetch(`${DATA}/tiles.json`).then((r) => (r.ok ? r.json() : null))
+    .then((j) => { if (j) { tileSet = new TileSet(j, TILE_BUDGET); dirty = true; } })
+    .catch(() => { /* no tiles: the site uses the single deeper band if there is one */ });
   const model = (f: string) => fetch(`./models/${f}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   // Gaia's extra measurements (1.4 MB) wait until the stars themselves have arrived
   void fullerBand.then(() => Promise.all([model("starprops.json"), model("blackholes.json"), model("exoplanets.json")])).then(([sp, bh, ex]) => {
@@ -3928,23 +3962,6 @@ async function start(): Promise<void> {
   fetch(`${DATA}/messier.json`).then((r) => (r.ok ? r.json() : null))
     .then((j) => { dso = parseDso(j); dirty = true; })
     .catch(() => { /* deep-sky layer is optional */ });
-  const [n, c] = await Promise.allSettled([
-    fetch(`${DATA}/names.json`).then((r) => (r.ok ? r.json() : [])),
-    fetch(`${DATA}/constellations.json`).then((r) => (r.ok ? r.json() : { constellations: [] })),
-  ]);
-  namesJson = n.status === "fulfilled" ? n.value : [];
-  names = parseNames(namesJson, cat);
-  if (c.status === "fulfilled") {
-    constellations = ((c.value.constellations ?? []) as ConstellationFigure[]).map((f) => ({ ...f, name: f.name.replace(/\s+/g, " ") }));
-    genitives = Object.fromEntries((c.value.constellations ?? []).filter((f: { genitive?: string }) => f.genitive)
-      .map((f: { id: string; genitive: string }) => [f.id, f.genitive]));
-    for (const f of constellations) {
-      f.stars = f.lines.map((seg) => seg.map(([ra, dec]) => index!.nearest(ra, dec, 0.3, (i) => cat!.g[i] < 7)));
-    }
-  }
-  intro.bootStep("names", `${constellations.length} constellations`);
-  { const { latDeg: lat, lonDeg: lon } = cam.observer; intro.bootStep("place", `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"} ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? "E" : "W"}`); }
-  intro.booted();
   markDataReady();
   // get both 3D viewers compiling in the background, so the first star or object opens without a wait
   // (a busy or slow device may never be "idle", so each waits at most a few seconds)
@@ -4028,5 +4045,6 @@ void startI18n().catch((e) => console.warn("language", e)); // stays in English 
 
 // Offline use at dark sites: what was opened is kept (sw.js); "Take it offline" downloads the rest.
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-  navigator.serviceWorker?.register("./sw.js").catch(() => { /* not allowed here, e.g. inside a sandboxed preview */ });
+  const keep = () => { navigator.serviceWorker?.register("./sw.js").catch(() => { /* not allowed here, e.g. inside a sandboxed preview */ }); };
+  if (navigator.serviceWorker?.controller) keep(); else void dataReady.then(() => setTimeout(keep, 300)); // on a first visit the stars go first
 }

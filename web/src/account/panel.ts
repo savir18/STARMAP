@@ -10,6 +10,8 @@ import { cleanName, COLOURS, EMBLEMS, emblemSvg, NAME_MAX, rank, today, type Pro
 import { readProgress, writeProgress, type Progress } from "./progress";
 
 export interface PanelDeps {
+  /** When the stars are here: until then the line is theirs. */
+  settled?: Promise<void>;
   logbook: Logbook;
   constellations: () => { id: string; name: string }[];
   /** Go to a constellation in the sky map. */
@@ -109,8 +111,8 @@ ${con ? `<button class="tour-item" data-acc="con"><b>Favourite: <span>${esc(con.
   }));
 
   // Phones only let a page open Google's window right after a tap, so the sign-in code is fetched (from this site) as soon as the
-  // button is in view. Nothing is asked of Google until someone taps it, or is signed in already.
-  const near = new IntersectionObserver((list) => { if (list.some((e) => e.isIntersecting)) { near.disconnect(); void import("./account").catch(() => { /* offline: tried again on the tap */ }); } });
+  // button is in view and the first stars are drawn. Nothing is asked of Google until someone taps it, or is signed in already.
+  const near = new IntersectionObserver((list) => { if (list.some((e) => e.isIntersecting)) { near.disconnect(); void Promise.race([d.settled ?? Promise.resolve(), new Promise((r) => setTimeout(r, 5000))]).then(() => import("./account")).catch(() => { /* offline: tried again on the tap */ }); } });
   for (const el of [row, lp, body, hero]) near.observe(el);
 
   const act = async (a: string) => {

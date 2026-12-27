@@ -20,7 +20,7 @@ flowchart LR
 | `pipeline/starmap_data/` | Python: Gaia pulls, quality rules, Hipparcos fill, export |
 | `pipeline/films/` | The programs that render the [films](films.md), galaxies and nebulae in 4K |
 | `web/src/astro/` | Pure maths: coordinates, time, planets, the space calendar. No DOM, no WebGL |
-| `web/src/data/` | Loading star files and tiles, search, famous objects |
+| `web/src/data/` | Loading star files and tiles (`pack.ts`: [packed bands](data-format.md#packed-bands)), search, famous objects |
 | `web/src/render/` | The hand-written WebGL2 drawing: sky, nearby stars, object models, labels; `depth.ts` is constellations in depth |
 | `web/src/sat/` | Satellites: `catalog.ts` (orbits), `passes.ts` (when you can see one), `scene.ts` (3D), `view.ts` (page) |
 | `web/src/worlds/` | Planetary systems: `data.ts`, `scene.ts`, `view.ts` |

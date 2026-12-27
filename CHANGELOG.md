@@ -2,6 +2,13 @@
 
 ## December 2026
 
+### The sky comes sooner
+- On a slow phone line (1.6 Mbit/s, simulated) the first stars and constellations are there after about 3 seconds instead of 7, and the title page after 4 instead of 8. The brightest 2,173 stars come first, the fainter ones follow, and the finished sky is the same as before
+- The same star data takes a quarter less to send, and not one digit is different
+- Stars, names and constellation lines are asked for at once, before the program has arrived. Sign-in code and the offline helper wait until the stars are here
+- On later visits the stars come straight from your device
+- The offline download is 4.5 MB smaller
+
 ### Room to breathe on phones
 - The sky fills over 80% of a phone's screen. The bar at the bottom is one row instead of two, and the views (Sky map, Planetarium, Tonight, 3D, Objects) open from one button at the top. Search, Layers and Time are single buttons, and the small map is a name you tap to open
 - **Text folds away.** The card of a star, constellation, object or planetary system opens as a few lines: tap **Show more**, or pull it up. Pull it down to fold it, and once more to put it away. A tour's words fold too, so you can just watch
