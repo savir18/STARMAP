@@ -611,7 +611,8 @@ async function run(width, height, prefix) {
   }
   check(`${prefix}: star hunt asks for a star`, !!target, target);
   await page.screenshot({ path: `${out}/${prefix}-12d-hunt.png` });
-  const at = await uncovered(target);
+  let at = await uncovered(target);
+  for (let k = 0; k < 40 && !at; k++) { await wait(250); at = await uncovered(target); } // a badge or a label may be over it for a moment
   if (at) await page.mouse.click(at.x, at.y);
   await wait(300);
   const right = await page.$eval("#huntcard", (e) => e.classList.contains("right"));
