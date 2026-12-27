@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://savir18.github.io/STARMAP/"><b>Open Starloom</b></a> ·
+  <a href="https://savir18.github.io/STARMAP/guide/">Sky guides</a> ·
   <a href="docs/features.md">Features</a> ·
   <a href="docs/architecture.md">How it works</a> ·
   <a href="CONTRIBUTING.md">Contribute</a> ·
@@ -22,6 +23,16 @@
   <a href="https://github.com/savir18/STARMAP/actions/workflows/pages.yml"><img src="https://github.com/savir18/STARMAP/actions/workflows/pages.yml/badge.svg" alt="Deploy"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-3fd0e0" alt="MIT licence"></a>
 </p>
+
+<p align="center">
+  <b>Try one now:</b>
+  <a href="https://savir18.github.io/STARMAP/#3d">fly between the nearest stars</a> ·
+  <a href="https://savir18.github.io/STARMAP/#objects/m87star">turn a black hole</a> ·
+  <a href="https://savir18.github.io/STARMAP/#satellites">see every satellite</a> ·
+  <a href="https://savir18.github.io/STARMAP/#tonight">tonight's sky where you are</a>
+</p>
+
+<p align="center">If you like it, a ⭐ helps other people find it.</p>
 
 ![The Sun, the Crab Nebula, the black hole M87* and the Whirlpool Galaxy, turning](docs/images/objects.webp)
 
@@ -37,6 +48,8 @@
 | **Learn and play** | Guided tours, lessons, quizzes, a daily challenge, 43 badges, and lesson plans with worksheets for teachers |
 | **Watch in 4K** | [Films](docs/films.md) made from the star data, the guided tours, and every 3D object, to watch or download |
 | **Take it further** | Phone VR, VR headsets, [holograms](docs/hologram.md) with a phone and clear plastic, and a download for use with no internet |
+| **Read about the sky** | [Short guides](https://savir18.github.io/STARMAP/guide/) to all 88 constellations, tonight's planets, eclipses, meteor showers and more, with charts from the real star data |
+| **Put it on your site** | [One line of code](https://savir18.github.io/STARMAP/guide/embed/) shows the live sky on your own page |
 | **Read it in your language** | English, Hindi, Bengali, Tamil, Telugu, Spanish, French, German, Portuguese |
 
 Every feature is described in [docs/features.md](docs/features.md).

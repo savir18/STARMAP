@@ -57,6 +57,8 @@ import { setupAccount } from "./account/panel";
 import { setupOffline } from "./ui/offline-panel";
 import { Pages, pageFromHash, type PageName } from "./ui/pages";
 import { CARD_ICONS, HUB_TABS, hubFromHash, type HubTab } from "./ui/hub";
+import { constellationPage, objectPage } from "./data/guide";
+import { noteAsked, timeToAsk, wasAsked } from "./ui/ask";
 import { figureShape, shareCard, type ShareCard } from "./ui/sharecard";
 import { describeLength, drawScale, loadScalePictures, STOPS as SCALE_STOPS, tAt, viewAt } from "./ui/scale";
 import { icsFor, skyEvents, type SkyEvent } from "./astro/calendar";
@@ -1499,11 +1501,13 @@ function constellationHtml(id: string): string {
   const list = stars.length ? `<div class="const-stars">${stars.map((e) => `<button data-star="${e.index}"><b>${esc(e.name || e.bayer)}</b><span>${esc(e.bayer)} · mag ${cat!.g[e.index].toFixed(1)}</span></button>`).join("")}</div>` : "";
   return `<h2>${esc(name)}</h2><div class="sub${sub.startsWith("“") ? " hangs" : ""}">${esc(sub)}</div>
 ${stars.length ? `<p>Its brightest named stars:</p>${list}` : `<p>None of its stars has a common name.</p>`}
-<div class="links"><button data-read="${esc(name)} (constellation)">Read about ${esc(name)}</button></div>`;
+<div class="links"><button data-read="${esc(name)} (constellation)">Read about ${esc(name)}</button><button data-share-con="${esc(name)}">Share</button></div>`;
 }
 $<HTMLElement>("#details-body").addEventListener("click", (e) => {
   const read = (e.target as HTMLElement).closest<HTMLElement>("[data-read]");
   if (read) { openArticle(read.dataset.read!.replace(/ \(constellation\)$/, ""), read.dataset.read); return; }
+  const con = (e.target as HTMLElement).closest<HTMLElement>("[data-share-con]")?.dataset.shareCon;
+  if (con) { void shareLink(con, constellationPage(con)); return; }
   const b = (e.target as HTMLElement).closest<HTMLElement>("[data-star]");
   if (b) select(Number(b.dataset.star), true);
 });
@@ -2753,6 +2757,7 @@ function earn(id: string): void {
   renderLpMedals(); if (!playPanel.hidden) renderBadges();
   account?.refresh();
   if (id !== "collector" && badgeState(logbook, "collector").done >= COLLECTOR) earn("collector");
+  thankLater();
 }
 /** Shows new badges one after another, so that none is missed when two arrive together. */
 function showMedal(): void {
@@ -2766,6 +2771,7 @@ function showMedal(): void {
 /** Counts one more thing towards a badge that takes several. */
 function count(id: string, item: string): void { if (logbook.toward(id, item)) earn(id); }
 gallery.onOpen = (id) => count("explorer", id);
+gallery.onShare = (f) => void shareLink(f.name, objectPage(f.id));
 gallery.onHolo = (id) => void openHologramMode(id);
 gallery.onSimEnd = (id) => count("witness", id);
 
@@ -2864,6 +2870,7 @@ function startGame(game: string): void {
   if (game === "point") { void startPointing(); return; }
   if (game === "scale") { openScale(); return; }
   if (game === "depth") { openDepth(); return; }
+  if (game === "vr") { openVrSheet(); return; }
   if (game === "satellites" || game === "planets" || game === "news" || game === "films") { openPage(game); return; }
   if (game === "teach") { togglePanel(playBtn, teachPanel, true); renderTeach(); return; }
   if (game === "calendar") { togglePanel(playBtn, calPanel, true); renderCalendar($<HTMLElement>("#cal-list"), "all", 40); return; }
@@ -3330,6 +3337,12 @@ function showFigure(f: MyFigure | undefined): void {
   goTo(c.ra, c.dec, Math.min(120, Math.max(20, span * 2.8)));
   dirty = true;
 }
+/** Send a link to a page about something: the phone's own share sheet, else the clipboard. */
+async function shareLink(title: string, url: string): Promise<void> {
+  if (typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches) { try { await navigator.share({ title: `${title} · Starloom`, url }); } catch { /* cancelled */ } return; }
+  try { await navigator.clipboard.writeText(url); showToastText("Link copied"); } catch { showToastText(url); }
+}
+
 function showToastText(text: string): void {
   toastEl.textContent = text;
   toastEl.hidden = false;
@@ -3736,6 +3749,18 @@ $<HTMLButtonElement>("#coach-tour").addEventListener("click", () => { endCoach()
 let coachDrag = 0;
 glCanvas.addEventListener("pointermove", (e) => { if (!coached && !coach.hidden && e.buttons && (coachDrag += Math.hypot(e.movementX, e.movementY)) > 500) endCoach(); });
 
+// ---------------------------------------------------------------- asking for a star, once
+const askBox = $<HTMLElement>("#askstar");
+let askTimer: ReturnType<typeof setTimeout> | null = null;
+/** After a finished tour or a few badges, and only once things are quiet again, ask once for a star on GitHub. Never again after that. */
+function thankLater(): void {
+  if (askTimer || !timeToAsk({ asked: wasAsked(), tours: logbook.items("tours").length, badges: logbook.count, classroom: document.body.classList.contains("presenter"), embedded: window.top !== window })) return;
+  const quiet = () => settings.view !== "objects" && !intro.open && !pages.current && playPanel.hidden && !openTool() && !insideBusy() && toastEl.hidden && !medalQueue.length && coach.hidden && !document.hidden && !document.querySelector("dialog[open]");
+  const look = () => { if (!quiet()) { askTimer = setTimeout(look, 4000); return; } askTimer = null; noteAsked(); askBox.hidden = false; };
+  askTimer = setTimeout(look, 6000);
+}
+askBox.addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("a, button")) askBox.hidden = true; });
+
 // ---------------------------------------------------------------- where the visitor is
 // Back goes up one level: tool, page, tab, sky, title page. Everything below only says what is open and how to close it.
 const TOOLS: [string, () => boolean, () => void][] = [
@@ -3973,6 +3998,15 @@ void startI18n().catch((e) => console.warn("language", e)); // stays in English 
   for (const b of btns) b.addEventListener("click", async () => {
     if (prompt) { await prompt.prompt(); const r = await prompt.userChoice.catch(() => null); if (r?.outcome === "accepted") show(false); prompt = null; return; }
     if (ios) showToastText("Tap the Share button, then “Add to Home Screen”.");
+  });
+}
+// Links from the guide pages straight to a constellation (?see=ori), or to its stars from the side (?see=ori&in=3d)
+{
+  const ask = new URLSearchParams(location.search), see = ask.get("see")?.toLowerCase();
+  if (see) void dataReady.then(() => {
+    const c = (constellations as Constellation[]).find((f) => f.id.toLowerCase() === see); if (!c) return;
+    if (intro.open) intro.hide();
+    if (ask.get("in") === "3d") openDepth(c.id); else chooseConstellation(c);
   });
 }
 // Shortcuts and links straight into a game or the calendar (?play=daily, ?play=calendar…)

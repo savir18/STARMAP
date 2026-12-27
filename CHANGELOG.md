@@ -2,6 +2,15 @@
 
 ## December 2026
 
+### Sky guides, sharing, and easier to find (#30)
+- **A guide to the night sky**: 139 pages you can read without opening the map. All 88 constellations with a chart drawn from the real stars, how to find them and their stories; every object in 3D; tonight's planets, eclipses, meteor showers and Moon phases, worked out again each day; the nearest and the brightest stars, the Blaze Star, Gaia DR4, black holes, satellites, planets, VR, and a page for teachers
+- **Share** on every object and constellation gives a link with its own picture and words
+- **Put the sky on your own website** with one line of code
+- Links can open a constellation in the live sky (`?see=ori`) or from the side (`?see=ori&in=3d`)
+- After a finished tour or a few badges the site asks once, and only once, for a star on GitHub. Never in a classroom, and never when shown on another site
+- Search engines get a full list of pages, and hear about changes
+- A proper page for addresses that do not exist
+
 ### Sign-in greets you (#29)
 - The first time you open the site, a card offers to sign you in with Google or carry on without an account. It is shown once; links to a particular view go straight there
 - A sign-in button sits on the title page, under "Launch star map". Once you are signed in it opens your profile

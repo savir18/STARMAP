@@ -23,6 +23,8 @@ const page = await browser.newPage();
 page.on("console", (m) => { if (m.type() === "error" && !/wikipedia\.org|wikimedia\.org|api\.github\.com/.test(m.location()?.url ?? "")) errors.push(m.text()); });
 page.on("error", (e) => console.error("the page crashed:", e.message));
 page.on("pageerror", (e) => errors.push(String(e)));
+// the one request for a star comes by the clock, so it would turn up at a different place on every run: guide-checks.mjs tests it
+await page.evaluateOnNewDocument(() => { try { localStorage.setItem("starmap.asked", "1"); } catch { /* no storage on this page */ } });
 // nothing may lead off the site: every link that ever appears is noted, and so is every new tab
 await page.evaluateOnNewDocument(() => {
   window.leads = new Set(JSON.parse(sessionStorage.getItem("leads") ?? "[]"));
@@ -609,7 +611,8 @@ async function run(width, height, prefix) {
   }
   check(`${prefix}: star hunt asks for a star`, !!target, target);
   await page.screenshot({ path: `${out}/${prefix}-12d-hunt.png` });
-  const at = await uncovered(target);
+  let at = await uncovered(target);
+  for (let k = 0; k < 40 && !at; k++) { await wait(250); at = await uncovered(target); } // a badge or a label may be over it for a moment
   if (at) await page.mouse.click(at.x, at.y);
   await wait(300);
   const right = await page.$eval("#huntcard", (e) => e.classList.contains("right"));

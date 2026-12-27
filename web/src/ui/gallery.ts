@@ -123,6 +123,7 @@ export class Gallery {
       const t = e.target as HTMLElement;
       if (t.closest("[data-act=back]")) this.close();
       if (t.closest("[data-act=sky]") && this.current) this.onSky(this.current);
+      if (t.closest("[data-act=share]") && this.current) this.onShare?.(this.current);
       if (t.closest("[data-act=holo]") && this.current) { this.viewer?.stop(); this.onHolo?.(this.current.id); }
       const see = t.closest<HTMLElement>("[data-act=picture], [data-act=video]"), v = this.viewer;
       if (see && this.current && !this.saving) { v?.stop(); openMedia(objectMedia(this.current), see.dataset.act as "picture" | "video", () => { if (this.current && !this.el.hidden) this.viewer?.start(); }); } // leave the graphics card to the video
@@ -161,6 +162,7 @@ export class Gallery {
   onOpen: ((id: string) => void) | null = null;
   onSimEnd: ((id: string) => void) | null = null;
   onHolo: ((id: string) => void) | null = null;
+  onShare: ((f: Famous) => void) | null = null;
 
   // ---------------------------------------------------------------- simulation playback
   private sim: Scene["timeline"] | null = null;
@@ -231,7 +233,7 @@ export class Gallery {
     this.viewerBox.hidden = false;
     this.el.classList.add("viewing");
     this.viewerBox.querySelector(".ov-info")!.innerHTML = `
-<button class="ov-back" data-act="back">← All objects</button>
+<div class="ov-top"><button class="ov-back" data-act="back">← All objects</button><button class="ov-back ov-share" data-act="share">Share</button></div>
 <div class="kind">${KIND_WORD[f.kind]}</div>
 <h2>${esc(f.name)}</h2>
 <p class="tag">${esc(f.tagline)}</p>
