@@ -2,6 +2,7 @@
 import "../ui/page.css";
 import "./view.css";
 import { onTap, type Backdrop } from "../three/stage";
+import { foldable } from "../ui/phone";
 import { ballCss, climate, feelsLike, findSystems, METHODS, parseWorlds, planetKind, planetTitle, PRESETS, SOLAR_SYSTEM, starColour, warmth, yearWords, type Planet, type System, type Worlds } from "./data";
 import { WorldScene, type Mode } from "./scene";
 
@@ -48,7 +49,7 @@ export function openWorlds(host: HTMLElement, o: WorldsOptions): WorldsHandle {
     <ol class="wo-list" data-list></ol>
   </div>
 </section>
-<section class="wo-title" aria-live="polite"><h3 data-name></h3><p data-line></p><p class="wo-why" data-why></p>
+<section class="wo-title"><div aria-live="polite"><h3 data-name></h3><p data-line></p></div><p class="wo-why" data-why></p>
   <div class="wo-cards" data-chips role="group" aria-label="Planets, nearest the star first"></div>
   <p class="wo-letters" data-letters>Letters show the order planets were found, starting at b. The letter a means the star itself.</p>
   <div class="wo-acts"><span class="wo-modes" role="group" aria-label="View"><button data-mode="orbits" aria-pressed="true">Orbits</button><button data-mode="real" aria-pressed="false">True distances</button><button data-mode="sizes" aria-pressed="false">True sizes</button></span><button class="pg-btn" data-pause>Pause</button><button class="pg-btn" data-fast aria-pressed="false">Faster</button><button class="pg-btn" data-sky>Show it in our sky</button></div>
@@ -56,14 +57,16 @@ export function openWorlds(host: HTMLElement, o: WorldsOptions): WorldsHandle {
 <aside class="sat-card wo-card" hidden aria-live="polite"></aside>`;
   const q = <T extends HTMLElement>(s: string) => host.querySelector<T>(s)!;
   const search = q<HTMLInputElement>(".wo-search"), card = q(".wo-card"), side = q(".wo-side");
-  const phone = host.clientWidth < 700;
+  const phone = host.clientWidth < 700, title = q(".wo-title"), HEAD = 150;
+  foldable(title);
   let scene: WorldScene | null = null, all: Worlds | null = null, sys: System | null = null, preset = PRESETS[0], closed = false, shown = 60, rows: System[] = [];
 
   let mode: Mode = "orbits";
   const frameUp = (now = false) => {
     if (!scene) return;
     const w = host.clientWidth, h = host.clientHeight, small = w < 700, carded = !card.hidden;
-    scene.stage.shift(small ? 0 : carded ? 0 : mode === "sizes" ? 160 : Math.min(150, w * 0.12), small ? (carded ? -h * 0.2 : -h * 0.13) : -h * 0.13, now);
+    host.style.setProperty("--title-h", `${title.offsetHeight}px`); // on a phone a planet's card stands on top of the names
+    scene.stage.shift(small ? 0 : carded ? 0 : mode === "sizes" ? 160 : Math.min(150, w * 0.12), small ? (carded ? -h * 0.2 : (HEAD + title.offsetTop) / 2 - h / 2) : -h * 0.13, now); // on a phone: the middle of what the panels leave free
   };
   const setList = (open: boolean) => { side.classList.toggle("open", open); q("[data-toggle-list]").setAttribute("aria-expanded", String(open)); host.classList.toggle("list-open", open); };
   const renderList = () => {
@@ -178,7 +181,7 @@ ${sys === SOLAR_SYSTEM ? "" : `<p class="wo-small">Nobody has seen its surface: 
     if (o.backdrop) scene.stage.setBackdrop(o.backdrop);
     onTap(cv, (x, y) => { const i = scene!.pick(x, y, phone ? 30 : 20); if (i >= 0) showPlanet(sys!.planets.indexOf(scene!.worlds[i].planet)); });
     frameUp(true);
-    resized.observe(host);
+    resized.observe(host); resized.observe(title);
     scene.stage.start();
     setList(!phone);
     void load();

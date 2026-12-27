@@ -102,6 +102,7 @@
             <button data-intro="tonight">Tonight's sky</button><button data-intro="objects">Objects in 3D</button><button data-page="satellites">Satellites</button><button data-intro="vr">VR</button>
             <button data-intro="game" data-arg="discover">Discover</button><button data-intro="game" data-arg="learn">Learn</button><button data-intro="game" data-arg="games">Games</button><button data-page="films">Films</button>
           </div>
+          <button class="start-more" id="start-more" aria-expanded="false">Show more</button>
           <button class="lp-install" id="lp-install" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg> Install the app</button>
           <a class="lp-scroll" href="#lp-idea">Read the idea <span aria-hidden="true">↓</span></a>
         </div>
@@ -228,6 +229,7 @@
 
   <header class="topbar">
     <div class="brand" role="button" tabindex="0" aria-label="Starloom title screen" title="Title screen"><svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><ellipse cx="32" cy="50" rx="21" ry="6" fill="none" class="lc" stroke-opacity=".55" stroke-width="2"/><path d="M11 50 32 16 53 50" fill="none" class="lc"  stroke-width="2.4" stroke-linejoin="round"/><circle cx="11" cy="50" r="3.8" class="lf"/><circle cx="53" cy="50" r="3.8" class="lf"/><path d="M32 4 35.3 11.7 43 15 35.3 18.3 32 26 28.7 18.3 21 15 28.7 11.7Z" class="star"/></svg><span class="name">Starloom</span></div>
+    <button id="view-btn" class="phone-only" aria-expanded="false" aria-controls="views" title="Change the view"><span>Planetarium</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.500 6 6 6-6"/></svg></button>
     <div class="search">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
       <input id="search" type="search" placeholder="Search anything: stars, tours, games…" autocomplete="off" spellcheck="false" aria-label="Search everything" />
@@ -244,7 +246,7 @@
   </header>
 
   <nav class="rail" aria-label="Views and tools">
-    <div class="views" role="tablist" aria-label="View">
+    <div class="views" id="views" role="tablist" aria-label="View">
       <button data-view="map" role="tab"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="6.5"/><path d="M12 5.5v13M2.5 12h19M6 7.3c1.5 3 1.5 6.4 0 9.4M18 7.3c-1.5 3-1.5 6.4 0 9.4"/></svg><span>Sky map</span></button>
       <button data-view="planetarium" role="tab"><svg viewBox="0 0 24 24"><path d="M3 19h18M5 19a7 7 0 0 1 14 0"/><circle cx="9" cy="13" r=".6"/><circle cx="13.5" cy="10.5" r=".6"/><circle cx="15.5" cy="14.5" r=".6"/></svg><span>Planetarium</span></button>
       <button data-view="horizon" role="tab"><svg viewBox="0 0 24 24"><path d="M2 18h20M5 21h14"/><path d="M15.5 4.5a5 5 0 1 0 4 7.5 4 4 0 0 1-4-7.5z"/></svg><span>Tonight</span></button>

@@ -1,4 +1,5 @@
 // The frame round every guide page: head, header, footer and the few shapes the pages are made of.
+import { createHash } from "node:crypto";
 import { escapeHtml as esc } from "./chart";
 
 export const SITE = "https://savir18.github.io/STARMAP/";
@@ -32,6 +33,10 @@ export const table = (head: string[], rows: string[][], caption: string): string
   return `<div class="table${short ? "" : " folds"}" tabindex="0" role="region" aria-label="${esc(caption)}"><table role="table"><thead role="rowgroup"><tr role="row">${head.map((h) => `<th scope="col" role="columnheader">${esc(h)}</th>`).join("")}</tr></thead><tbody role="rowgroup">${rows.map((r) => `<tr role="row">${r.map((c, k) => (k ? `<td role="cell" data-h="${esc(head[k])}">${c}</td>` : `<th scope="row" role="rowheader">${c}</th>`)).join("")}</tr>`).join("")}</tbody></table></div>`;
 };
 export const section = (title: string, html: string): string => `<section><h2>${esc(title)}</h2>${html}</section>`;
+/** On a phone each part of a page is a heading you open; the first is open already. Without the script below every part is open, as on a computer. */
+const folding = (body: string): string => body.replace(/<section><h2>([^]*?)<\/h2>([^]*?)<\/section>/g, (_, h: string, html: string) => `<section><h2>${h}</h2><details open><summary><span>${h}</span></summary><div>${html}</div></details></section>`);
+export const FOLD = `if(innerWidth<641)document.querySelectorAll(".body details").forEach(function(d,i){d.open=!i})`;
+const FOLD_HASH = createHash("sha256").update(FOLD).digest("base64");
 export const para = (...text: string[]): string => text.map((t) => `<p>${esc(t)}</p>`).join("");
 
 export function render(p: Page, css: { fonts: Record<string, string>; hash: string }, today: string): string {
@@ -47,7 +52,7 @@ export function render(p: Page, css: { fonts: Record<string, string>; hash: stri
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'sha256-${FOLD_HASH}'; base-uri 'none'; form-action 'none'" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="referrer" content="strict-origin-when-cross-origin" />
 <meta name="theme-color" content="#05090c" />
@@ -76,7 +81,8 @@ export function render(p: Page, css: { fonts: Record<string, string>; hash: stri
 <header class="top"><a class="brand" href="{root}">${LOGO}<span>Starloom</span></a><nav aria-label="Guide">${TOP.map(([n, q]) => `<a href="{guide}${q}/"${p.path.split("/")[0] === q ? ' aria-current="true"' : ""}>${n}</a>`).join("")}</nav><a class="go" href="{root}">Open the star map</a></header>
 <main id="main">
 <div class="hero"><div class="say">${p.path ? `<nav class="crumbs" aria-label="Where you are"><a href="{guide}">Guide</a>${(p.up ?? []).map(([n, q]) => `<a href="{guide}${q}/">${esc(n)}</a>`).join("")}</nav>` : ""}<h1>${esc(p.h1)}</h1><p class="lead">${esc(p.lead)}</p><p class="acts"><a class="main" href="{root}${esc(p.open[1])}">${esc(p.open[0])}</a>${p.more ? `<a class="second" href="{root}${esc(p.more[1])}">${esc(p.more[0])}</a>` : ""}</p></div><div class="pic">${p.picture}</div></div>
-<div class="body">${p.body}</div>
+<div class="body">${folding(p.body)}</div>
+<script>${FOLD}</script>
 </main>
 <footer><div><p>Starloom is a free 3D star map of 7.3 million real stars, made by Savir Ghai. There is nothing to install and no account is needed.</p><p>Star data: ESA/Gaia/DPAC. Constellation lines: d3-celestial by Olaf Frohn.</p></div><div class="ask"><p>Did this help? A star on GitHub helps other people find it.</p>${REPO}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.800 2.850 5.900 6.450.900-4.700 4.500 1.150 6.400L12 17.400l-5.750 3.100 1.150-6.400-4.700-4.500 6.450-.900z"/></svg><span>Star on GitHub</span></a></div></footer>
 </body>

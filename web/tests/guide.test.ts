@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FAMOUS } from "../src/data/objects";
@@ -6,7 +7,7 @@ import { timeToAsk, type Visit } from "../src/ui/ask";
 import { WORDS } from "../scripts/guide/constellations";
 import { bestMonth, seenFrom } from "../scripts/guide/facts";
 import { OBJECT_WORDS } from "../scripts/guide/objects";
-import { render, urlOf } from "../scripts/guide/page";
+import { FOLD, render, urlOf } from "../scripts/guide/page";
 import { guide, light, sitemap } from "../scripts/guide/pages";
 import { eclipses, planetsNow, showers } from "../scripts/guide/sky";
 
@@ -46,11 +47,12 @@ describe("guide pages", () => {
       if (object) expect(FAMOUS.some((o) => o.id === object), to).toBe(true);
     }
   });
-  it("runs no code, and carries data that search engines can read", () => {
+  it("runs nothing but the one line that folds a page on a phone, and carries data that search engines can read", () => {
     const OPEN = '<script type="application/ld+json">';
     for (const [path, h] of html) {
       expect(h, path).toContain("default-src 'none'");
-      const parts = h.split(OPEN); expect(parts, path).toHaveLength(2); expect(h.toLowerCase().split("<script"), path).toHaveLength(2); // the data, and nothing that runs
+      const parts = h.split(OPEN); expect(parts, path).toHaveLength(2); expect(h.toLowerCase().split("<script"), path).toHaveLength(3); expect(h.split(`<script>${FOLD}</script>`), path).toHaveLength(2);
+      expect(h, path).toContain(`script-src 'sha256-${createHash("sha256").update(FOLD).digest("base64")}'`); expect(h.split("<details open>").length, path).toBe(h.split("<details").length); // folded only by that line
       expect(() => JSON.parse(parts[1].slice(0, parts[1].indexOf("</"))), path).not.toThrow();
     }
   });

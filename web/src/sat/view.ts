@@ -54,6 +54,7 @@ export function openSatellites(host: HTMLElement, o: SatOptions): SatHandle {
   <p class="sat-about" data-about aria-live="polite">${ORBITS[0].about}</p>
   <div class="sat-quick">${FAMOUS.map((f) => `<button data-sat="${f.id}">${f.name}</button>`).join("")}<button data-above aria-pressed="false">Above me now</button></div>
   <details class="sat-legend"><summary>Show by job</summary><div data-legend></div></details>
+  <button class="sat-more" data-side aria-expanded="false">Show more</button>
 </section>
 <aside class="sat-card" hidden aria-live="polite"></aside>
 <footer class="sat-time">
@@ -210,6 +211,8 @@ ${Math.abs(age) > 14 ? `<p class="sat-note">This orbit was measured ${Math.round
 
   const onClick = (e: Event) => {
     const t = e.target as HTMLElement, hit = (s: string) => t.closest<HTMLElement>(s);
+    const side = t.closest<HTMLElement>("[data-side]");
+    if (side) { const on = q(".sat-side").classList.toggle("open"); side.setAttribute("aria-expanded", String(on)); side.textContent = on ? "Show less" : "Show more"; return; }
     let b: HTMLElement | null;
     if (hit("[data-close]")) return close();
     if (hit("[data-retry]")) return void load();

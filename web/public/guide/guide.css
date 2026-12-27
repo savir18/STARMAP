@@ -52,6 +52,7 @@ h1 { margin: 0; font: 300 clamp(1.9rem, 4vw, 3.3rem)/1.12 var(--display); letter
 .body > section > * { grid-column: 2; min-width: 0; }
 .body > section > h2 { grid-column: 1; grid-row: 1 / span 9; }
 .body > section.wide { display: block; }
+.body summary { display: none; } /* parts fold on phones only: see below */
 h2 { margin: 0; font: 400 clamp(1.2rem, 1.9vw, 1.55rem)/1.3 var(--display); letter-spacing: -.01em; text-wrap: balance; }
 .wide > h2 { margin-bottom: 26px; }
 .body p { max-width: 40em; margin: 0 0 1em; }
@@ -100,12 +101,22 @@ footer p { max-width: 38em; margin: 0 0 .8em; }
   .top nav a { padding: 0 10px; font-size: .92rem; }
 }
 @media (max-width: 640px) {
-  .table:not(.folds) :is(th, td) { padding-right: 12px; } .table:not(.folds) .n { font-size: .84rem; } .table:not(.folds) tbody th { white-space: nowrap; }
+  .table:not(.folds) :is(th, td) { padding-right: 8px; } .table:not(.folds) .n { font-size: .8rem; } .table:not(.folds) tbody th { white-space: nowrap; }
+  .table:not(.folds) .n { white-space: normal; }
+  .body > section:not(.wide) { position: relative; padding: 0; }
+  .body > section:not(.wide) > h2 { margin: 0; padding: 22px 44px 22px 0; }
+  .body summary { display: block; position: absolute; inset: 0 0 auto; height: 72px; list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .body summary::-webkit-details-marker { display: none; }
+  .body summary span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .body summary::after { content: ""; position: absolute; right: 8px; top: 30px; width: 9px; height: 9px; border: solid var(--accent); border-width: 0 1.8px 1.8px 0; rotate: 45deg; }
+  .body details[open] > summary::after { rotate: 225deg; top: 35px; }
+  .body details > div { padding: 2px 0 34px; }
+  .body summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
   .folds thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .folds :is(table, tbody) { display: block; } .folds tr { display: block; padding: 14px 0; border-bottom: 1px solid var(--line); }
   .folds :is(tbody th, td) { display: block; padding: 0; border: 0; } .folds tbody th { margin-bottom: 4px; font-size: 1.06rem; }
-  .folds td { display: grid; grid-template-columns: 8.2em 1fr; gap: 12px; } .folds td::before { content: attr(data-h); color: var(--muted); } .folds .n { white-space: normal; }
+  .folds tr td { display: grid; grid-template-columns: 8.2em 1fr; gap: 12px; } .folds tr td::before { content: attr(data-h); color: var(--muted); } .folds .n { white-space: normal; }
 }
 @media (max-width: 380px) { .top nav a { padding: 0 7px; font-size: .86rem; } .top nav { margin-left: -7px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
-@media print { .top, footer, .acts { display: none; } html { background: #fff; color: #000; } }
+@media print { .body summary { display: none; } .top, footer, .acts { display: none; } html { background: #fff; color: #000; } }

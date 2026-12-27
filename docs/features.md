@@ -2,7 +2,9 @@
 
 Direct links go after the site address, for example `https://savir18.github.io/STARMAP/#satellites`.
 
-The bar on the left (at the bottom on a phone) has two parts: the ways of seeing the sky, and four tabs.
+The bar on the left has two parts: the ways of seeing the sky, and four tabs.
+
+On a phone the tabs sit at the bottom, and the button at the top that names your view opens the list of views. Layers and Time are the round buttons at the lower right, and the name at the lower left opens the small map. A card opens as a few lines: tap **Show more** or pull it up; pull it down to fold it or put it away.
 
 | Tab | Holds | Link |
 |---|---|---|

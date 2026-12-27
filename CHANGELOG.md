@@ -2,6 +2,14 @@
 
 ## December 2026
 
+### Room to breathe on phones
+- The sky fills over 80% of a phone's screen. The bar at the bottom is one row instead of two, and the views (Sky map, Planetarium, Tonight, 3D, Objects) open from one button at the top. Search, Layers and Time are single buttons, and the small map is a name you tap to open
+- **Text folds away.** The card of a star, constellation, object or planetary system opens as a few lines: tap **Show more**, or pull it up. Pull it down to fold it, and once more to put it away. A tour's words fold too, so you can just watch
+- The title page is a list of chapters you open, under three screens long. The calendar shows one line for each event until you tap it
+- Guide pages open with their first part, and the rest is one tap away
+- Fixed on phones: a planetary system's name was written over its picture, long tables in the guide were cut off, and in lists the labels ran into the words
+- A tall window shows a whole 3D object, where its sides used to be cut off
+
 ### Honest distances for bright stars
 - Some very bright stars dazzle Gaia, so their distances were wrong: Mintaka, in Orion's belt, was shown at 250 light-years and is really about 1,200 away. For 27 of them, such as Polaris and Algol, the map now uses the distance from Hipparcos; for the rest it says that the distance is not known
 

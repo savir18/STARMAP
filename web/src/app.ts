@@ -72,6 +72,7 @@ import { freshScene, Gallery, sceneFor } from "./ui/gallery";
 import { dsoScene, FAMOUS, findByBody, findByDso, findByHip, starScene, type Famous } from "./data/objects";
 import { ModelViewer, webgl2Available } from "./render/model3d";
 import type { Scene } from "./render/scene";
+import { foldable, viewMenu } from "./ui/phone";
 import { Locator, facing, galacticDirection, nearestConstellation } from "./ui/locator";
 import { mollweide, mollweideInverse } from "./astro/projections";
 import { GaiaExtras, type Marker } from "./data/gaia-extras";
@@ -327,7 +328,7 @@ function uiRects(): { x: number; y: number; w: number; h: number }[] {
   const now = performance.now();
   if (now - rectCache.at < 150) return rectCache.rects;
   const out: { x: number; y: number; w: number; h: number }[] = [];
-  for (const sel of [".topbar .brand", ".topbar .search", "#find", ".place-chips", ".rail", ".pop:not([hidden])", ".finder", "#details", "#banner", "#space-hint", "#space-hud", "#tourcard:not([hidden])", "#huntcard:not([hidden])", "#locator"]) {
+  for (const sel of [".topbar .brand", ".topbar .search", "#find", ".place-chips", ".rail", "#view-btn", ".rail .tools", ".pop:not([hidden])", ".finder", "#details", "#banner", "#space-hint", "#space-hud", "#tourcard:not([hidden])", "#huntcard:not([hidden])", "#locator"]) {
     const el = document.querySelector<HTMLElement>(sel);
     if (!el || el.hidden || el.offsetParent === null) continue;
     const r = el.getBoundingClientRect();
@@ -944,8 +945,8 @@ function fitPad(now = false): void {
   Object.assign(padTo, { l: 0, r: 0, t: 0, b: 0 });
   if (!vr && !pointing && !tours.tour && !intro.open && settings.view !== "space" && settings.view !== "objects") {
     const small = innerWidth <= 720, card = $<HTMLElement>("#details"), open = !card.hidden && !hunt && !quiz, map = cam.mode === "map";
-    if (map) { if (small) { padTo.t = 96; padTo.b = 124; } else { padTo.l = 96; padTo.t = 44; } }
-    if (open) { const c = card.getBoundingClientRect(); if (small) { padTo.t = 96; padTo.b = Math.min(innerHeight * 0.76, c.height + 126); } else padTo.r = Math.min(innerWidth * 0.45, c.width + 24); }
+    if (map) { if (small) { padTo.t = 56; padTo.b = 68; } else { padTo.l = 96; padTo.t = 44; } }
+    if (open) { const c = card.getBoundingClientRect(); if (small) { padTo.t = 56; padTo.b = Math.min(innerHeight * 0.76, c.height + 78); } else padTo.r = Math.min(innerWidth * 0.45, c.width + 24); }
   }
   if (now || prefersReducedMotion()) { cam.pad = { ...padTo }; dirty = true; }
 }
@@ -1158,6 +1159,8 @@ function openObject(id: string): void {
   void gallery.open(id);
 }
 
+const views = viewMenu($<HTMLElement>("#view-btn"), $<HTMLElement>("#views"));
+const VIEW_NAMES: Record<View, string> = { map: "Sky map", planetarium: "Planetarium", horizon: "Tonight", space: "3D", objects: "Objects" };
 const DEPTH_OF: Record<View, number> = { map: 0, horizon: 1, planetarium: 1, space: 2, objects: 3 };
 let veil: Veil | null = null;
 let lookedAt: { ra: number; dec: number; fov: number } | null = null; // where the planetarium was left
@@ -1194,6 +1197,7 @@ function changeView(v: View): void {
   document.body.classList.toggle("mode-space", v === "space");
   if (v !== "space") closeDepth(); else spaceTouched = performance.now();
   document.querySelectorAll<HTMLButtonElement>(".views button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  views.name(VIEW_NAMES[v]);
   if (v === "objects" || v === "space") { stopMeteors(); stopMaker(); }
   if (v === "objects") {
     tours.stop();
@@ -1276,6 +1280,8 @@ function addClose(panel: HTMLElement): void {
   x.addEventListener("click", () => dismiss(panel));
   panel.prepend(x);
 }
+// on a phone these three cover the buttons that opened them, so they carry a cross too
+for (const id of ["#layers", "#timepanel", "#placepanel"]) { addClose($<HTMLElement>(id)); $<HTMLElement>(`${id} .pop-x`).classList.add("phone-only"); }
 /** Closes a panel the way a person does, with its cross or Escape: back to the tab it came from. */
 function dismiss(panel: HTMLElement): void {
   const btn = pops.find(([, p]) => p === panel)?.[0]; if (!btn) return;
@@ -1712,6 +1718,9 @@ glCanvas.addEventListener("dblclick", (e) => {
   const i = pickNear(spaceCam, near, e.clientX, e.clientY);
   if (i >= 0) { nearSelected = i; renderDetails(); flyTo(i); }
 });
+const detailsFold = foldable($<HTMLElement>("#details"), { onChange: () => { dirty = true; }, onPullAway: () => $<HTMLButtonElement>("#close-details").click() });
+$<HTMLElement>("#details-media").addEventListener("click", (e) => { if (!detailsFold.open && innerWidth <= 720) { e.stopPropagation(); detailsFold.set(true); } }, true);
+foldable($<HTMLElement>("#tourcard"), { open: true, onChange: () => { dirty = true; } });
 $<HTMLButtonElement>("#close-details").addEventListener("click", () => { select(-1); nearSelected = -1; tonightShown = ""; helpShown = false; renderDetails(); });
 function showHelp(): void { helpShown = !helpShown; renderDetails(); }
 $<HTMLButtonElement>("#help").addEventListener("click", showHelp);
@@ -3088,7 +3097,7 @@ function renderCalendar(list: HTMLElement, filter: string, limit: number): numbe
     return `${head}<li class="cal-item cal-${e.kind}${e.visible === false ? " cal-away" : ""}">
 <div class="cal-date"><b>${e.date.getDate()}</b><span>${e.date.toLocaleDateString(dateLocale(), { weekday: "short" })}</span></div>
 <div class="cal-body"><span class="cal-tag"><i aria-hidden="true">${CAL_ICON[e.kind]}</i>${CAL_NAME[e.kind]}${soon ? ` · <em>${soon}</em>` : ""}</span><b>${esc(e.title)}</b><span class="cal-detail">${esc(e.detail)}</span>
-<span class="cal-actions"><button data-cal-see="${e.id}">See it in the sky</button><button data-cal-ics="${e.id}">Add to calendar</button></span></div></li>`;
+<span class="cal-actions"><button data-cal-see="${e.id}">See it in the sky</button><button data-cal-ics="${e.id}">Add to calendar</button></span></div><button class="cal-fold" aria-expanded="false" aria-label="${esc(e.title)}"></button></li>`;
   }).join("") || `<li class="cal-wait">Nothing of this kind in the next year.</li>`;
   return all.length;
 }
@@ -3131,7 +3140,9 @@ function downloadIcs(id: string): void {
 for (const list of ["#cal-list", "#lp-cal-list"]) $<HTMLElement>(list).addEventListener("click", (ev) => {
   const t = ev.target as HTMLElement;
   const see = t.closest<HTMLElement>("[data-cal-see]"), ics = t.closest<HTMLElement>("[data-cal-ics]");
-  if (see) { ev.stopPropagation(); seeEvent(see.dataset.calSee!); }
+  const fold = t.closest<HTMLElement>(".cal-fold"); // on a phone each event is one line until you tap it
+  if (fold) { ev.stopPropagation(); fold.setAttribute("aria-expanded", String(fold.parentElement!.classList.toggle("open"))); }
+  else if (see) { ev.stopPropagation(); seeEvent(see.dataset.calSee!); }
   else if (ics) { ev.stopPropagation(); downloadIcs(ics.dataset.calIcs!); }
 });
 const LP_EVENTS = 4;
@@ -3617,7 +3628,7 @@ $<HTMLButtonElement>("#hunt-exit").addEventListener("click", () => endHunt());
 const locator = new Locator(() => resetView(), (ra, dec) => {
   if (settings.view === "space" || settings.view === "objects") return;
   goTo(ra, dec);
-});
+}, () => updateLocator());
 document.body.appendChild(locator.el);
 function resetView(): void {
   if (settings.view === "space") { flyTo(-1); return; }

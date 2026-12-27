@@ -3,7 +3,7 @@
 :root {
   --bg: #05090c;
   --glass: rgba(6, 13, 18, 0.9);
-  --glass-strong: rgba(7, 15, 20, 0.94);
+  --glass-strong: rgba(7, 15, 20, 0.94); --solid: #070f14;
   --line: #1c2e3a;
   --line-strong: #2b4557;
   --text: #d8e3ea;
@@ -24,7 +24,7 @@
 }
 body.red {
   --text: #ff7a7a; --muted: #c25050; --accent: #ff5a5a; --accent-soft: rgba(255, 70, 70, .14); --gold: #ff6b6b;
-  --line: rgba(255, 60, 60, .18); --line-strong: rgba(255, 60, 60, .35); --glass: rgba(22, 0, 0, .86); --glass-strong: rgba(26, 0, 0, .95);
+  --line: rgba(255, 60, 60, .18); --line-strong: rgba(255, 60, 60, .35); --glass: rgba(22, 0, 0, .86); --glass-strong: rgba(26, 0, 0, .95); --solid: rgb(22, 0, 0);
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 * { box-sizing: border-box; }
@@ -228,7 +228,8 @@ body.mode-space .sky-only, body.mode-space .frame-only { display: none !importan
 
 /* ---------------------------------------------------------------- phones */
 @media (max-width: 720px) {
-  :root { --top: 104px; --rail: 0px; }
+  :root { --top: 60px; --rail: 0px; --foot: calc(max(8px, env(safe-area-inset-bottom)) + 62px); } /* --foot: the top edge of the bar at the bottom */
+  body.mode-horizon { --top: 104px; }
   .topbar { flex-wrap: wrap; height: auto; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 10px 8px; }
   .brand { width: auto; }
   .place-chips { margin-left: auto; }
@@ -250,20 +251,20 @@ body.mode-space .sky-only, body.mode-space .frame-only { display: none !importan
   .rail .tools button { justify-content: center; }
   .rail .tools button span { display: none; }
   .rail button svg { width: 20px; height: 20px; }
-  .pop, .pop.wide, #placepanel, #timepanel { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 126px); transform: none; }
-  .banner { left: 50%; transform: translateX(-50%); bottom: calc(max(8px, env(safe-area-inset-bottom)) + 128px); }
-  .details, .finder { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 126px); max-height: 52svh; border-radius: 4px; }
+  .pop, .pop.wide, #placepanel, #timepanel { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(var(--foot) + 8px); transform: none; }
+  .banner { left: 50%; transform: translateX(-50%); bottom: calc(var(--foot) + 10px); }
+  .details, .finder { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(var(--foot) + 8px); max-height: 52svh; border-radius: 4px; }
   #details-media .depict { height: 110px; }
   .details h2 { font-size: 1.3rem; }
   .details dl { font-size: .84rem; gap: 5px 12px; }
   .space-hud { top: calc(var(--top) + 6px); font-size: .78rem; }
-  .hint { bottom: 146px; }
+  .hint { bottom: calc(var(--foot) + 28px); }
 }
 /* a panel is never taller than the room it has: it scrolls instead (":not(#_)" outranks each panel's own height) */
 body.red .deep button { background: #160000; }
 .pop:not(#_) { overflow-x: hidden; max-height: min(700px, calc(100svh - 24px)); overflow-y: auto; }
 @media (max-width: 380px) { .lp-nav .intro-status { display: none; } .lp-nav .brand .name, .lp-nav .name { letter-spacing: .06em; } }
-@media (max-width: 720px) { .pop:not(#_) { max-height: calc(100svh - max(8px, env(safe-area-inset-bottom)) - 126px - max(8px, env(safe-area-inset-top))); width: auto; } }
+@media (max-width: 720px) { .pop:not(#_) { max-height: calc(100svh - var(--foot) - 16px - max(8px, env(safe-area-inset-top))); width: auto; } }
 /* the cross on every dialog, in reach however far it is scrolled */
 .pop-x { position: sticky; top: 0; z-index: 3; justify-self: end; width: 40px; height: 40px; margin: -6px -6px -38px 0; border: 1px solid var(--line-strong); border-radius: 3px; background: #0a141b; color: var(--text); font-size: .95rem; }
 .pop-x:hover { border-color: var(--accent); color: var(--accent); }
@@ -354,7 +355,7 @@ body.hunting .details { display: none !important; }
 body.hunting .space-hud { display: none; }
 
 @media (max-width: 720px) {
-  .tourcard { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 126px); padding: 12px 14px; }
+  .tourcard { bottom: calc(var(--foot) + 8px); padding: 12px 14px; }
   .card h2 { font-size: 1.1rem; }
   .card p { font-size: .84rem; }
   .huntcard { top: calc(var(--top) + 4px); }
@@ -429,7 +430,7 @@ body.red .ov-card .orb img { filter: grayscale(1) sepia(1) hue-rotate(-50deg) sa
 .open3d { margin-left: auto; height: 26px; padding: 0 10px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); font-size: .74rem; }
 
 @media (max-width: 720px) {
-  #objects-view { inset: var(--top) 0 calc(max(8px, env(safe-area-inset-bottom)) + 120px) 0; padding: 0 10px 8px; }
+  #objects-view { inset: var(--top) 0 calc(var(--foot) + 4px) 0; padding: 0 10px 8px; }
   .ov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .ov-card .orb { height: 100px; }
   .ov-head h2 { font-size: 1.3rem; }
@@ -457,7 +458,7 @@ body.mode-objects .locator, body.touring .locator, body.hunting .locator, body.f
 @media (max-height: 760px) and (min-width: 721px) { .rail button { padding: 6px 2px 5px; } .rail .views, .rail .tools { gap: 2px; } }
 .banner { left: 50%; translate: -50% 0; }
 @media (max-width: 720px) {
-  .locator { left: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 124px); width: 150px; padding: 6px 6px 7px; border-radius: 3px; }
+  .locator { left: 8px; bottom: calc(var(--foot) + 6px); width: 150px; padding: 6px 6px 7px; border-radius: 3px; }
   .locator canvas { height: 70px; }
   .locator.space canvas { height: 86px; }
   .locator .loc-text b { font-size: .68rem; letter-spacing: 0; padding-right: 22px; }
@@ -833,7 +834,6 @@ body.intro-open .pointer-readout { display: none; }
 @media (max-width: 1000px) { .chip.gps > span { display: none; } .chip.gps { padding: 0 11px; } }
 @media (max-width: 720px) { /* beside the logo, so the place and time keep their row */
   .place-chips { flex: 1 0 100%; justify-content: flex-end; }
-  #whatsup { position: absolute; right: 10px; top: max(8px, env(safe-area-inset-top)); max-width: calc(100vw - 196px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (max-width: 350px) { #whatsup.chip { padding: 0 6px; font-size: .74rem; } .lp-nav { gap: 5px; padding-left: 10px; padding-right: 10px; } .lp-nav .by-star { padding: 0 8px; } .lp-nav .lang-pick { max-width: 62px; } }
 .chip.gps.busy svg { animation: cine-turn 1.6s linear infinite; }
@@ -950,7 +950,7 @@ body.quizzing .details { display: none !important; }
 .toast[hidden] { display: none; }
 body:has(.meteorbar:not([hidden])) .toast { top: 136px; } /* not on top of the bar with its buttons */
 .toast b { font: 500 .72rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); margin-right: 8px; }
-@media (max-width: 700px) { .quizcard { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 126px); } }
+@media (max-width: 700px) { .quizcard { bottom: calc(var(--foot) + 8px); } }
 @media (min-width: 701px) { .quizcard { left: auto; right: 22px; translate: none; width: min(400px, calc(100vw - 140px)); } }
 @media (max-width: 700px) {
   .quiz-choices { gap: 6px; margin: 8px 0 6px; }
@@ -1107,7 +1107,7 @@ body.making #gl, body.making #overlay { cursor: crosshair; }
 .mine-item button { min-height: 32px; padding: 0 10px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: .82rem; cursor: pointer; }
 .mine-item button + button { border-left: 1px solid var(--line); color: var(--muted); }
 @media (min-width: 701px) { .makercard { left: auto; right: 22px; translate: none; width: min(380px, calc(100vw - 140px)); } }
-@media (max-width: 700px) { .makercard { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 126px); } .meteorbar { top: 112px; font-size: .78rem; } .meteorbar button { white-space: nowrap; } body:has(.meteorbar:not([hidden])) .toast { top: 176px; } #birthpanel, #meteorpanel { width: auto; } }
+@media (max-width: 700px) { .makercard { bottom: calc(var(--foot) + 8px); } .meteorbar { top: calc(var(--top) + 8px); font-size: .78rem; } .meteorbar button { white-space: nowrap; } body:has(.meteorbar:not([hidden])) .toast { top: calc(var(--top) + 72px); } #birthpanel, #meteorpanel { width: auto; } }
 
 /* ---------------------------------------------------------------- title page: play */
 .lp-colsx { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 64px); }
@@ -1208,7 +1208,7 @@ body.in-scale > :not(#scaleview):not(#toast):not(script) { visibility: hidden; t
 .teachpanel .card-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .tour-item.on { border-color: var(--gold); }
 .teachbar { position: fixed; z-index: 40; right: 16px; bottom: 16px; display: flex; gap: 6px; }
-@media (max-width: 700px) { .teachbar { right: 10px; bottom: calc(134px + env(safe-area-inset-bottom)); } }
+@media (max-width: 700px) { .teachbar { right: 10px; bottom: calc(var(--foot) + 16px); } }
 .teachbar[hidden] { display: none; }
 .teachbar button { padding: 6px 12px; border: 1px solid var(--gold); border-radius: 3px; background: rgba(5, 9, 12, .85); color: var(--text); font: .8rem var(--mono); cursor: pointer; }
 body.in-scale .teachbar { display: none; }
@@ -1245,7 +1245,7 @@ body.in-depth .locator, body.in-depth .space-hud { display: none; }
 body.in-depth .deep [data-intro-space] { color: var(--muted); background: #071016; }
 body.in-depth .deep [data-depth] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, #071016); }
 .rail button { font-family: var(--font); font-size: .72rem; letter-spacing: -.01em; text-transform: none; }
-@media (max-width: 700px) { body.mode-space .hint { bottom: 266px; width: 80%; } .depthcard { left: 10px; right: 10px; width: auto; top: auto; bottom: calc(134px + env(safe-area-inset-bottom)); } .depthcard p { min-height: 0; } body.in-depth .hint { display: none; } }
+@media (max-width: 700px) { body.mode-space .hint { bottom: calc(var(--foot) + 76px); width: 80%; } .depthcard { left: 10px; right: 10px; width: auto; top: auto; bottom: calc(var(--foot) + 16px); } .depthcard p { min-height: 0; } body.in-depth .hint { display: none; } }
 #vr-lens-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #vr-lens-canvas[hidden] { display: none; }
 .vr-headset { margin: 6px 0 12px; padding: 12px; border: 1px solid var(--gold); border-radius: 3px; }
@@ -1489,11 +1489,10 @@ body.intro-open :is(.topbar, .rail) { transition-delay: 0s; transition-duration:
 @starting-style { .toast:not([hidden]) { translate: -50% 8px; } }
 body:is(.in-page, .in-hub) .toast { top: auto; bottom: 88px; }
 @media (max-width: 720px) {
-  .toast { top: auto; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 132px); }
+  .toast { top: auto; bottom: calc(var(--foot) + 14px); }
   body.in-hub .toast { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 82px); }
   body.intro-open .toast { bottom: 24px; }
-  body:is(.has-details, .touring, .quizzing, .making, .in-depth, :has(.coach:not([hidden])), :has(.pop:not([hidden], .hub))):not(.in-page, .in-hub) .toast { bottom: auto; top: 104px; }
-  body.mode-horizon:is(.has-details, .touring, .quizzing, .making, :has(.coach:not([hidden])), :has(.pop:not([hidden], .hub))):not(.in-page, .in-hub) .toast { top: 146px; }
+  body:is(.has-details, .touring, .quizzing, .making, .in-depth, :has(.coach:not([hidden])), :has(.pop:not([hidden], .hub))):not(.in-page, .in-hub) .toast { bottom: auto; top: calc(var(--top) + 8px); }
 }
 
 /* ---------------------------------------------------------------- small things that make it easier to use */
@@ -1514,7 +1513,7 @@ body.mode-space .coach { bottom: 76px; }
 body:is(.quizzing, .hunting) .deep { display: none; } /* the question needs that corner */
 @media (max-width: 700px) { body.in-depth .deep { display: none; } } /* and the figure needs the room */
 body:is(.touring, .in-vr, .pointing, .in-scale, .in-holo, .hunting, .quizzing) .coach { display: none; }
-@media (max-width: 720px) { .coach, body.mode-space .coach { left: 8px; right: 8px; translate: none; width: auto; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 124px); flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; } .coach[hidden] { translate: 0 14px; } .coach div button { flex: 1; } }
+@media (max-width: 720px) { .coach, body.mode-space .coach { left: 8px; right: 8px; translate: none; width: auto; bottom: calc(var(--foot) + 6px); flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; } .coach[hidden] { translate: 0 14px; } .coach div button { flex: 1; } }
 /* the way out is in the same corner of every card */
 :is(.card, .depthcard, .scale-card) .card-actions > .ghost { position: absolute; top: 7px; right: 7px; width: 36px; height: 36px; margin: 0; padding: 0; font-size: .95rem; }
 :is(.card, .depthcard, .scale-card) .card-actions > .ghost:hover { color: var(--text); }
@@ -1588,3 +1587,170 @@ body:is(.in-page, .in-hub, .intro-open, .mode-objects, .has-details, .touring, .
 .details .links { display: flex; flex-wrap: wrap; gap: 8px; }
 .details .links button { background: rgba(214, 232, 243, .04); }
 .ov-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* ================================================================ phones: one thing at a time
+   One row at the top (where you are, search, filters), one row at the bottom (the five parts of the site), and the sky in
+   between. Everything longer than a few lines opens folded, with "Show more" under it: see src/ui/phone.ts. */
+.fold-grip, .fold-more, .sec-fold, .start-more, .loc-fold, .cal-fold { display: none; }
+@media (max-width: 720px) {
+  button, summary, a, select, label { touch-action: manipulation; }
+  button, summary, .chip { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body { overscroll-behavior: none; }
+  :is(.search, .lp-search, .searchall, .finder, .pop) :is(input:not([type=range]):not([type=checkbox]), select) { font-size: 16px; } /* smaller, and an iPhone zooms the page */
+
+  /* the top row */
+  .topbar { flex-wrap: wrap; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 10px 8px; }
+  .topbar .brand { flex: none; width: 34px; height: 44px; margin: 0; display: grid; place-items: center; }
+  .topbar .brand .name { display: none; }
+  #view-btn { height: 44px; min-width: 0; padding: 0 12px 0 14px; align-items: center; gap: 8px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--glass-strong); color: var(--text); font: 500 .94rem var(--font); }
+  #view-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #view-btn svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s var(--out); }
+  body.views-open #view-btn { border-color: var(--accent); }
+  body.views-open #view-btn svg { transform: rotate(180deg); }
+  .topbar .search { order: 0; flex: 0 0 44px; width: 44px; height: 44px; margin: 0 0 0 auto; position: static; }
+  .topbar .search { gap: 0; }
+  .topbar .search > svg { position: static; margin-right: -18px; left: auto; width: 18px; height: 18px; flex: none; translate: 13px 0; }
+  .topbar .search input { width: 44px; height: 44px; padding: 0; color: transparent; cursor: pointer; }
+  .topbar .search input::placeholder { color: transparent; }
+  .topbar .search input::-webkit-search-cancel-button { display: none; }
+  .topbar .search:is(:focus-within, :has(.results:not([hidden]))) { position: absolute; z-index: 4; left: 10px; right: 10px; width: auto; }
+  .topbar .search:is(:focus-within, :has(.results:not([hidden]))) input { width: 100%; padding: 0 14px 0 44px; color: var(--text); background: var(--solid); cursor: text; }
+  .topbar .search:is(:focus-within, :has(.results:not([hidden]))) input::placeholder { color: var(--muted); }
+  .topbar .search:is(:focus-within, :has(.results:not([hidden]))) input::-webkit-search-cancel-button { display: block; }
+  .topbar .find-btn, body.mode-horizon .find-btn { order: 0; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
+  body.mode-objects .topbar .find-btn { visibility: hidden; } /* Layers takes its place there */
+  .place-chips { order: 5; flex: 1 1 100%; margin: 0; }
+  .place-chips .chip { height: 36px; min-width: 0; }
+  #gps-btn { display: none; } /* "Use my location" is the first choice in the place panel */
+  #place-btn { flex: 0 1 auto; overflow: hidden; } #place-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #whatsup { margin-left: auto; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* the bottom row, and what used to be stacked on it */
+  .rail, body.in-hub .rail { display: block; padding: 0; background: none; border: 0; overflow: visible; }
+  .rail .sections { display: flex; flex-direction: row; gap: 0; height: 62px; padding: 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--solid); }
+  .rail .sections button { flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 1px; gap: 4px; font-size: .75rem; }
+  .rail .sections button svg { width: 22px; height: 22px; }
+  .rail .tools { position: absolute; right: 0; bottom: calc(100% + 10px); display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; }
+  .rail .tools button { flex: none; width: 46px; height: 46px; min-width: 0; padding: 0; justify-content: center; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--glass-strong); }
+  .rail .tools button:not([aria-expanded="true"]) { color: var(--text); }
+  .rail .tools button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rail .tools button svg { width: 20px; height: 20px; }
+  body.mode-objects .rail .tools { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 10px; bottom: auto; }
+  body.mode-objects .rail .tools button { width: 44px; height: 44px; border-radius: 4px; }
+  body:is(.has-details, .quizzing, .hunting, .making, .in-depth, .in-hub, .pointing):not(.mode-objects) .rail .tools, body.in-hub .rail .tools, body:has(.pop:not([hidden], .hub), .finder:not([hidden]), .coach:not([hidden])):not(.mode-objects) .rail .tools { display: none; }
+  /* the views, under the button that names the one you are in */
+  .rail .views { position: fixed; z-index: 7; left: 52px; top: calc(max(8px, env(safe-area-inset-top)) + 50px); display: none; flex-direction: column; gap: 2px; width: min(250px, calc(100vw - 62px)); padding: 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--solid); box-shadow: 0 20px 50px rgba(0, 7, 12, .7); transform-origin: top left; }
+  body.views-open .rail, .topbar:has(.search:focus-within) { z-index: 9; } /* over a card that is pulled up */
+  body.views-open .rail .views { display: flex; animation: views-in .2s var(--out); }
+  .rail .views button { flex: none; flex-direction: row; justify-content: flex-start; gap: 14px; height: 50px; padding: 0 14px; font: 500 1rem var(--font); letter-spacing: 0; color: var(--text); }
+  .rail .views button svg { width: 22px; height: 22px; }
+  .rail .views button[aria-selected="true"] { color: var(--accent); }
+
+  /* where am I: a name, until you want the little map */
+  .locator, .locator.space { width: auto; max-width: calc(100vw - 80px); padding: 0; bottom: calc(var(--foot) + 10px); border-radius: 23px; }
+  .locator:not(.open) canvas, .locator:not(.open) .loc-reset { display: none; }
+  .locator .loc-text { padding: 0 34px 0 16px; height: 46px; align-content: center; }
+  .locator .loc-text b { padding: 0; font-size: .78rem; }
+  .loc-fold { display: block; position: absolute; inset: auto 0 0 0; height: 46px; width: 100%; border: 0; border-radius: 23px; background: none; }
+  .loc-fold::after { content: ""; position: absolute; right: 16px; top: 21px; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 1.8px 1.8px 0; rotate: 225deg; }
+  .locator.open { border-radius: 6px; padding: 8px 8px 0; width: 200px; }
+  .locator.open canvas { height: 94px; }
+  .locator.open .loc-text { padding-left: 6px; }
+  .locator.open .loc-fold { border-radius: 6px; } .locator.open .loc-fold::after { rotate: 45deg; top: 16px; }
+  .locator .loc-reset { top: 10px; right: 10px; bottom: auto; width: 34px; height: 34px; z-index: 1; background: var(--solid); }
+
+  .pop > .pop-x.phone-only { place-items: center; justify-content: center; align-items: center; width: 44px; height: 44px; }
+  :is(#layers, #placepanel) > h3:first-of-type { padding-right: 48px; min-height: 30px; } #timepanel .time-row:first-of-type { padding-right: 48px; }
+
+  /* a card that opens as a few lines and pulls up */
+  .foldable { --peek: 206px; --fold-fade: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--solid) 14%, transparent) 7%, color-mix(in srgb, var(--solid) 42%, transparent) 15%, color-mix(in srgb, var(--solid) 74%, transparent) 24%, color-mix(in srgb, var(--solid) 94%, transparent) 34%, var(--solid) 46%); }
+  .fold-grip { display: block; position: absolute; z-index: 2; top: 0; left: 96px; right: 96px; height: 28px; touch-action: none; cursor: grab; }
+  .fold-grip::before { content: ""; position: absolute; left: 50%; top: 8px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 60%, transparent); }
+  .fold-more { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; flex: none; border: 0; background: none; color: var(--accent); font: 500 .92rem var(--font); }
+  .fold-more::after, .start-more::after { content: ""; width: 8px; height: 8px; margin-top: -4px; border: solid currentColor; border-width: 0 1.8px 1.8px 0; rotate: 45deg; transition: rotate .2s var(--out); }
+  .foldable.open > .fold-more::after, .start-more[aria-expanded="true"]::after { rotate: 225deg; margin-top: 4px; }
+  .foldable.fits:not(.open) > .fold-more { display: none; }
+  .details.foldable { border-radius: 6px; padding: 18px 0 0; height: auto; max-height: min(66svh, calc(100svh - var(--foot) - var(--top) - 90px)); overscroll-behavior: contain; background-image: none; transition: max-height .3s var(--out), opacity .24s var(--out), translate .24s var(--out), display .24s allow-discrete; }
+  .details.foldable:not(.open) { max-height: var(--peek); overflow: hidden; }
+  .details.foldable.pulling { transition: none; }
+  .details .fold-more { position: sticky; bottom: 0; z-index: 2; background: var(--fold-fade); padding-top: 10px; min-height: 54px; }
+  .details .close { position: absolute; float: none; top: 8px; right: 8px; margin: 0; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 1.4rem; z-index: 3; }
+  .details.open .close { position: sticky; float: right; margin: -10px 8px 0 0; background: var(--solid); border: 1px solid var(--line); border-radius: 50%; width: 40px; height: 40px; }
+  #details-body, #details-media[hidden] + #details-body { padding: 8px 18px 0; }
+  .details h2 { font-size: 1.32rem; padding-right: 44px; } .details .sub { padding-right: 48px; }
+  .details dl { font-size: .94rem; gap: 12px 16px; line-height: 1.45; }
+  .details .links { font-size: .94rem; line-height: 1.55; } .details .links button, #wiki button { height: 42px; }
+  .details .eye { margin: 0 0 14px; font-size: .98rem; line-height: 1.5; }
+  .details .light { font-size: .94rem; line-height: 1.55; padding: 14px; }
+  /* folded, its picture is a stamp beside the name: tap it and the card opens */
+  .details.foldable:not(.open) #details-media:not([hidden]) { position: absolute; z-index: 1; top: 54px; right: 18px; width: 92px; height: 92px; border-radius: 4px; overflow: hidden; cursor: pointer; }
+  .details.foldable:not(.open) #details-media :is(.depict, .depict-labels) { height: 92px; pointer-events: none; }
+  .details.foldable:not(.open) #details-media :is(.depict-label, .depict-labels) { display: none; }
+  .details.foldable:not(.open) #details-media:not([hidden]) + #details-body :is(.sub, .eye) { margin-right: 112px; }
+  .details.foldable:not(.open) #details-media:not([hidden]) + #details-body dl { padding-top: 14px; }
+
+  /* an object: the model first, then its story */
+  #objects-view { inset: var(--top) 0 var(--foot) 0; padding: 0 12px 10px; }
+  .ov-viewer { grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
+  .ov-info.foldable { position: relative; padding: 22px 16px 0; border-radius: 6px; max-height: min(56svh, calc(100svh - 320px)); overscroll-behavior: contain; transition: max-height .3s var(--out); }
+  .ov-info.foldable:not(.open) { max-height: min(222px, 32svh); overflow: hidden; }
+  .ov-info.pulling { transition: none; }
+  .ov-info p { font-size: .98rem; line-height: 1.6; } .ov-info dl { font-size: .94rem; gap: 12px 14px; }
+  .ov-info .fold-more { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; width: calc(100% + 32px); min-height: 54px; padding-top: 10px; background: var(--fold-fade); }
+  .ov-top button { min-height: 36px; } .ov-info .ov-sky, .ov-uhd button { min-height: 46px; }
+  .ov-grid { gap: 12px; } .ov-chips { gap: 8px; }
+
+  /* tours: fold the words away and watch */
+  .tourcard .fold-grip { height: 14px; } .tourcard .fold-grip::before { top: 5px; }
+  .tourcard .fold-more { position: absolute; top: 4px; right: 48px; width: 44px; min-height: 36px; justify-content: flex-start; padding: 0; overflow: hidden; white-space: nowrap; text-indent: 60px; color: var(--muted); }
+  .tourcard .fold-more::after { position: absolute; left: 18px; top: 16px; }
+  .tourcard.open > .fold-more::after { rotate: 45deg; margin-top: -4px; } .tourcard:not(.open) > .fold-more::after { rotate: 225deg; margin-top: 4px; }
+  body.touring .tourcard .card-top { padding-right: 92px; }
+  body.touring .tourcard:not(.open) :is(#tour-text, .tour-facts, .dots) { display: none; }
+  body.touring .tourcard:not(.open) h2 { font-size: 1.15rem; margin: 4px 0 12px; }
+
+  /* the calendar: one line an event */
+  .cal-item, #calpanel .cal-item { position: relative; padding: 16px 34px 16px 0; }
+  .cal-item:not(.open) :is(.cal-detail, .cal-actions) { display: none; }
+  .cal-detail, #calpanel .cal-detail { font-size: .94rem; } .cal-actions { margin-top: 10px; } .cal-actions button { min-height: 42px; position: relative; z-index: 2; }
+  .cal-fold { display: block; position: absolute; z-index: 1; inset: 0; width: 100%; border: 0; background: none; }
+  .cal-fold::after { content: ""; position: absolute; right: 8px; top: 34px; width: 8px; height: 8px; border: solid var(--accent); border-width: 0 1.8px 1.8px 0; rotate: 45deg; }
+  .cal-item.open .cal-fold::after { rotate: 225deg; top: 39px; }
+
+  /* roomier lists */
+  .hub-lead { font-size: .98rem; line-height: 1.5; margin: 8px 0 22px; }
+  .hub .pp-list, .hub #tour-list { gap: 12px; } .hub .tour-item { padding: 18px 16px; }
+  .hub .tour-item span { font-size: .9rem; } .hub .tour-item b { font-size: 1.05rem; }
+  .hub .pg-close, .hub-head .pg-search { height: 44px; } .hub .pg-close { width: 44px; }
+  .hub .pp-label { margin: 34px 0 12px; }
+  .deep { gap: 0; }
+}
+@keyframes views-in { from { opacity: 0; scale: .97; translate: 0 -6px; } }
+
+/* ---------------------------------------------------------------- the title page on a phone: chapters you open */
+@media (max-width: 700px) {
+  .lp-strip { display: none; }
+  .lp-hero { padding-top: 0; padding-bottom: 34px; gap: 26px; }
+  .lp-hero-text { padding-top: min(38vw, 15svh); }
+  .lp-card { padding: 20px; gap: 14px; }
+  .lp .intro-launch { height: 56px; font-size: .88rem; }
+  .lp-card > p { font-size: 1.02rem; }
+  .lp .intro-more button { height: 48px; }
+  .lp-card:not(.open) :is(.lp-install, .lp-scroll, .intro-more > :nth-child(n + 5)) { display: none; }
+  .start-more { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; margin: -4px 0 -10px; border: 0; background: none; color: var(--accent); font: 500 .94rem var(--font); }
+  .lp-sec, .lp-guide { position: relative; }
+  .lp-sec { padding: 28px var(--lp-edge); }
+  .lp-sec .lp-label { margin: 0 56px 10px 0; } .lp-label.rv::after { display: none; }
+  .lp-sec .lp-h2, .lp-guide .lp-h2 { margin: 0 56px 0 0; max-width: none; font-size: 1.2rem; line-height: 1.25; }
+  .lp-sec.open { padding-bottom: 48px; } .lp-sec.open .lp-h2, .lp-guide.open .lp-h2 { margin-bottom: 26px; }
+  .chapters :is(.lp-sec, .lp-guide):not(.open) > :not(.lp-label, .lp-h2, .lp-how-grid, .sec-fold), .chapters .lp-how:not(.open) .lp-how-grid :is(p, svg) { display: none; }
+  .chapters .lp-how:not(.open) .lp-how-grid { display: block; }
+  .chapters .sec-fold { display: block; position: absolute; z-index: 1; inset: 0; width: 100%; border: 0; background: none; }
+  .chapters .open > .sec-fold { inset: 12px 0 auto auto; width: 64px; height: 64px; }
+  .sec-fold::before, .sec-fold::after { content: ""; position: absolute; right: calc(var(--lp-edge) + 4px); top: 50%; width: 18px; height: 1.6px; background: var(--accent); transition: rotate .25s var(--out); }
+  .sec-fold::after { rotate: 90deg; } .open > .sec-fold::after { rotate: 0deg; }
+  .lp-cols, .lp-how-grid p { font-size: 1.02rem; }
+  .lp-feats button { padding: 18px 0; row-gap: 8px; }
+}
+@media (max-width: 700px) and (max-height: 620px) { .lp-hero { gap: 16px; } .lp-hero-text { padding-top: 24px; } .lp-kicker { margin-bottom: 12px; } .lp-card > p { font-size: .94rem; } .lp .intro-launch { height: 50px; } }
+@media (max-width: 720px) { .hub-head { gap: 8px; } .hub-head .pg-search { width: 44px; padding: 0; justify-content: center; margin-right: 0; } .hub-head .pg-search span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
