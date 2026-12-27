@@ -40,6 +40,7 @@ export async function open(browser, { viewport = DESKTOP, at = "/#map", before, 
 export async function usable(page) {
   for (let i = 0; i < 6; i++) { await page.keyboard.press("Escape").catch(() => {}); await wait(120); }
   await wait(350);
+  await page.evaluate(() => { const b = document.querySelector("#view-btn"); if (b?.getClientRects().length && getComputedStyle(b).visibility !== "hidden") b.click(); }); await wait(300); // on a phone the views are in a list
   const box = await page.evaluate(() => {
     const vis = (e) => e && e.getClientRects().length && getComputedStyle(e).visibility !== "hidden";
     const b = [...document.querySelectorAll('.rail [role="tab"]')].find(vis);

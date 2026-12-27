@@ -1,6 +1,9 @@
 /** Loads the binary star files described in docs/data-format.md. */
 
-export interface BandEntry { gmax: number; file: string; count: number; bytes: number }
+import { unpack } from "./pack";
+
+/** `pack` is the same band, smaller (pack.ts). The first small band of a finished build has only that. */
+export interface BandEntry { gmax: number; file: string; count: number; bytes: number; pack?: string }
 export interface Manifest {
   release: string;
   refEpoch: number;
@@ -52,7 +55,7 @@ export function parseManifest(json: any): Manifest {
   return {
     release: String(json.release),
     refEpoch: Number(json.ref_epoch),
-    bands: json.bands.map((b: BandEntry) => ({ gmax: Number(b.gmax), file: b.file, count: b.count, bytes: b.bytes })),
+    bands: json.bands.map((b: BandEntry) => ({ gmax: Number(b.gmax), file: b.file, count: b.count, bytes: b.bytes, ...(b.pack ? { pack: b.pack } : {}) })),
     columns: json.columns,
   };
 }
@@ -106,7 +109,10 @@ export function deeperBand(manifest: Manifest, gmax: number): BandEntry | null {
   return deeper[0] ?? null;
 }
 
+/** The list of star files: written into the page by the build, else asked for. */
 export async function loadManifest(base: string): Promise<Manifest> {
+  const here = globalThis.document?.getElementById("star-files")?.textContent;
+  if (here) try { return parseManifest(JSON.parse(here)); } catch { /* ask for it */ }
   const res = await fetch(`${base}/manifest.json`);
   if (!res.ok) throw new Error(`No star data found at ${base}/manifest.json (HTTP ${res.status}).`);
   return parseManifest(await res.json());
@@ -116,6 +122,13 @@ export async function loadCatalog(base: string, gmax = 8, manifest?: Manifest): 
   manifest ??= await loadManifest(base);
   const band = manifest.bands.find((b) => b.gmax === gmax)
     ?? manifest.bands.reduce((best, b) => (Math.abs(b.gmax - gmax) < Math.abs(best.gmax - gmax) ? b : best));
+  if (band.pack) {
+    try {
+      const res = await fetch(`${base}/${band.pack}`);
+      if (res.ok) return parseBand(await unpack(res, manifest.columns, band.count), manifest, band);
+    } catch (e) { if (!band.file) throw e; /* cut off or spoilt on the way: take the plain file */ }
+    if (!band.file) throw new Error(`Could not load ${band.pack}.`);
+  }
   const bin = await fetch(`${base}/${band.file}`);
   if (!bin.ok) throw new Error(`Could not load ${band.file} (HTTP ${bin.status}).`);
   const buf = band.file.endsWith(".json") ? decodeBase64Band(await bin.json()) : await bin.arrayBuffer();
