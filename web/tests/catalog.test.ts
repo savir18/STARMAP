@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseBand, parseManifest } from "../src/data/catalog";
+import { dazzled, parseBand, parseManifest } from "../src/data/catalog";
 
 const dir = new URL("./fixtures/", import.meta.url);
 const manifest = parseManifest(JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8")));
@@ -33,6 +33,15 @@ describe("catalogue", () => {
     expect(Number.isNaN(c.bpRp[i])).toBe(true);
     expect(c.flags[i] & 1).toBe(0);
     expect(c.rgb[i]).toBe(0xffffff);
+  });
+  it("does not trust Gaia for the brightest stars: Hipparcos where it is good, else unknown", () => {
+    expect(dazzled(2.2, 12)).toBe(true); expect(dazzled(2.2, 60)).toBe(false); expect(dazzled(5, 12)).toBe(false); expect(dazzled(-1.4, NaN)).toBe(false);
+    const c = band(8); expect(c.plx[0]).toBeGreaterThan(300); // Sirius
+    const m = parseManifest(JSON.parse(readFileSync(new URL("../public/data/manifest.json", import.meta.url), "utf8"))), b = m.bands[0], buf = readFileSync(new URL(`../public/data/${b.file}`, import.meta.url));
+    const all = parseBand(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer, m, b), at = (hip: number) => all.plx[all.hip.indexOf(hip)];
+    expect(at(25930)).toBeNaN(); // Mintaka
+    expect(3261.56 / at(11767)).toBeCloseTo(432.6, 0); expect(3261.56 / at(14576)).toBeCloseTo(89.9, 0); // Polaris, Algol
+    expect(1000 / at(91262) * 3.26156).toBeCloseTo(25, 0); // Vega
   });
   it("only loads stars inside the band", () => {
     const c = band(6.5);

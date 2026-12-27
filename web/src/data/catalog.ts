@@ -77,8 +77,20 @@ export function parseBand(buf: ArrayBuffer, manifest: Manifest, band: BandEntry)
   for (const key of Object.values(FIELD)) {
     if (!(key in out)) throw new Error(`column ${key} missing from manifest`);
   }
-  return out as unknown as Catalog;
+  const cat = out as unknown as Catalog;
+  cat.plx = cat.plx.slice(); cat.plxOverErr = cat.plxOverErr.slice(); // copies: the file's own bytes stay as they are
+  for (let i = 0; i < n; i++) {
+    if (!dazzled(cat.g[i], cat.plxOverErr[i])) continue;
+    const better = HIPPARCOS[cat.hip[i]];
+    cat.plx[i] = better ?? NaN; cat.plxOverErr[i] = better ? 20 : NaN; // Hipparcos: good to a few per cent at these distances
+  }
+  return cat;
 }
+/** Very bright stars dazzle Gaia, and its distances for them can be far out even when they look precise: it puts Mintaka at 250 light-years
+ *  instead of about 1,200. So ask more of them. The nearer ones have a good distance from Hipparcos
+ *  instead (below); for the rest we say that it is not known. Stars the pipeline already took from Hipparcos carry no error, and stay. */
+const HIPPARCOS: Record<number, number> = { 14135: 13.09, 11767: 7.54, 86032: 67.13, 14576: 36.27, 61932: 25.06, 66657: 7.63, 71860: 7.02, 29655: 8.48, 84012: 36.91, 68002: 8.54, 59196: 7.86, 74785: 17.62, 112158: 15.22, 52419: 7.16, 14328: 13.41, 100345: 9.98, 73334: 8.51, 84970: 7.48, 95501: 64.41, 20885: 21.13, 76600: 8.89, 101958: 12.85, 60129: 12.29, 45336: 28.74, 28734: 21.03, 101769: 32.33, 44471: 9.1 }; // HIP number: parallax in mas
+export const dazzled = (g: number, plxOverErr: number): boolean => g < 4 && plxOverErr < 30;
 
 /** Some static hosts only serve text; a band may then ship as {"data": "<base64>"}. */
 export function decodeBase64Band(json: { data: string }): ArrayBuffer {

@@ -32,7 +32,7 @@ export function loadStars(): Star[] {
   const c: Catalog = parseBand(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer, m, b);
   const names = new Map<number, { name: string; bayer: string }>((json("names.json") as { hip: number; name: string; bayer: string }[]).map((n) => [n.hip, n]));
   return Array.from({ length: c.count }, (_, i) => {
-    const n = c.hip[i] > 0 ? names.get(c.hip[i]) : undefined, sure = !(c.plxOverErr[i] < (c.g[i] < 4 ? 30 : 15)); // very bright stars dazzle Gaia (it puts Mintaka four times too near), so ask more of them; Hipparcos stars carry no error here
+    const n = c.hip[i] > 0 ? names.get(c.hip[i]) : undefined, sure = !(c.plxOverErr[i] < 15); // parseBand has already dropped the bright stars that dazzle Gaia; Hipparcos stars carry no error here
     return { name: n?.name ?? "", bayer: n?.bayer ?? "", ra: c.ra[i], dec: c.dec[i], g: c.g[i], ly: c.plx[i] > 0 && sure ? (1000 / c.plx[i]) * LY : null, bpRp: c.bpRp[i], rgb: c.rgb[i], hip: c.hip[i], con: conOf(c.ra[i], c.dec[i]) };
   }).sort((a, b) => a.g - b.g);
 }

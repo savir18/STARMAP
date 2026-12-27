@@ -2,6 +2,9 @@
 
 ## December 2026
 
+### Honest distances for bright stars
+- Some very bright stars dazzle Gaia, so their distances were wrong: Mintaka, in Orion's belt, was shown at 250 light-years and is really about 1,200 away. For 27 of them, such as Polaris and Algol, the map now uses the distance from Hipparcos; for the rest it says that the distance is not known
+
 ### Sky guides, sharing, and easier to find (#30)
 - **A guide to the night sky**: 139 pages you can read without opening the map. All 88 constellations with a chart drawn from the real stars, how to find them and their stories; every object in 3D; tonight's planets, eclipses, meteor showers and Moon phases, worked out again each day; the nearest and the brightest stars, the Blaze Star, Gaia DR4, black holes, satellites, planets, VR, and a page for teachers
 - **Share** on every object and constellation gives a link with its own picture and words
